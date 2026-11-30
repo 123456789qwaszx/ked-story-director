@@ -309,7 +309,7 @@ the two apart.
 **Double-click** a card in [Structure] to go to that card in the [Script] tab. Dialogue is written in that card's **writing box** — one line is one line of dialogue
 (`Speaker: dialogue`), applied when you pause or leave the box (one undo step). You can also edit it in the dialogue editor (line table) of the "Inspector" on the right.
 The tool keeps each line's identity (LineId), so what's attached to a line follows it even when you edit the dialogue. [Structure]'s "Inspector" shows a read-only preview
-of the dialogue. Condition blocks are in §8; for details, see the [Writer's guide](writer-guide.en.md) and [`two-graphs.md`](design/two-graphs.md) §2.4 (Korean).
+of the dialogue. Dialogue conditions are in §8; for details, see the [Writer's guide](writer-guide.en.md) and [`two-graphs.md`](design/two-graphs.md) §2.4 (Korean).
 
 ### ⑤ Validate and export
 
@@ -461,28 +461,23 @@ the stat changes of **every path leaving** that episode, and read it at the gate
 
 ---
 
-## 8. Conditions inside dialogue — they're blocks
+## 8. Conditions in dialogue — one per branch card
 
-In a card's writing box, a condition is a **block** in Yarn syntax — `<<if expression>>` opens it and `<<endif>>` closes it. In between is inside the condition, and
-`<<elseif expression>>` adds another arm. The expression is the chapter condition's expression translated to Yarn, so stats are read with `stat("key")`.
+A dialogue condition applies to **a whole branch card** ("⑂ Condition" · §4 branches). To visit dialogue only when a condition holds, use **a branch point + the
+condition at the start of the branch card**. In the branch card's writing box that condition shows as a top `<<if expression>>` line and a bottom `<<endif>>` line.
+The expression is the chapter condition's expression translated to Yarn, so stats are read with `stat("key")`.
 
 ```
-윌로: 복도는 조용했다.
 <<if stat("trust") >= 3>>
 윌로: 너를 믿어.
-<<elseif stat("anger") >= 2>>
-라루: 아직도 화가 나.
 <<endif>>
-윌로: 문이 열렸다.
 ```
 
-- **The expression must be one from that chapter's condition table.** The writing box holds a condition by its **name**, and only for display translates that name's
-  expression to Yarn (`true` if undecided). Write an expression that isn't in the table and the box turns red and nothing is applied — first make the condition in the
-  "Conditions & stats" tab. If several conditions have the same expression (undecided ones are all `true`), the condition currently set in that place is chosen.
-- **Pairs must match** — what's opened must be closed, and nothing can be closed without being opened.
-- **Nesting isn't supported** — opening a new condition inside a condition is reported as a problem and handled as another arm at the same depth.
-- **A block may be empty inside.** But to visit other dialogue only when a condition holds, use **a branch point + the condition at the start of the branch card** (§4 branches).
-- **A block may be at the very end of the script.**
+- **Conditions in the middle of a card aren't accepted** (2026-11-30). Type `<<if expression>>` · `<<elseif expression>>` · `<<endif>>` between lines and, like a
+  `->` line, the box turns red, the reason appears, and nothing is applied. Episode cards don't take condition lines.
+- **The expression in those two lines must be one from that chapter's condition table.** The writing box holds a condition by its **name**, and only for display
+  translates that name's expression to Yarn (`true` if undecided). Write an expression that isn't in the table and the box turns red and nothing is applied — first
+  make the condition in the "Conditions & stats" tab.
 - Dialogue can **read** a stat (`{stat("key")}`) but **can't change** it — don't use `<<set>>` (§6).
 - **There are no choices inside dialogue** — they exist only in the choice slots (paths) under episode cards.
 

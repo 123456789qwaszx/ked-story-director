@@ -106,8 +106,10 @@
 ### 2.4 카드 안 글 칸
 
 - **대사 카드마다 글 칸이 있다**(기본 높이 88). 보이는 글은 `WorkingDialoguePreview.ScenarioText` — 한 줄이 대사 한 줄이고 `화자: 대사`(화자가
-  없으면 지문), 조건은 Yarn 문법 `<<if 식>>` · `<<elseif 식>>` · `<<endif>>`. 식은 그 조건 이름의 챕터 조건을 Yarn으로 옮긴 것이다
-  (`AvailableConditionResolver` — 식 미정이면 `true`).
+  없으면 지문), 조건은 Yarn 문법 `<<if 식>>` · `<<endif>>`. 식은 그 조건 이름의 챕터 조건을 Yarn으로 옮긴 것이다
+  (`AvailableConditionResolver` — 식 미정이면 `true`). **받는 조건 줄은 분기 카드 첫머리의 한 쌍뿐이다**(2026-11-30 소유자) — 첫 대사 줄 앞의
+  `<<if>>`와 마지막 줄 뒤의 `<<endif>>`. 그 밖의 `<<if>>` · `<<elseif>>` · `<<endif>>`는 `->`처럼 이유와 함께 물리고 아무것도 넣지 않는다
+  (`ProjectEditor.MisplacedConditionLines`).
 - **쓰는 대로 들어간다** — 치다가 0.4초 멈추면 넣는다(`CommitLiveWriting` · 글자를 조합하는 중이면 미룬다). 이 넣기는 **줄을 은퇴시키지 않는다**
   (`confirmDeletes: false`) — 다 지우고 새로 쓰는 도중에 줄을 은퇴시키면 그 줄의 신원과 분기 · 번역 · 연출이 떨어져 나간다. 칸에서 지운 줄은 마지막으로
   보인 자리(바로 앞 남은 줄 뒤)에 제 `#line:`을 달고 되돌려 넣어(`KeepRemovedLines`) 나머지(고친 글 · 새 줄)만 넣고, 그 줄은 **지울 줄**로 둔다 —

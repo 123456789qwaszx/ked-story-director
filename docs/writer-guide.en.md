@@ -204,6 +204,9 @@ A branch point appears before that line, and a **branch card** (purple · header
 - The condition is chosen in the "⑂ Condition" box that appears **above the script in the Inspector when the branch card is selected** (clicking the "⑂ Condition" label on the card's header also selects that card).
   The branch is always visited, and the branch card checks the condition at its start — its dialogue plays only when it holds; otherwise it returns as soon as it's visited. The calling card's
   branch box and branch line only show the current condition.
+- A condition applies to **the whole card, once**. If you type `<<if …>>` · `<<elseif …>>` · `<<endif>>` between lines in a card's writing box,
+  it isn't accepted — like a `->` line, the box turns red, the reason appears, and the text isn't applied. The top `<<if …>>` and bottom `<<endif>>`
+  lines in a branch card's writing box show the condition set with "⑂ Condition", so leave them as they are.
 
 ### Speakers · condition names — added and edited in [Script]
 
@@ -227,10 +230,10 @@ opens the "Inspector", selecting a chapter opens "Conditions & stats", and click
   and the small drop-down at the top right of the tab goes to another chapter. Name conditions **by meaning** (e.g. `when you've become close to Harin`).
   A condition made with [＋ Add] is **"Undecided"** — since what it checks isn't decided yet, it **always passes** (only a 🟡 warning in the validation report).
   The real expression (`trust >= 3`) is filled in by the developer in the [Structure] tab (conditions can also be added and renamed in the [Structure] tab). Renaming a condition updates the paths that use it, and [✕], if something uses it,
-  shows where and asks once more — if only paths use it, [Detach all and delete] detaches it from them and deletes it; if a condition block in dialogue or a branch
+  shows where and asks once more — if only paths use it, [Detach all and delete] detaches it from them and deletes it; if a branch
   card's entry condition uses it, it asks you to clear that first.
 - **Stats** are created by the developer in the [Structure] tab. A stat is called by one **key** — the text on the game screen is decided by the game.
-  To put a stat's current value in dialogue, paste the `{stat("key")}` you [Copy] from the stat table in the "Conditions & stats" tab.
+  The stat table in the "Conditions & stats" tab shows each stat's script text `{stat("key")}` (there's no copy button).
   If the developer changes a stat key, `{stat("key")}` in that chapter's dialogue changes to the new key too (translation fields too · the translation isn't treated as outdated). Deleting a stat
   doesn't remove `{stat("key")}` from dialogue — the validation report flags it with 🟡 as "dialogue reading a missing stat", so fix that line.
 
