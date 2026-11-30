@@ -37,13 +37,12 @@ public class SerializationTests
     public void 그_전의_파일에_적힌_갈래_출구는_모르는_칸으로_지나가고_다음_저장에서_빠진다()
     {
         // 갈래 출구는 2026-11-19에 걷혔다(usability UX28) — 여는 전환의 `exit` · 꼬리 전환의 `anchor`가 남은 파일도 열린다(기본 출구
-        // `defaultExit`와 같은 처지). 대본 끝의 빈 블록으로 꼬리 전환을 만들고, 모든 여는 전환에 옛 칸을 적어 본다.
+        // `defaultExit`와 같은 처지). 꼬리 전환을 모델에 바로 얹고(글 칸은 2026-11-30부터 대사 끝의 빈 블록을 받지 않는다), 모든 여는
+        // 전환에 옛 칸을 적어 본다.
         var sample = new Sample();
         sample.BuildSpecExample();
-        sample.Editor.ApplyScenarioText(
-            sample.Dialogue.Id,
-            WorkingDialogueText(sample) + $"\n<<if {sample.ConditionA.Expression}>>\n<<endif>>\n",
-            confirmDeletes: true);
+        sample.Dialogue.TrailingTransitions.AddRange(
+            [LineConditionTransition.BeginIf(sample.ConditionA.Id), LineConditionTransition.EndIf()]);
         Assert.NotEmpty(sample.Dialogue.TrailingTransitions);
 
         var root = System.Text.Json.Nodes.JsonNode.Parse(ProjectSnapshotCodec.Encode(sample.Project))!;
@@ -90,9 +89,6 @@ public class SerializationTests
             ConditionFlowResolver.Resolve(sample.Dialogue, sample.Project).Branches.Select(branch => (branch.OpenLineId, branch.ConditionId)),
             ConditionFlowResolver.Resolve(reloaded.FindDialogue(sample.Dialogue.Id)!, reloaded).Branches.Select(branch => (branch.OpenLineId, branch.ConditionId)));
     }
-
-    private static string WorkingDialogueText(Sample sample) =>
-        Vn.Authoring.Rendering.WorkingDialoguePreview.ScenarioWriting(sample.Project, sample.Dialogue.Id).Text;
 
     [Fact]
     public void 에피소드_표식이_프로젝트와_함께_왕복한다()

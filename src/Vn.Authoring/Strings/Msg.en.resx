@@ -679,6 +679,12 @@
   <data name="Edit_NeedsConfirmation" xml:space="preserve">
     <value>Needs confirmation</value>
   </data>
+  <data name="Edit_ConditionsAreNotWrittenInCards" xml:space="preserve">
+    <value>{0} — conditions aren't written inside a card. Set a condition with "⑂ Condition" on a branch card.</value>
+  </data>
+  <data name="Edit_ConditionsGoOnlyAtBranchHead" xml:space="preserve">
+    <value>{0} — a branch card takes one condition for the whole card ("⑂ Condition"). Conditions aren't written in the middle of a card.</value>
+  </data>
   <data name="Edit_NoneOfConditionsThisNode" xml:space="preserve">
     <value>&lt;&lt;{0} {1}&gt;&gt; — none of the conditions this node can use has the same expression. The transition wasn't applied.</value>
   </data>

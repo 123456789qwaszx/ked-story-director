@@ -88,18 +88,18 @@ public sealed class CardWritingTests
     [Fact]
     public void 넣기_한_번은_되돌리기_한_칸이다()
     {
-        // 줄 동기화와 조건 전환이 따로 Mutate이던 때는 한 번 물렀을 때 반쪽이 남았다(§5-7).
-        (ProjectEditor editor, DialogueNode node) = NewCard();
+        // 줄 동기화와 조건 전환이 따로 Mutate이던 때는 한 번 물렀을 때 반쪽이 남았다(§5-7). 조건 줄은 분기 카드 첫머리의 한 쌍이다.
+        (ProjectEditor editor, DialogueNode node) = NewCard(branch: true);
         var condition = Condition(editor);
         int changes = 0;
         editor.Changed += (_, _) => changes++;
 
         ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, $"""
-            라루: 처음
             <<if {condition.Expression}>>
+            라루: 처음
             윌로: 갈래 안
-            <<endif>>
             라루: 끝
+            <<endif>>
             """);
 
         Assert.True(outcome.Applied);
@@ -119,15 +119,15 @@ public sealed class CardWritingTests
     public void 카드에_보인_글을_그대로_넣으면_아무_줄도_안_바뀐다()
     {
         // 쓰는 면은 왕복해야 한다 — 보인 글을 손대지 않고 넣었는데 줄이 고쳐지거나 조건이 풀리면 안 된다.
-        (ProjectEditor editor, DialogueNode node) = NewCard();
+        (ProjectEditor editor, DialogueNode node) = NewCard(branch: true);
         var condition = Condition(editor);
-        editor.ApplyScenarioText(node.Id, $"""
-            라루: 처음
+        Assert.True(editor.ApplyScenarioText(node.Id, $"""
             <<if {condition.Expression}>>
+            라루: 처음
             윌로: 갈래 안
-            <<endif>>
             지문 한 줄.
-            """);
+            <<endif>>
+            """).Applied);
 
         string shown = WorkingDialoguePreview.ScenarioText(editor.Project, node.Id);
         ScenarioPasteOutcome again = editor.ApplyScenarioText(node.Id, shown);
@@ -139,12 +139,12 @@ public sealed class CardWritingTests
 
     [Theory]
     [InlineData("라루: 하나\n[메모] 장식은 해석 못 한다")]
-    [InlineData("라루: 하나\n<<if 없는 조건 >= 1>>\n윌로: 둘\n<<endif>>")]
+    [InlineData("<<if 없는 조건 >= 1>>\n라루: 하나\n윌로: 둘\n<<endif>>")]
     public void 엄격한_넣기는_문제가_하나라도_있으면_아무것도_넣지_않는다(string text)
     {
         // 카드의 글 칸은 넣은 뒤 모델의 모습으로 다시 그려진다 — 반쯤 넣으면 못 넣은 줄이 사람이 쓴
         // 글에서 조용히 사라진다. 그래서 카드는 strict로 넣고, 문제가 있으면 글을 칸에 둔 채 사유를 보인다.
-        (ProjectEditor editor, DialogueNode node) = NewCard();
+        (ProjectEditor editor, DialogueNode node) = NewCard(branch: true);
         long revision = editor.Revision;
 
         ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, text, strict: true);
@@ -218,28 +218,53 @@ public sealed class CardWritingTests
         Assert.Empty(editor.Project.FindDialogue(node.Id)!.WriterGaps);
     }
 
-    [Fact]
-    public void 띄운_빈_줄은_여는_조건_줄_앞_닫는_조건_줄_뒤에_선다()
+    // ── 손으로 적은 조건 줄 (2026-11-30 소유자) ─────────────────────────────────
+    // 받는 조건 줄은 분기 카드 첫머리의 한 쌍뿐이다 — 「⑂ 조건」이 거는 모양. 그 밖의 것은 `->`처럼 이유와 함께 물리고,
+    // 엄격하든 아니든 아무것도 넣지 않는다. ⛔ 그 전에는 카드 중간의 <<if>> · <<elseif>> 블록을 받았다(빈 줄을 그 앞뒤에 세우던 시험도 함께 걷혔다).
+
+    [Theory]
+    [InlineData(false, "라루: 처음\n<<if {0}>>\n윌로: 갈래 안\n<<endif>>\n라루: 끝", "<<if {0}>>")]
+    [InlineData(false, "<<if {0}>>\n라루: 처음\n윌로: 둘\n<<endif>>", "<<if {0}>>")]   // 에피소드 카드는 첫머리 조건도 없다
+    [InlineData(false, "라루: 처음\n<<endif>>\n윌로: 둘", "<<endif>>")]
+    [InlineData(true, "라루: 처음\n<<if {0}>>\n윌로: 갈래 안\n<<endif>>", "<<if {0}>>")]   // 분기 카드라도 첫 줄 앞이 아니다
+    [InlineData(true, "<<if {0}>>\n라루: 처음\n<<endif>>\n윌로: 둘", "<<if {0}>>")]   // 끝이 마지막 줄 뒤가 아니다
+    [InlineData(true, "<<if {0}>>\n라루: 처음\n<<elseif {0}>>\n윌로: 둘\n<<endif>>", "<<elseif {0}>>")]
+    [InlineData(true, "<<if {0}>>\n라루: 처음\n<<if {0}>>\n윌로: 둘\n<<endif>>\n<<endif>>", "<<if {0}>>")]   // 첫머리 안의 조건
+    public void 카드_중간의_조건_줄은_이유와_함께_물리고_아무것도_넣지_않는다(bool branch, string template, string blamed)
     {
-        // 문단 사이가 갈래 사이다 — 빈 줄은 <<if>> 위, <<endif>> 아래에 선다. 그 모양으로 쓴 글은 그대로 되돌아온다.
-        (ProjectEditor editor, DialogueNode node) = NewCard();
+        (ProjectEditor editor, DialogueNode node) = NewCard(branch);
         var condition = Condition(editor);
-        string[] written =
-        [
-            "라루: 처음",
-            "",
-            $"<<if {condition.Expression}>>",
-            "윌로: 갈래 안",
-            "<<endif>>",
-            "",
-            "라루: 끝"
-        ];
+        string text = string.Format(template, condition.Expression);
+        long revision = editor.Revision;
 
-        ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, string.Join('\n', written));
+        foreach (bool strict in new[] { true, false })
+        {
+            ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, text, strict: strict);
 
-        Assert.True(outcome.Applied);
+            Assert.False(outcome.Applied);
+            Assert.Contains(outcome.Problems, problem =>
+                problem.StartsWith(string.Format(blamed, condition.Expression) + " — ", StringComparison.Ordinal) &&
+                problem.Contains("카드 ", StringComparison.Ordinal));
+            Assert.Equal(revision, editor.Revision);
+        }
+
+        Assert.Equal([("", "")], Lines(editor, node).Select(line => Said(editor, node, line.Id)));
+    }
+
+    [Fact]
+    public void 분기_카드_첫머리의_한_쌍은_받고_그대로_되돌아온다()
+    {
+        (ProjectEditor editor, DialogueNode node) = NewCard(branch: true);
+        var condition = Condition(editor);
+        string[] written = [$"<<if {condition.Expression}>>", "라루: 처음", "윌로: 둘", "<<endif>>"];
+
+        ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, string.Join('\n', written), strict: true);
+
+        Assert.True(outcome.Applied, string.Join(" / ", outcome.Problems));
         Assert.Empty(outcome.Problems);
         Assert.Equal(written, WorkingDialoguePreview.ScenarioText(editor.Project, node.Id).Split('\n'));
+        Assert.Equal(condition.Name,
+            global::Vn.Authoring.Chapters.BranchEntryCondition.Read(editor.Project, node.Id).Label);
     }
 
     [Fact]
@@ -267,15 +292,20 @@ public sealed class CardWritingTests
 
     // ── 기반 ────────────────────────────────────────────────────────────────
 
-    private static (ProjectEditor Editor, DialogueNode Node) NewCard()
+    /// <param name="branch">분기 카드로 세운다 — 조건 줄(첫머리의 한 쌍)을 받는 카드다.</param>
+    private static (ProjectEditor Editor, DialogueNode Node) NewCard(bool branch = false)
     {
         var project = new StoryProject { Speakers = [.. Speakers] };
         var file = new StoryFile("sf_card", "카드", "story/card.vnstory.json");
         project.Files.Add(file);
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "카드" });   // 카드는 챕터 판에만 선다
         var editor = new ProjectEditor(project);
+        DialogueNode node = editor.AddDialogueNode(file.Id, "장면", name: "장면");
 
-        return (editor, editor.AddDialogueNode(file.Id, "장면", name: "장면"));
+        // 분기 카드는 에피소드 줄의 분기점과 함께 선다 — 홀로 선 분기 카드는 저장이 받지 않는다.
+        return branch
+            ? (editor, editor.AddBranchMarker(node.Id, node.Script.ActiveLines.First().Id))
+            : (editor, node);
     }
 
     /// <summary>챕터 조건 「호감 높음」(favor >= 5) — 대사가 보는 모양(대본의 <c>&lt;&lt;if&gt;&gt;</c>는 그 식이다)으로 돌려준다.</summary>

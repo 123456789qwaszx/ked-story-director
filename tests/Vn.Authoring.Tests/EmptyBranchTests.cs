@@ -73,11 +73,10 @@ public class EmptyBranchTests
     // ── 대본의 <b>끝</b>에 있는 빈 블록 ─────────────────────────────────────
 
     [Fact]
-    public void 대본_끝의_빈_블록은_거부되지_않고_꼬리에_실린다()
+    public void 대본_끝의_빈_블록은_글_칸이_받지_않는다()
     {
-        // ⛔ 소유자가 겪은 나머지 반쪽. 전환은 늘 <em>다음</em> 대사 줄에 실리는데 대본이
-        //    조건 블록으로 끝나면 실을 줄이 없다 — 예전에는 "붙을 곳이 없습니다"로 통째
-        //    거부했다. 이제 <b>끝에서 짝이 맞으면</b> 그것은 대사 없는 블록이다.
+        // 2026-11-30 소유자 — 손으로 적은 조건 줄은 분기 카드 첫머리의 한 쌍만 받는다. 대본 끝의 빈 블록도 카드 중간의 조건이라
+        // 이유와 함께 물린다(⛔ 2026-08-24부터 그때까지는 꼬리에 실었다). 꼬리 전환을 읽고 내는 길은 그대로라 아래 시험은 모델에 바로 얹는다.
         var sample = new Sample();
         sample.Line("복도는 조용했다");
 
@@ -86,12 +85,9 @@ public class EmptyBranchTests
             $"복도는 조용했다\n<<if {sample.ConditionA.Expression}>>\n<<endif>>\n",
             confirmDeletes: true);
 
-        Assert.True(outcome.Applied, string.Join(" / ", outcome.Problems));
-        Assert.Empty(outcome.Problems);
-
-        Assert.Equal(
-            [ConditionTransitionKind.BeginIf, ConditionTransitionKind.EndIf],
-            sample.Dialogue.TrailingTransitions.Select(transition => transition.Kind));
+        Assert.False(outcome.Applied);
+        Assert.Contains(outcome.Problems, problem => problem.StartsWith($"<<if {sample.ConditionA.Expression}>> — ", StringComparison.Ordinal));
+        Assert.Empty(sample.Dialogue.TrailingTransitions);
     }
 
     [Fact]
@@ -100,10 +96,7 @@ public class EmptyBranchTests
         var sample = new Sample();
         sample.Line("복도는 조용했다");
 
-        sample.Editor.ApplyScenarioText(
-            sample.Dialogue.Id,
-            $"복도는 조용했다\n<<if {sample.ConditionA.Expression}>>\n<<endif>>\n",
-            confirmDeletes: true);
+        TrailingEmptyBlock(sample);
 
         DialogueFlow flow = ConditionFlowResolver.Resolve(sample.Dialogue, sample.Project);
 
@@ -121,21 +114,21 @@ public class EmptyBranchTests
     [Fact]
     public void 꼬리가_사라지면_노드에서도_사라진다()
     {
-        // ⚠ 대본이 유일한 원천이다. 안 지우면 지운 블록이 산출물에 계속 남는다.
+        // ⚠ 대본이 유일한 원천이다. 안 지우면 지운 블록이 산출물에 계속 남는다. 꼬리를 글로 세우는 길은 분기 카드 첫머리의 한 쌍뿐이다.
         var sample = new Sample();
-        sample.Line("복도는 조용했다");
+        DialogueNode branch = sample.Editor.AddBranchMarker(sample.Dialogue.Id, sample.Line("부르는 줄"));
+
+        Assert.True(sample.Editor.ApplyScenarioText(
+            branch.Id,
+            $"<<if {sample.ConditionA.Expression}>>\n복도는 조용했다\n<<endif>>\n",
+            confirmDeletes: true).Applied);
+
+        Assert.NotEmpty(sample.Project.FindDialogue(branch.Id)!.TrailingTransitions);
 
         sample.Editor.ApplyScenarioText(
-            sample.Dialogue.Id,
-            $"복도는 조용했다\n<<if {sample.ConditionA.Expression}>>\n<<endif>>\n",
-            confirmDeletes: true);
+            branch.Id, "복도는 조용했다\n", confirmDeletes: true);
 
-        Assert.NotEmpty(sample.Dialogue.TrailingTransitions);
-
-        sample.Editor.ApplyScenarioText(
-            sample.Dialogue.Id, "복도는 조용했다\n", confirmDeletes: true);
-
-        Assert.Empty(sample.Dialogue.TrailingTransitions);
+        Assert.Empty(sample.Project.FindDialogue(branch.Id)!.TrailingTransitions);
     }
 
     [Fact]
@@ -146,10 +139,7 @@ public class EmptyBranchTests
         var sample = new Sample();
         sample.Line("복도는 조용했다");
 
-        sample.Editor.ApplyScenarioText(
-            sample.Dialogue.Id,
-            $"복도는 조용했다\n<<if {sample.ConditionA.Expression}>>\n<<endif>>\n",
-            confirmDeletes: true);
+        TrailingEmptyBlock(sample);
 
         DialogueResult result = sample.Unfold();
         RenderedDocument document = ResultDocumentComposer.Compose(result, project: sample.Project);
@@ -177,6 +167,13 @@ public class EmptyBranchTests
     // ⛔ 「꼬리의 빈 갈래에 매단 detour가 산출물에 나간다」 · 「빈 갈래도 카드에 제 포트를 받는다」는 2026-11-19에 갈래 출구와 함께
     //    걷혔다(usability UX28). 빈 갈래는 그대로 읽고 쓰지만 매달 출구가 없다 — 조건이 맞을 때만 들르는 것은 분기점 + 분기 카드의
     //    첫머리 조건이 한다.
+
+    /// <summary>
+    /// 대본 끝에 대사 없는 블록을 모델에 바로 얹는다 — 글 칸은 2026-11-30부터 이 모양을 받지 않지만, 흐름 계산과 산출은 꼬리 전환을 그대로 읽는다.
+    /// </summary>
+    private static void TrailingEmptyBlock(Sample sample) =>
+        sample.Dialogue.TrailingTransitions.AddRange(
+            [LineConditionTransition.BeginIf(sample.ConditionA.Id), LineConditionTransition.EndIf()]);
 
     [Fact]
     public void 짝이_안_맞는_여는_전환은_여전히_오류다()

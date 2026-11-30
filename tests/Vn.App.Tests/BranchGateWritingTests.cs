@@ -126,9 +126,12 @@ public sealed class BranchGateWritingTests : IDisposable
     {
         (MainWindow window, AuthoringSession session, DialogueNode branch, TextBox box) = Stage();
 
-        // 지키기 전에 만들어진 모양 — 조건 줄 아래에 줄이 있어 [구성] 탭이 잠겼다.
-        string broken = box.Text! + "\n하린: 아래에 쓴 줄";
-        Assert.True(session.Editor.ApplyScenarioText(branch.Id, broken).Applied);
+        // 지키기 전에 만들어진 모양 — 조건 줄 아래에 줄이 있어 [구성] 탭이 잠겼다. 글 칸은 2026-11-30부터 이 모양을 받지 않으므로
+        // (카드 중간의 <<endif>>) 모델에 바로 짓는다: 꼬리의 EndIf를 걷고, 새 끝 줄 앞에 EndIf를 둔다.
+        branch.TrailingTransitions.Clear();
+        ScriptLine below = session.Editor.InsertScriptLine(branch.Id);
+        session.Editor.SetScriptLineText(branch.Id, below.Id, "하린", "아래에 쓴 줄");
+        session.Editor.SetLineTransition(branch.Id, below.Id, LineConditionTransition.EndIf());
         Dispatcher.UIThread.RunJobs();
         Assert.False(BranchEntryCondition.Read(session.Project, branch.Id).Editable);
 

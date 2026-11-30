@@ -79,6 +79,16 @@ public sealed partial class ProjectEditor
         ScenarioParseResult parsed = ScenarioTextParser.Parse(text, Project.Speakers);
         var problems = new List<string>(parsed.UnparsedLines);
 
+        // 손으로 적은 조건 줄은 분기 카드 첫머리의 한 쌍만 받는다(2026-11-30 소유자) — 그 밖의 것은 이유와 함께 물린다.
+        // 엄격하든 아니든 아무것도 넣지 않는다: 일부만 넣으면 조건 없이 대사만 들어가 조건이 조용히 사라진다.
+        List<string> misplaced = MisplacedConditionLines(node, parsed);
+
+        if (misplaced.Count > 0)
+        {
+            problems.AddRange(misplaced);
+            return new ScenarioPasteOutcome(parsed, null, Applied: false, NeedsDeleteConfirmation: false, problems);
+        }
+
         if (parsed.Lines.Count == 0)
         {
             return new ScenarioPasteOutcome(parsed, null, Applied: false, NeedsDeleteConfirmation: false, problems);
@@ -191,6 +201,60 @@ public sealed partial class ProjectEditor
             }
         }, node.Id);
     }
+
+    /// <summary>
+    /// 글에 적힌 조건 줄 가운데 받지 않는 것 — 하나마다 이유를 붙인 문구다. 비어 있으면 받을 수 있는 글이다.
+    ///
+    /// <b>받는 모양은 하나뿐이다</b>(2026-11-30 소유자 · 런타임 S2 — 조건은 분기 카드 전체에 건다): 분기 카드에서 첫 대사 줄 앞의
+    /// <c>&lt;&lt;if …&gt;&gt;</c> 하나와 마지막 줄 뒤의 <c>&lt;&lt;endif&gt;&gt;</c> 하나가 카드 전체를 감싼다. 「⑂ 조건」이 거는 것과 같은
+    /// 모양이고, 글 칸이 그 조건을 보일 때 이 두 줄로 보인다. 그 밖의 <c>&lt;&lt;if&gt;&gt;</c> · <c>&lt;&lt;elseif&gt;&gt;</c> ·
+    /// <c>&lt;&lt;endif&gt;&gt;</c>는 <c>-&gt;</c>처럼 이유와 함께 물린다 — 카드 중간에 조건을 끼우는 길을 열어 두면 런타임 규칙에
+    /// 안 맞는 대본이 나간다.
+    /// </summary>
+    private static List<string> MisplacedConditionLines(DialogueNode node, ScenarioParseResult parsed)
+    {
+        // 글에 나온 차례대로 — 줄마다 그 앞의 전환, 그리고 마지막 줄 뒤의 꼬리.
+        List<(int Line, ScenarioStructureIntent Intent)> all =
+        [
+            .. parsed.Lines.SelectMany((line, index) => line.Transitions.Select(intent => (index, intent))),
+            .. parsed.Trailing.Select(intent => (parsed.Lines.Count, intent))
+        ];
+
+        if (all.Count == 0)
+        {
+            return [];
+        }
+
+        // 첫머리 한 쌍 — 첫 대사 줄 앞의 if와 마지막 줄 뒤의 endif.
+        bool headPair = node.IsBranchCard &&
+                        parsed.Lines.Count > 0 &&
+                        all.Count >= 2 &&
+                        all[0].Line == 0 && all[0].Intent.Kind == ConditionTransitionKind.BeginIf &&
+                        all[^1].Line == parsed.Lines.Count && all[^1].Intent.Kind == ConditionTransitionKind.EndIf;
+
+        if (headPair && all.Count == 2)
+        {
+            return [];
+        }
+
+        // 첫머리 한 쌍은 그 자리에 있으면 받을 수 있는 줄이다 — 문제는 그 사이의 것이다. 그 두 줄까지 짚으면 작가가 지울 줄을 헷갈린다.
+        IEnumerable<(int Line, ScenarioStructureIntent Intent)> blamed = headPair ? all.Skip(1).SkipLast(1) : all;
+
+        return blamed
+            .Select(item => string.Format(
+                node.IsBranchCard ? Msg.Edit_ConditionsGoOnlyAtBranchHead : Msg.Edit_ConditionsAreNotWrittenInCards,
+                ConditionLineText(item.Intent)))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>조건 줄을 사람이 쓴 꼴로 — 거절 문구에 그대로 보인다.</summary>
+    private static string ConditionLineText(ScenarioStructureIntent intent) => intent.Kind switch
+    {
+        ConditionTransitionKind.BeginIf => $"<<if {intent.Expression}>>",
+        ConditionTransitionKind.BeginElseIf => $"<<elseif {intent.Expression}>>",
+        _ => "<<endif>>"
+    };
 
     /// <summary>살아 있는 줄이 <b>빈 줄 하나뿐</b>이면 그 줄의 Id — 새로 선 대사 노드의 모습이다.</summary>
     private static string? BlankOnlyLineIdOf(ScriptDocument script)

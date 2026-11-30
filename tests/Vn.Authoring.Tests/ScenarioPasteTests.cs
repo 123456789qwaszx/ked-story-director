@@ -184,21 +184,23 @@ public class ScenarioPasteTests
         global::Vn.Authoring.Flow.AvailableCondition condition =
             global::Vn.Authoring.Flow.AvailableConditionResolver.Of(editor.FindChapter(file.Name)!).Conditions.Single();
 
-        // 기존 첫 줄("라루: 첫 줄")이 닻으로 남고 나머지는 순수 삽입이다. 대본의 <<if>>는 그 조건을 Yarn으로 옮긴 식이다.
-        editor.ApplyScenarioText(node.Id, $"""
-            라루: 첫 줄
+        // 분기 카드의 빈 첫 줄이 첫 줄이 되고 나머지는 순수 삽입이다. 대본의 <<if>>는 그 조건을 Yarn으로 옮긴 식이다.
+        // 조건 줄은 분기 카드 첫머리의 한 쌍만 받는다(2026-11-30) — 첫 줄 앞의 if, 마지막 줄 뒤의 endif.
+        node = editor.AddBranchMarker(node.Id, "ln_001");
+        Assert.True(editor.ApplyScenarioText(node.Id, $"""
             <<if {condition.Expression}>>
+            라루: 첫 줄
             윌로: 갈래 안 줄
-            <<endif>>
             라루: 갈래 뒤 줄
-            """, confirmDeletes: true);
+            <<endif>>
+            """, confirmDeletes: true).Applied);
 
         ScriptDocument script = node.Script;
         List<string> ids = script.ActiveLines.Select(line => line.Id).ToList();
         Assert.Equal(3, ids.Count);
-        Assert.Equal(ConditionTransitionKind.BeginIf, node.FindExtension(ids[1])!.Transition!.Kind);
-        Assert.Equal(condition.Id, node.FindExtension(ids[1])!.Transition!.ConditionId);
-        Assert.Equal(ConditionTransitionKind.EndIf, node.FindExtension(ids[2])!.Transition!.Kind);
+        Assert.Equal(ConditionTransitionKind.BeginIf, node.FindExtension(ids[0])!.Transition!.Kind);
+        Assert.Equal(condition.Id, node.FindExtension(ids[0])!.Transition!.ConditionId);
+        Assert.Equal([ConditionTransitionKind.EndIf], node.TrailingTransitions.Select(transition => transition.Kind));
 
         // 카드 글 칸에 보이는 글(ScenarioOnly 표기)을 그대로 넣으면 완전한 무변경이다.
         string roundTrip = WorkingDialoguePreview.ScenarioText(editor.Project, node.Id);
@@ -213,20 +215,21 @@ public class ScenarioPasteTests
     public void 미지의_조건식은_보정_없이_문제로_남고_전환은_반영되지_않는다()
     {
         (ProjectEditor editor, DialogueNode node) = BuildEditor();
+        node = editor.AddBranchMarker(node.Id, "ln_001");   // 조건 줄을 받는 곳은 분기 카드 첫머리뿐이다(2026-11-30)
 
         ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, """
-            라루: 첫 줄
             <<if 미지의식 >= 1>>
+            라루: 첫 줄
             윌로: 갈래 줄
-            <<endif>>
             라루: 뒤 줄
+            <<endif>>
             """, confirmDeletes: true);
 
         Assert.True(outcome.Applied); // 대사는 들어온다
         Assert.Contains(outcome.Problems, problem => problem.Contains("미지의식", StringComparison.Ordinal));
 
         ScriptDocument script = node.Script;
-        string branchLineId = script.ActiveLines.Skip(1).First().Id;
+        string branchLineId = script.ActiveLines.First().Id;
         Assert.Null(node.FindExtension(branchLineId)?.Transition); // 추측해 잇지 않았다
     }
 
