@@ -11,6 +11,7 @@ using Vn.App.Services;
 using Vn.App.Views;
 using Vn.Authoring.Chapters;
 using Vn.Authoring.Model;
+using Vn.Authoring.Script;
 using Vn.Authoring.Serialization;
 
 namespace Vn.App.Tests;
@@ -338,6 +339,32 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Equal("game", ExportDestinations.LoadBeside(session.ProjectPath!).Progression);
         Assert.Equal(game, window.OpenSettings().DestinationBox(ExportFormat.Progression).Text);
 
+        window.Close();
+    });
+
+    [Fact]
+    public void 대사에_쓸_수_없는_글자_묶음은_단축키_다음에_접혀_서고_고정_목록을_보인다() => HeadlessUi.Run(() =>
+    {
+        // 「이런 대상이 뭐가 있는지, 설정 창 같은 곳에서 안내」(2026-11-30 소유자) — 작가가 바꾸는 설정이 아니라 읽는 안내다.
+        (MainWindow window, _) = Open();
+        SettingsWindow settings = window.OpenSettings();
+        Dispatcher.UIThread.RunJobs();
+
+        StackPanel groups = (StackPanel)settings.Body.Content!;
+        Assert.Equal(groups.Children.IndexOf(settings.ShortcutGroup) + 1, groups.Children.IndexOf(settings.ForbiddenTextGroup));
+        Assert.Equal("대사에 쓸 수 없는 글자", ((TextBlock)settings.ForbiddenTextGroup.Header!).Text);
+        Assert.False(settings.ForbiddenTextGroup.IsExpanded);
+
+        settings.ForbiddenTextGroup.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Grid table = settings.ForbiddenTextGroup.GetLogicalDescendants().OfType<Grid>().Single(grid => (grid.Tag as string) == "forbidden-text");
+        Assert.Equal(
+            DialogueForbiddenText.Shown.Select(entry => entry.Shown),
+            table.Children.OfType<TextBlock>().Where(block => Grid.GetColumn(block) == 0).Select(block => block.Text));
+        Assert.DoesNotContain(settings.ForbiddenTextGroup.GetLogicalDescendants(), control => control is TextBox or CheckBox);   // 고칠 칸은 없다
+
+        settings.Close();
         window.Close();
     });
 

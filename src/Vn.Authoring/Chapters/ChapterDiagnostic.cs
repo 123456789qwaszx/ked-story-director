@@ -129,10 +129,11 @@ public enum ChapterDiagnosticCode
     LoopWithoutExit,
 
     /// <summary>
-    /// 대사 글의 <c>{stat("키")}</c>가 <b>그 챕터에 없는 스탯</b>을 읽는다 — 게임에서 그 줄이 나오면 없는 스탯을 읽는다. 경고다 — 내보내기를 막지
-    /// 않는다(<see cref="ChapterStatReads"/> · 2026-11-25 소유자 — 「🟡 경고로 짚기」 · stat-read-rename S3).
+    /// 대사(화자 칸 · 대사 칸 · 번역 칸)에 <b>쓸 수 없는 글자</b>(검열 문구 — <see cref="Script.DialogueForbiddenText"/>)가 들어 있다. 오류다 — 런타임이
+    /// 그 에피소드를 굽지 않는다(<see cref="ChapterForbiddenText"/> · 2026-11-30 소유자). ⛔ 그 전 자리의 <c>StatReadUnknown</c>(대사의
+    /// <c>{stat("키")}</c>가 없는 스탯을 읽는다)은 대사의 스탯 읽기와 함께 걷혔다.
     /// </summary>
-    StatReadUnknown
+    DialogueForbiddenText
 }
 
 /// <summary>

@@ -89,6 +89,20 @@ public sealed partial class ProjectEditor
             return new ScenarioPasteOutcome(parsed, null, Applied: false, NeedsDeleteConfirmation: false, problems);
         }
 
+        // 쓸 수 없는 글자(고정 검열 문구 — DialogueForbiddenText)가 든 줄도 같다(2026-11-30 소유자) — 런타임이 그 에피소드를 통째로 굽지 않는다.
+        List<string> forbidden = parsed.Lines
+            .Select(line => DialogueForbiddenText.Find(line.Speaker, line.Text) is { } entry
+                ? DialogueForbiddenText.Refusal(DialogueForbiddenText.LineText(line.Speaker, line.Text), entry)
+                : null)
+            .OfType<string>()
+            .ToList();
+
+        if (forbidden.Count > 0)
+        {
+            problems.AddRange(forbidden);
+            return new ScenarioPasteOutcome(parsed, null, Applied: false, NeedsDeleteConfirmation: false, problems);
+        }
+
         if (parsed.Lines.Count == 0)
         {
             return new ScenarioPasteOutcome(parsed, null, Applied: false, NeedsDeleteConfirmation: false, problems);
@@ -643,8 +657,11 @@ public sealed partial class ProjectEditor
     /// <summary>
     /// 화자와 대사를 바꾼다. <b>도구 안에서 대사 본문을 바꾸는 유일한 명령이다.</b>
     /// 내용만 바뀌므로 편집 컨트롤을 다시 만들지 않는다.
+    ///
+    /// 쓸 수 없는 글자(고정 검열 문구 — <see cref="DialogueForbiddenText"/>)가 들었으면 <b>아무것도 바꾸지 않고</b> 그 사유를 돌려준다(2026-11-30 소유자).
+    /// 번역 칸(<paramref name="locale"/>)도 같다. 받았거나 바꿀 것이 없으면 <c>null</c>이다.
     /// </summary>
-    public void SetScriptLineText(
+    public string? SetScriptLineText(
         string dialogueNodeId,
         string lineId,
         string speaker,
@@ -655,7 +672,12 @@ public sealed partial class ProjectEditor
 
         if (script.FindLine(lineId) is not { } line)
         {
-            return;
+            return null;
+        }
+
+        if (DialogueForbiddenText.Find(speaker, text) is { } forbidden)
+        {
+            return DialogueForbiddenText.Refusal(DialogueForbiddenText.LineText(speaker, text), forbidden);
         }
 
         string targetLocale = locale ?? script.PrimaryLocale;
@@ -664,7 +686,7 @@ public sealed partial class ProjectEditor
 
         if (current == next)
         {
-            return;
+            return null;
         }
 
         Mutate(ProjectChangeKind.DialogueContent, () =>
@@ -678,5 +700,7 @@ public sealed partial class ProjectEditor
                 line.Revision++;
             }
         });
+
+        return null;
     }
 }

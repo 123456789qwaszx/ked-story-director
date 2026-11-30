@@ -431,6 +431,14 @@
     <value>작업 폴더(exported/)에는 늘 쓰고, 고른 폴더에는 저장(Ctrl+S)할 때 복제합니다.</value>
     <comment>SettingsWindow.cs</comment>
   </data>
+  <data name="Settings_ForbiddenText" xml:space="preserve">
+    <value>대사에 쓸 수 없는 글자</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Settings_ForbiddenTextGuide" xml:space="preserve">
+    <value>대사(화자 칸 · 번역 칸도)에 아래 글자가 들면 카드 글 칸과 줄 표가 받지 않고, 검증 보고가 오류로 짚습니다. 게임이 그 에피소드를 읽지 못하기 때문입니다. 툴이 정한 목록이라 여기서 바꿀 수 없습니다.</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
   <data name="Settings_Shortcuts" xml:space="preserve">
     <value>단축키</value>
     <comment>SettingsWindow.cs</comment>
@@ -2252,8 +2260,8 @@
     <value>공백 제외 {0}자 · {1}줄</value>
     <comment>MainWindow.Hierarchy.cs</comment>
   </data>
-  <data name="Side_StatsPasteIntoDialogue" xml:space="preserve">
-    <value>스탯 — 대사에 붙여 쓰기</value>
+  <data name="Side_ThisChapterStats" xml:space="preserve">
+    <value>이 챕터의 스탯</value>
     <comment>MainWindow.Hierarchy.cs</comment>
   </data>
   <data name="Side_ThisChapterHasNoStats" xml:space="preserve">
@@ -2270,10 +2278,6 @@
   </data>
   <data name="Side_Range" xml:space="preserve">
     <value>범위</value>
-    <comment>MainWindow.Hierarchy.cs</comment>
-  </data>
-  <data name="Side_TextForScript" xml:space="preserve">
-    <value>대본에 쓰는 글</value>
     <comment>MainWindow.Hierarchy.cs</comment>
   </data>
   <data name="Side_OnOff10Starts" xml:space="preserve">
@@ -3529,7 +3533,7 @@
     <comment>ChapterGraphView.axaml.cs</comment>
   </data>
   <data name="Structure_StatRenamedFollowed" xml:space="preserve">
-    <value>'{0}' → '{1}' — 간선 {2} · 조건 {3} · 픽스처 {4}곳 · 대사 {5}줄이 따라갔습니다. ⚠ 이미 저장된 세이브의 이 스탯은 처음 값으로 떨어집니다.</value>
+    <value>'{0}' → '{1}' — 간선 {2} · 조건 {3} · 픽스처 {4}곳이 따라갔습니다. ⚠ 이미 저장된 세이브의 이 스탯은 처음 값으로 떨어집니다.</value>
     <comment>ChapterGraphView.axaml.cs</comment>
   </data>
   <data name="Structure_KeyKeyInSaveData" xml:space="preserve">
@@ -3632,10 +3636,6 @@
     <value>비우면 간선에서는 그 항만 빠지고, 조건은 식만 비고 남습니다 (검증이 빈 식을 짚어 줍니다).</value>
     <comment>ChapterGraphView.axaml.cs</comment>
   </data>
-  <data name="Structure_StatInDialogueIsnT" xml:space="preserve">
-    <value> 대사의 {{stat("{0}")}}는 고치지 않고 남습니다 — 검증 보고가 없는 스탯을 읽는 대사로 짚어 줍니다.</value>
-    <comment>ChapterGraphView.axaml.cs</comment>
-  </data>
   <data name="Structure_ClearAllAndDelete" xml:space="preserve">
     <value>모두 비우고 지우기</value>
     <comment>ChapterGraphView.axaml.cs</comment>
@@ -3646,10 +3646,6 @@
   </data>
   <data name="Structure_DeletedStatRemovedItsTerm" xml:space="preserve">
     <value>스탯 '{0}'를 지웠습니다 — 간선 {1}곳의 항을 빼고 조건 {2}곳의 식을 비웠습니다.</value>
-    <comment>ChapterGraphView.axaml.cs</comment>
-  </data>
-  <data name="Structure_DialogueLinesReadingThisStat" xml:space="preserve">
-    <value> 이 스탯을 읽는 대사 {0}줄은 남았습니다 — 검증 보고가 짚습니다.</value>
     <comment>ChapterGraphView.axaml.cs</comment>
   </data>
   <data name="Structure_RenamedPathsTestStartsDialogue" xml:space="preserve">

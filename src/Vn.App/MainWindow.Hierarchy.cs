@@ -747,12 +747,12 @@ public partial class MainWindow
     });
 
     /// <summary>
-    /// 챕터의 스탯 표 — 스탯 · 범위(처음 값) · 대본에 쓰는 글(<see cref="ChapterStatScript.InlineRead"/>). 글은 끌어 골라 쓸 수 있다.
-    /// ⛔ [복사] 단추는 걷혔다(2026-11-30 소유자) — 대사에 <c>{stat()}</c>를 넣도록 권하는 단추였다.
+    /// 챕터의 스탯 표 — 스탯 · 범위(처음 값). 제목은 「이 챕터의 스탯」.
+    /// ⛔ 2026-11-30까지는 대본에 쓰는 글(<c>{stat("키")}</c>) 열과 [복사] 단추가 있었다 — 대사에 중괄호를 쓸 수 없게 되며(고정 검열 문구) 걷혔다.
     /// </summary>
     private void StatTable(IReadOnlyList<ChapterStat> stats)
     {
-        Heading(Ui.Side_StatsPasteIntoDialogue);
+        Heading(Ui.Side_ThisChapterStats);
 
         if (stats.Count == 0)
         {
@@ -762,7 +762,7 @@ public partial class MainWindow
 
         var table = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
             ColumnSpacing = 8,
             RowSpacing = 3
         };
@@ -779,30 +779,19 @@ public partial class MainWindow
         table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         Cell(Head(Ui.Side_Stat), 0, 0);
         Cell(Head(Ui.Side_Range), 0, 1);
-        Cell(Head(Ui.Side_TextForScript), 0, 2);
 
         int row = 1;
 
         foreach (ChapterStat stat in stats)
         {
-            string snippet = ChapterStatScript.InlineRead(stat);
             string name = stat.Key;   // 스탯은 키만 있다(writer-fields W2)
             string range = stat.Type == ChapterStatType.Bool
                 ? Ui.Side_OnOff10Starts + (stat.Initial != 0 ? Ui.Side_On : Ui.Side_Off)   // ⛔ 「참/거짓」(usability UX12)
                 : string.Format(Ui.Side_Starts, stat.Minimum, stat.Maximum, stat.Initial);
 
             table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Cell(new TextBlock { Text = name, FontSize = Skin.Font(11), VerticalAlignment = VerticalAlignment.Center }, row, 0);
+            Cell(new TextBlock { Text = name, FontSize = Skin.Font(11), VerticalAlignment = VerticalAlignment.Center, Tag = "stat-row:" + stat.Key }, row, 0);
             Cell(new TextBlock { Text = range, FontSize = Skin.Font(11), Opacity = Skin.Dim(0.7), VerticalAlignment = VerticalAlignment.Center }, row, 1);
-            Cell(new SelectableTextBlock
-            {
-                Text = snippet,
-                FontSize = Skin.Font(11),
-                FontFamily = new FontFamily("Consolas, Menlo, monospace"),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Tag = "stat-snippet:" + stat.Key
-            }, row, 2);
 
             row++;
         }

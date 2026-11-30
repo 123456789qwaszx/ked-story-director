@@ -15,8 +15,8 @@ namespace Vn.Authoring.Chapters;
 ///   챕터에 남고, 옮기는 카드의 그 분기점은 이어지지 않은 채 남는다(<see cref="ChapterMovePlan.SharedDetours"/>).</item>
 /// <item><b>ID</b> — 자동 모양(<c>ch01_scene01_new01</c>)이면 새 챕터 · 장면의 다음 번호로 따라간다. 사람이 지은 ID는 그대로다 — 새 챕터에
 ///   같은 ID가 있으면 옮기지 않는다.</item>
-/// <item><b>챕터에 묶인 것</b> — 옮기는 카드들의 줄 조건이 쓰는 조건 가운데 새 챕터에 없는 것은 식째 함께 적고, 그 식이 쓰는 스탯 · 대사의
-///   <c>{stat("키")}</c>가 읽는 스탯 가운데 새 챕터에 없는 것도 함께 적는다(<see cref="ChapterMovePlan.CopiedConditions"/> ·
+/// <item><b>챕터에 묶인 것</b> — 옮기는 카드들의 줄 조건이 쓰는 조건 가운데 새 챕터에 없는 것은 식째 함께 적고, 그 식이 쓰는 스탯 가운데
+///   새 챕터에 없는 것도 함께 적는다(<see cref="ChapterMovePlan.CopiedConditions"/> ·
 ///   <see cref="ChapterMovePlan.CopiedStats"/>). 새 챕터에 없는 조건은 경고가 아니라 그 장면의 대사 Yarn을 막는 문제이기 때문이다. 같은 이름이
 ///   이미 있으면 새 챕터의 것을 쓴다(덮어쓰지 않는다 · <see cref="ChapterMovePlan.SameNames"/>).</item>
 /// <item><b>옮기지 않는 것</b> — 챕터 시작 에피소드(챕터 시작은 목록의 첫 에피소드라, 옮기면 남은 아무 에피소드나 시작이 된다) · 출시 기준선이
@@ -108,7 +108,6 @@ public static class ChapterMoveGuard
         // 챕터에 묶인 것 — 옮기는 카드들이 쓰는 조건 · 스탯.
         List<DialogueNode> carried = card is null ? [] : [card, .. going];
         var usedConditions = new List<string>();
-        var readStats = new List<string>();
 
         foreach (DialogueNode node in carried)
         {
@@ -117,17 +116,6 @@ public static class ChapterMoveGuard
                 if (transition.ConditionId is { Length: > 0 } label && !usedConditions.Contains(label, StringComparer.Ordinal))
                 {
                     usedConditions.Add(label);
-                }
-            }
-
-            foreach (ScriptLine line in node.Script.ActiveLines)
-            {
-                foreach (string key in ChapterStatReads.KeysIn(node.Script.Text(line.Id).Text))
-                {
-                    if (!readStats.Contains(key, StringComparer.Ordinal))
-                    {
-                        readStats.Add(key);
-                    }
                 }
             }
         }
@@ -147,7 +135,7 @@ public static class ChapterMoveGuard
             }
         }
 
-        // 스탯 — 함께 적는 조건의 식이 쓰는 것과 대사가 읽는 것. 옛 챕터에 있는 것만(없던 것은 옮겨도 없다 — 경고가 짚는다), 영어 키만
+        // 스탯 — 함께 적는 조건의 식이 쓰는 것(⛔ 2026-11-30까지는 대사의 {stat("키")}가 읽는 것도 — 대사에 중괄호를 쓸 수 없게 되며 걷혔다). 옛 챕터에 있는 것만(없던 것은 옮겨도 없다 — 경고가 짚는다), 영어 키만
         // (새로 세우는 키는 영어로만 — StatKeyRule · 옛 한글 키는 경고에 맡긴다).
         var wantedStats = new List<string>();
 
@@ -156,7 +144,7 @@ public static class ChapterMoveGuard
             bool inCondition = copiedConditions.Any(condition => !string.Equals(
                 ConditionExpressionParser.ReplaceStatKey(condition.Expression, stat.Key, "\u0000"), condition.Expression, StringComparison.Ordinal));
 
-            if (inCondition || readStats.Contains(stat.Key, StringComparer.Ordinal))
+            if (inCondition)
             {
                 wantedStats.Add(stat.Key);
             }

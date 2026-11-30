@@ -589,9 +589,6 @@
   <data name="Edit_Condition" xml:space="preserve">
     <value>Condition '{0}'</value>
   </data>
-  <data name="Edit_DialogueLine" xml:space="preserve">
-    <value>Dialogue {0} line {1}</value>
-  </data>
   <data name="Edit_StatAlreadyExists" xml:space="preserve">
     <value>Stat '{0}' already exists.</value>
   </data>
@@ -684,6 +681,27 @@
   </data>
   <data name="Edit_ConditionsGoOnlyAtBranchHead" xml:space="preserve">
     <value>{0} — a branch card takes one condition for the whole card ("⑂ Condition"). Conditions aren't written in the middle of a card.</value>
+  </data>
+  <data name="Forbidden_InDialogue" xml:space="preserve">
+    <value>{0} — "{1}" can't be written in dialogue. {2}</value>
+  </data>
+  <data name="Forbidden_BracesReason" xml:space="preserve">
+    <value>The game can't read braces yet, so the whole episode is dropped.</value>
+  </data>
+  <data name="Forbidden_BackslashReason" xml:space="preserve">
+    <value>The game can't read backslashes yet, so the whole episode is dropped.</value>
+  </data>
+  <data name="Forbidden_HashReason" xml:space="preserve">
+    <value>The game cuts the line there and reads the rest as tags.</value>
+  </data>
+  <data name="Forbidden_CommandReason" xml:space="preserve">
+    <value>It marks a Yarn command, so the game can't read the episode.</value>
+  </data>
+  <data name="Forbidden_CommentReason" xml:space="preserve">
+    <value>It marks a Yarn comment, so the game can't read the episode.</value>
+  </data>
+  <data name="Diag_ForbiddenTextInDialogue" xml:space="preserve">
+    <value>{0} line {1} "{2}" — "{3}" can't be written in dialogue. {4} Remove that character.</value>
   </data>
   <data name="Edit_NoneOfConditionsThisNode" xml:space="preserve">
     <value>&lt;&lt;{0} {1}&gt;&gt; — none of the conditions this node can use has the same expression. The transition wasn't applied.</value>
@@ -980,9 +998,6 @@
   <data name="Diag_DialogueStartsWithOrYarn" xml:space="preserve">
     <value>Dialogue '{0}' starts with `-&gt;` or `===` — Yarn can't read it as dialogue. Change its first character.</value>
   </data>
-  <data name="Diag_BracesInDialogueDonT" xml:space="preserve">
-    <value>The braces in dialogue '{0}' don't pair up — `{{ }}` is only for reading stats.</value>
-  </data>
   <data name="Diag_Path" xml:space="preserve">
     <value>Path {0} → {1}</value>
   </data>
@@ -1234,9 +1249,6 @@
   </data>
   <data name="Diag_DialogueNodeOfHasNo" xml:space="preserve">
     <value>Dialogue node '{1}' of '{0}' has no lines to play. Write at least one line of dialogue in that card in the [Script] tab.</value>
-  </data>
-  <data name="Diag_InDialogueStatIsnT" xml:space="preserve">
-    <value>{{{0}}} in dialogue — stat '{1}' isn't in this chapter ({2:line|lines} of dialogue · first appears in {3}). When that line comes up in the game, it reads a missing stat. If the stat was deleted, fix the dialogue; if you'll use it, add it in “Conditions &amp; stats” in the [Structure] tab.</value>
   </data>
   <data name="StatKey_Rule" xml:space="preserve">
     <value>Write it in English — start with a letter and use only letters · digits · _ (e.g. {0}). Hangul · spaces · symbols aren't accepted</value>

@@ -85,20 +85,20 @@ public sealed class DirectorSideTabsTests : IDisposable
         // 조건 탭의 작은 드롭다운으로 챕터를 바꾸면 그 챕터로 가고 탭은 그대로다 — 툴바 콤보가 따라온다.
         graph.ShowSideTab(SideTab.Conditions);
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains(Shown(graph), control => (string?)control.Tag == "stat-snippet:diligence");
+        Assert.Contains(Shown(graph), control => (string?)control.Tag == "stat-row:diligence");
         graph.FindControl<ComboBox>("ConditionChapterCombo")!.SelectedItem = "ch02";
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("ch02", session.ActiveFile?.Name);
         Assert.Equal("ch02", graph.FindControl<ComboBox>("ChapterCombo")!.SelectedItem);
         Assert.Equal(SideTab.Conditions, graph.ShownSideTab);
-        Assert.DoesNotContain(Shown(graph), control => (string?)control.Tag == "stat-snippet:diligence");   // ch02에는 스탯이 없다
+        Assert.DoesNotContain(Shown(graph), control => (string?)control.Tag == "stat-row:diligence");   // ch02에는 스탯이 없다
 
         // 툴바 콤보로 바꿔도 탭은 그대로다 — 작은 드롭다운과 내용이 따라온다.
         graph.FindControl<ComboBox>("ChapterCombo")!.SelectedItem = "ch01";
         Dispatcher.UIThread.RunJobs();
         Assert.Equal("ch01", graph.FindControl<ComboBox>("ConditionChapterCombo")!.SelectedItem);
         Assert.Equal(SideTab.Conditions, graph.ShownSideTab);
-        Assert.Contains(Shown(graph), control => (string?)control.Tag == "stat-snippet:diligence");
+        Assert.Contains(Shown(graph), control => (string?)control.Tag == "stat-row:diligence");
 
         window.Close();
     });

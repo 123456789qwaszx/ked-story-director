@@ -94,7 +94,7 @@ public sealed class ChapterYarnExportServiceTests : IDisposable
 
         DialogueNode card = EpisodeNaming.CardFor(editor.Project, Ch, first.EpisodeId)!;
         ScriptLine line = card.Script.ActiveLines.First();
-        card.Script.RequireLocale(card.Script.PrimaryLocale).Entries[line.Id] = new LocalizedLine("하린", "값 { 끝");
+        card.Script.RequireLocale(card.Script.PrimaryLocale).Entries[line.Id] = new LocalizedLine(string.Empty, "-> 가자");
 
         ChapterExportRun run = service.ExportAll([Entry(editor)], manifest, editor.Project);
 

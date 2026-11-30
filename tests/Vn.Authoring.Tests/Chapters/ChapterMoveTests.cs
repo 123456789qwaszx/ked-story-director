@@ -19,7 +19,7 @@ public sealed class ChapterMoveTests
         ProjectEditor editor = Setup();
         DialogueNode card = Card(editor, "ch01", "a");
         string line = card.Script.ActiveLines.First().Id;
-        editor.SetScriptLineText(card.Id, line, string.Empty, "믿음이 {stat(\"trust\")}이다");
+        editor.SetScriptLineText(card.Id, line, string.Empty, "믿음이 간다");
         DialogueNode branch = editor.AddBranchMarker(card.Id, line);
         editor.SetLineTransition(card.Id, line, LineConditionTransition.BeginIf("믿음"));
         double offsetX = branch.Layout.X - card.Layout.X;
@@ -58,7 +58,7 @@ public sealed class ChapterMoveTests
         Assert.Equal("street", ch02.Episodes[^1].SceneId);
         Assert.Equal("x", ch02.Episodes[0].EpisodeId);   // 챕터 시작은 그대로
         Assert.Same(card, EpisodeNaming.CardFor(editor.Project, "ch02", "a"));
-        Assert.Equal("믿음이 {stat(\"trust\")}이다", card.Script.Text(line).Text);
+        Assert.Equal("믿음이 간다", card.Script.Text(line).Text);
         StoryFile board = EpisodeNaming.BoardOf(editor.Project, "ch02")!;
         Assert.Contains(branch, board.Nodes);
         Assert.Contains(branch.Id, card.FindExtension(line)!.DetourTargetNodeIds);
@@ -157,14 +157,27 @@ public sealed class ChapterMoveTests
         editor.AddChapterCondition("ch02", "믿음", "trust >= 1");
         DialogueNode card = Card(editor, "ch01", "a");
         string line = card.Script.ActiveLines.First().Id;
-        editor.SetScriptLineText(card.Id, line, string.Empty, "{stat(\"trust\")}");
+        editor.SetScriptLineText(card.Id, line, string.Empty, "믿음");
         editor.SetLineTransition(card.Id, line, LineConditionTransition.BeginIf("믿음"));
 
         ChapterMovePlan plan = ChapterMoveGuard.Plan(editor.Project, "ch01", "a", "ch02", "street");
 
         Assert.Empty(plan.CopiedConditions);
         Assert.Empty(plan.CopiedStats);
-        Assert.Equal(["조건 '믿음'", "스탯 'trust'"], plan.SameNames);
+        Assert.Equal(["조건 '믿음'"], plan.SameNames);   // 조건을 새 챕터의 것으로 쓰니 그 식의 스탯도 새 챕터의 것이다
+
+        // 따라가는 조건의 식이 읽는 스탯이 새 챕터에 이미 있으면 그것을 쓴다.
+        editor.AddChapterCondition("ch01", "깊은 믿음", "trust >= 8");
+        DialogueNode other = Card(editor, "ch01", "b");
+        string otherLine = other.Script.ActiveLines.First().Id;
+        editor.SetScriptLineText(other.Id, otherLine, string.Empty, "깊은 믿음");
+        editor.SetLineTransition(other.Id, otherLine, LineConditionTransition.BeginIf("깊은 믿음"));
+
+        ChapterMovePlan follows = ChapterMoveGuard.Plan(editor.Project, "ch01", "b", "ch02", "street");
+
+        Assert.Equal(["깊은 믿음"], follows.CopiedConditions.Select(condition => condition.Label));
+        Assert.Empty(follows.CopiedStats);
+        Assert.Equal(["스탯 'trust'"], follows.SameNames);
         Assert.Contains("같은 이름이 이미 있어 'ch02'의 것을 씁니다", ChapterMoveGuard.Note(editor.Project, "ch01", "ch02", plan, done: true), StringComparison.Ordinal);
 
         AutoIdFollower.MoveEpisodeToChapter(editor, "ch01", "a", "ch02", "street");

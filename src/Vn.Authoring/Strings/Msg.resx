@@ -780,10 +780,6 @@
     <value>조건 '{0}'</value>
     <comment>ProjectEditor.Chapters.cs</comment>
   </data>
-  <data name="Edit_DialogueLine" xml:space="preserve">
-    <value>대사 {0} {1}번째 줄</value>
-    <comment>ProjectEditor.Chapters.cs</comment>
-  </data>
   <data name="Edit_StatAlreadyExists" xml:space="preserve">
     <value>스탯 '{0}'가 이미 있습니다.</value>
     <comment>ProjectEditor.Chapters.cs</comment>
@@ -907,6 +903,34 @@
   <data name="Edit_ConditionsGoOnlyAtBranchHead" xml:space="preserve">
     <value>{0} — 분기 카드의 조건은 카드 전체에 하나만 겁니다(「⑂ 조건」). 카드 중간에는 조건을 쓰지 않습니다.</value>
     <comment>ProjectEditor.Scripts.cs</comment>
+  </data>
+  <data name="Forbidden_InDialogue" xml:space="preserve">
+    <value>{0} — 대사에 「{1}」를 쓸 수 없습니다. {2}</value>
+    <comment>DialogueForbiddenText.cs</comment>
+  </data>
+  <data name="Forbidden_BracesReason" xml:space="preserve">
+    <value>게임이 아직 중괄호를 읽지 못해 그 에피소드가 통째로 빠집니다.</value>
+    <comment>DialogueForbiddenText.cs</comment>
+  </data>
+  <data name="Forbidden_BackslashReason" xml:space="preserve">
+    <value>게임이 아직 역슬래시를 읽지 못해 그 에피소드가 통째로 빠집니다.</value>
+    <comment>DialogueForbiddenText.cs</comment>
+  </data>
+  <data name="Forbidden_HashReason" xml:space="preserve">
+    <value>게임이 그 자리에서 줄을 잘라 꼬리표로 읽습니다.</value>
+    <comment>DialogueForbiddenText.cs</comment>
+  </data>
+  <data name="Forbidden_CommandReason" xml:space="preserve">
+    <value>Yarn 명령의 표시라 대사에 쓰면 게임이 그 에피소드를 읽지 못합니다.</value>
+    <comment>DialogueForbiddenText.cs</comment>
+  </data>
+  <data name="Forbidden_CommentReason" xml:space="preserve">
+    <value>Yarn 주석의 표시라 대사에 쓰면 게임이 그 에피소드를 읽지 못합니다.</value>
+    <comment>DialogueForbiddenText.cs</comment>
+  </data>
+  <data name="Diag_ForbiddenTextInDialogue" xml:space="preserve">
+    <value>{0} {1}째 줄 「{2}」 — 대사에 「{3}」를 쓸 수 없습니다. {4} 그 글자를 빼세요.</value>
+    <comment>ChapterForbiddenText.cs</comment>
   </data>
   <data name="Edit_NoneOfConditionsThisNode" xml:space="preserve">
     <value>&lt;&lt;{0} {1}&gt;&gt; — 이 노드가 쓸 수 있는 조건 중에 같은 식이 없습니다. 전환은 반영하지 않았습니다.</value>
@@ -1301,10 +1325,6 @@
     <value>대사 '{0}'가 `-&gt;`나 `===`로 시작합니다 — Yarn이 대사로 읽지 못합니다. 첫 글자를 고쳐 주세요.</value>
     <comment>ChapterYarnExporter.cs</comment>
   </data>
-  <data name="Diag_BracesInDialogueDonT" xml:space="preserve">
-    <value>대사 '{0}'의 중괄호 짝이 맞지 않습니다 — `{{ }}`는 스탯 읽기에만 씁니다.</value>
-    <comment>ChapterYarnExporter.cs</comment>
-  </data>
   <data name="Diag_Path" xml:space="preserve">
     <value>간선 {0} → {1}</value>
     <comment>ChapterGraphModel.cs</comment>
@@ -1640,10 +1660,6 @@
   <data name="Diag_DialogueNodeOfHasNo" xml:space="preserve">
     <value>'{0}'의 대사 노드 '{1}'에 재생할 줄이 하나도 없습니다. [대본] 탭의 그 카드에 대사를 한 줄이라도 적어 주세요.</value>
     <comment>ChapterValidator.cs</comment>
-  </data>
-  <data name="Diag_InDialogueStatIsnT" xml:space="preserve">
-    <value>대사의 {{{0}}} — 스탯 '{1}'가 이 챕터에 없습니다(대사 {2}줄 · 처음 나오는 곳 — {3}). 게임에서 그 줄이 나오면 없는 스탯을 읽습니다. 지운 스탯이면 대사를 고치고, 쓸 스탯이면 [구성] 탭 「조건 및 스탯」에서 더해 주세요.</value>
-    <comment>ChapterStatReads.cs</comment>
   </data>
   <data name="StatKey_Rule" xml:space="preserve">
     <value>영어로 적습니다 — 영문자로 시작하고 영문자 · 숫자 · _만(예: {0}). 한글 · 빈칸 · 기호는 받지 않습니다</value>

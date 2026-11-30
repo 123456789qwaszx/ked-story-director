@@ -257,15 +257,8 @@ public static class ChapterYarnExporter
                 lineId));
         }
 
-        // `{ }`는 스탯 읽기(`{stat("키")}`)라 그대로 싣는다. 짝이 안 맞으면 그 줄부터 파일이 깨진다.
-        if (body.Count(c => c == '{') != body.Count(c => c == '}'))
-        {
-            problems.Add(new ChapterYarnProblem(
-                string.Format(Msg.Diag_BracesInDialogueDonT, segment.Text),
-                IsBlocking: true,
-                episodeId,
-                lineId));
-        }
+        // ⛔ 2026-11-30까지는 짝이 안 맞는 `{ }`를 여기서 막았다(`{stat("키")}`는 그대로 실었다). 이제 중괄호는 대사에 들어오지 않는다 —
+        //    고정 검열 문구(DialogueForbiddenText)를 글 칸 · 줄 표가 받지 않고 검증이 오류로 짚어 진행 JSON째 막는다.
 
         text.Append(indent);
 

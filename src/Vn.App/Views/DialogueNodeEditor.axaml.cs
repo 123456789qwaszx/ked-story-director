@@ -876,8 +876,12 @@ public partial class DialogueNodeEditor : UserControl
                 return;   // 지어질 때의 글 그대로다 — 세우며 채운 글의 늦은 「바뀜」
             }
 
-            _session!.Editor.SetScriptLineText(
-                nodeId, resolved.Line.LineId, nextSpeaker, nextText, script.Locale);
+            // 쓸 수 없는 글자(고정 검열 문구)가 들었으면 넣지 않고 사유를 상태줄에 보인다 — 칸의 글은 그대로 두어 사람이 그 글자를 뺀다(2026-11-30).
+            if (_session!.Editor.SetScriptLineText(
+                    nodeId, resolved.Line.LineId, nextSpeaker, nextText, script.Locale) is { } refused)
+            {
+                _session.SetStatus(refused);
+            }
         }
 
         // 글자가 바뀔 때마다 낸다 — 글자는 프로젝트로 간다.

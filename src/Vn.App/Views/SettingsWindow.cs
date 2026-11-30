@@ -349,6 +349,15 @@ internal sealed class SettingsWindow : Window
             Content = ShortcutSection()
         };
 
+        // 「대사에 쓸 수 없는 글자」 — 고정 검열 문구(DialogueForbiddenText)를 읽기만 하는 표로 보인다. 사람이 바꾸는 설정이 아니다(2026-11-30 소유자).
+        ForbiddenTextGroup = new Expander
+        {
+            Header = new TextBlock { Text = Ui.Settings_ForbiddenText, FontWeight = FontWeight.SemiBold, FontSize = Skin.Font(14) },
+            IsExpanded = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = ForbiddenTextSection()
+        };
+
         // 묶음들은 스크롤하고 [취소] · [확인]은 아래에 늘 선다(UX1) — 창을 줄이거나 묶음을 펴도 단추가 화면 밖으로 나가지 않는다.
         // 오른쪽 여백 20 — 스크롤 막대가 묶음의 테두리를 덮지 않게.
         Body = new ScrollViewer
@@ -364,6 +373,7 @@ internal sealed class SettingsWindow : Window
                     Group(Ui.Settings_ThisProject, BoardSection()),
                     ExportGroup,   // 접는 묶음은 제 테두리가 있다
                     ShortcutGroup,
+                    ForbiddenTextGroup,
                     Group(Ui.Settings_ScriptWritingBox, ScriptFontSection()),
                     Group(Ui.Settings_CardBaseSize, BaseSizeSection()),
                     Group(Ui.Settings_Other, new StackPanel
@@ -458,6 +468,8 @@ internal sealed class SettingsWindow : Window
 
     /// <summary>「단축키」 묶음 — 접고 편다(처음에는 접혀 있다). 읽기만 한다.</summary>
     internal Expander ShortcutGroup { get; }
+
+    internal Expander ForbiddenTextGroup { get; }
 
     /// <summary>「대본 글 칸」의 글꼴 — 맨 위는 「기본」(테마의 글꼴), 그 아래 이 PC의 글꼴들.</summary>
     internal ComboBox ScriptFontCombo { get; }
@@ -1244,6 +1256,48 @@ internal sealed class SettingsWindow : Window
         }
 
         return places;
+    }
+
+    /// <summary>
+    /// 「대사에 쓸 수 없는 글자」의 표 — 글자 · 왜(<see cref="Vn.Authoring.Script.DialogueForbiddenText.Shown"/> 한 벌). 바꾸는 칸은 없다 — 고정 목록이다.
+    /// </summary>
+    private static Control ForbiddenTextSection()
+    {
+        var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 8, 0) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = Ui.Settings_ForbiddenTextGuide,
+            FontSize = Skin.Font(11),
+            Opacity = Skin.Dim(0.6),
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("70,*"), Tag = "forbidden-text" };
+        IReadOnlyList<Vn.Authoring.Script.DialogueForbiddenText.Entry> entries = Vn.Authoring.Script.DialogueForbiddenText.Shown;
+
+        for (int index = 0; index < entries.Count; index++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Place(grid, new TextBlock
+            {
+                Text = entries[index].Shown,
+                FontSize = Skin.Font(12),
+                FontWeight = FontWeight.SemiBold,
+                FontFamily = new FontFamily("Consolas, Menlo, monospace"),
+                Margin = new Thickness(0, 2, 8, 2)
+            }, index, 0);
+            Place(grid, new TextBlock
+            {
+                Text = entries[index].Reason,
+                FontSize = Skin.Font(11),
+                Opacity = Skin.Dim(0.8),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2)
+            }, index, 1);
+        }
+
+        panel.Children.Add(grid);
+        return panel;
     }
 
     /// <summary>묶음 하나 — 머리(이름)와 그 아래 설정들. ⛔ 머리 아래 「어디에 저장되는가」 줄은 2026-11-18에 걷었다(Z2).</summary>

@@ -4830,7 +4830,7 @@ public partial class ChapterGraphView : UserControl
             }
 
             _session.SetStatus(
-                Plural.Format(Ui.Structure_StatRenamedFollowed, stat.Key, to, outcome.Edges, outcome.Conditions, outcome.Fixtures, outcome.DialogueLines));
+                Plural.Format(Ui.Structure_StatRenamedFollowed, stat.Key, to, outcome.Edges, outcome.Conditions, outcome.Fixtures));
             return null;
         });
         ToolTip.SetTip(key, string.Format(Ui.Structure_KeyKeyInSaveData, StatKeyRule.Rule));
@@ -5389,10 +5389,7 @@ public partial class ChapterGraphView : UserControl
 
         panel.Children.Add(new TextBlock
         {
-            Text = Ui.Structure_ClearingRemovesJustThatTerm +
-                   (refused.Uses.Any(use => use.Kind == Vn.Authoring.Editing.ChapterUseKind.DialogueRead)
-                       ? string.Format(Ui.Structure_StatInDialogueIsnT, key)
-                       : string.Empty),
+            Text = Ui.Structure_ClearingRemovesJustThatTerm,
             FontSize = Skin.Font(10),
             Opacity = Skin.Dim(0.6),
             TextWrapping = TextWrapping.Wrap,
@@ -5424,10 +5421,7 @@ public partial class ChapterGraphView : UserControl
                 }
 
                 _session.SetStatus(
-                    Plural.Format(Ui.Structure_DeletedStatRemovedItsTerm, key, done.EdgesCleared, done.ConditionsCleared) +
-                    (done.DialogueReadsLeft > 0
-                        ? string.Format(Ui.Structure_DialogueLinesReadingThisStat, done.DialogueReadsLeft)
-                        : string.Empty));
+                    Plural.Format(Ui.Structure_DeletedStatRemovedItsTerm, key, done.EdgesCleared, done.ConditionsCleared));
 
                 Draw();
             });

@@ -328,6 +328,12 @@ The two climb the hill without a word.</value>
   <data name="Settings_AlwaysWrittenToWorkFolder" xml:space="preserve">
     <value>Always written to the work folder (exported/), and copied to the chosen folders when you save (Ctrl+S).</value>
   </data>
+  <data name="Settings_ForbiddenText" xml:space="preserve">
+    <value>Characters dialogue can't use</value>
+  </data>
+  <data name="Settings_ForbiddenTextGuide" xml:space="preserve">
+    <value>If dialogue (speaker and translation fields too) contains one of these, the card writing box and the line table don't accept it, and the validation report flags it as an error, because the game can't read that episode. The tool fixes this list; it can't be changed here.</value>
+  </data>
   <data name="Settings_Shortcuts" xml:space="preserve">
     <value>Shortcuts</value>
   </data>
@@ -1694,8 +1700,8 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
   <data name="Side_WithoutSpacesLines" xml:space="preserve">
     <value>{0:character|characters} without spaces · {1:line|lines}</value>
   </data>
-  <data name="Side_StatsPasteIntoDialogue" xml:space="preserve">
-    <value>Stats — paste into dialogue</value>
+  <data name="Side_ThisChapterStats" xml:space="preserve">
+    <value>This chapter's stats</value>
   </data>
   <data name="Side_ThisChapterHasNoStats" xml:space="preserve">
     <value>This chapter has no stats yet — add them in the [Structure] tab.</value>
@@ -1708,9 +1714,6 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
   </data>
   <data name="Side_Range" xml:space="preserve">
     <value>Range</value>
-  </data>
-  <data name="Side_TextForScript" xml:space="preserve">
-    <value>Text for the script</value>
   </data>
   <data name="Side_OnOff10Starts" xml:space="preserve">
     <value>On/Off (1/0) · starts </value>
@@ -2655,7 +2658,7 @@ Stats on arrival —
     <value>Rename stat key</value>
   </data>
   <data name="Structure_StatRenamedFollowed" xml:space="preserve">
-    <value>'{0}' → '{1}' — {2:path|paths} · {3:condition|conditions} · {4:test start|test starts} · {5:dialogue line|dialogue lines} followed. ⚠ This stat drops to its initial value in saves already made.</value>
+    <value>'{0}' → '{1}' — {2:path|paths} · {3:condition|conditions} · {4:test start|test starts} followed. ⚠ This stat drops to its initial value in saves already made.</value>
   </data>
   <data name="Structure_KeyKeyInSaveData" xml:space="preserve">
     <value>Key — the key in save data and the name used in condition expressions · {{stat("key")}} in dialogue (the statKey that goes into Yarn as is). {0}. Edit and press Enter (or leave the box) — paths · conditions · {{stat("key")}} in this chapter's dialogue follow. Esc cancels.</value>
@@ -2732,9 +2735,6 @@ Stats on arrival —
   <data name="Structure_ClearingRemovesJustThatTerm" xml:space="preserve">
     <value>Clearing removes just that term from paths, and empties only the expression of conditions, which stay (validation flags the empty expressions).</value>
   </data>
-  <data name="Structure_StatInDialogueIsnT" xml:space="preserve">
-    <value> {{stat("{0}")}} in dialogue isn't changed and stays — the validation report flags it as dialogue reading a missing stat.</value>
-  </data>
   <data name="Structure_ClearAllAndDelete" xml:space="preserve">
     <value>Clear all and delete</value>
   </data>
@@ -2743,9 +2743,6 @@ Stats on arrival —
   </data>
   <data name="Structure_DeletedStatRemovedItsTerm" xml:space="preserve">
     <value>Deleted stat '{0}' — removed its term from {1:path|paths} and emptied the expression of {2:condition|conditions}.</value>
-  </data>
-  <data name="Structure_DialogueLinesReadingThisStat" xml:space="preserve">
-    <value> Dialogue lines reading this stat were kept ({0}) — the validation report flags them.</value>
   </data>
   <data name="Structure_RenamedPathsTestStartsDialogue" xml:space="preserve">
     <value>Renamed '{0}' → '{1}'. Paths · test starts · dialogue nodes followed.</value>

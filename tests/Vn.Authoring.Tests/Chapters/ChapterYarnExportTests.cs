@@ -191,7 +191,8 @@ public sealed class ChapterYarnExportTests
     public void 작가가_적은_Yarn_글자는_그대로_문자열_표에_실린다()
     {
         // #은 태그, //는 주석(조용히 잘린다), <<는 명령, \는 이스케이프 — 막지 않으면 원고가 깨지거나 줄어든다.
-        // {stat("키")}는 일부러 적는 스탯 읽기라 그대로 둔다.
+        // ⚠ 2026-11-30부터 이 글자들은 대사에 들어오지 않는다(고정 검열 문구 — 런타임이 아직 역슬래시를 풀지 않는다). 여기서는 모델에 바로 적어
+        //    내보내기 자신의 감싸기만 본다 — 런타임이 글자를 받게 되어 목록에서 빼면 이 감싸기가 다시 쓰인다.
         ProjectEditor editor = Sample();
         ChapterEpisode episode = Model(editor).Episodes[0];
         DialogueNode card = EpisodeNaming.CardFor(editor.Project, Ch, episode.EpisodeId)!;
@@ -199,14 +200,14 @@ public sealed class ChapterYarnExportTests
 
         SetLine(card, lines[0].Id, "하린", "1등 #1 이다 // 진짜로 <<농담>> C:\\temp");
         SetLine(card, lines[1].Id, "", "http://x.y — 3 < 5 > 2 [b]굵게[/b]");
-        SetLine(card, lines[2].Id, "시구레", "성실은 {stat(\"성실\")}점");
+        SetLine(card, lines[2].Id, "시구레", "성실은 3점");
 
         CompilationResult result = Compile(Export(editor));
 
         Assert.Empty(Errors(result));
         Assert.Equal("하린: 1등 #1 이다 // 진짜로 <<농담>> C:\\temp", result.StringTable!["line:" + lines[0].Id].text);
         Assert.Equal("http://x.y — 3 < 5 > 2 [b]굵게[/b]", result.StringTable!["line:" + lines[1].Id].text);
-        Assert.Equal("시구레: 성실은 {0}점", result.StringTable!["line:" + lines[2].Id].text);
+        Assert.Equal("시구레: 성실은 3점", result.StringTable!["line:" + lines[2].Id].text);
     }
 
     [Fact]
@@ -265,13 +266,13 @@ public sealed class ChapterYarnExportTests
         ScriptLine[] lines = card.Script.ActiveLines.Take(2).ToArray();
 
         SetLine(card, lines[0].Id, "", "-> 가자");
-        SetLine(card, lines[1].Id, "하린", "값 { 끝");
 
         ChapterYarnFile file = Export(editor)[0];
 
         Assert.True(file.HasBlockingProblems);
         Assert.Contains(file.Problems, problem => problem.IsBlocking && problem.LineId == lines[0].Id);
-        Assert.Contains(file.Problems, problem => problem.IsBlocking && problem.LineId == lines[1].Id);
+        // ⛔ 짝 안 맞는 중괄호는 여기서 따로 막았다 — 이제 중괄호는 검열 문구라 검증이 오류로 짚는다(DialogueForbiddenTextTests).
+        Assert.DoesNotContain(file.Problems, problem => problem.LineId == lines[1].Id);
     }
 
     [Fact]

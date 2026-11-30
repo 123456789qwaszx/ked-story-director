@@ -10,8 +10,8 @@ using Vn.Authoring.Chapters;
 namespace Vn.App.Tests;
 
 /// <summary>
-/// [대본] 탭 하이어아키에서 챕터를 고르면 인스펙터에 그 챕터의 스탯 표가 서고, 줄마다 대본에 쓰는 글
-/// <c>{stat("키")}</c>가 짝지어 있다. [복사] 단추는 2026-11-30에 걷혔다.
+/// [대본] 탭 하이어아키에서 챕터를 고르면 「조건 및 스탯」 탭에 그 챕터의 스탯 표(「이 챕터의 스탯」 — 스탯 · 범위)가 선다.
+/// ⛔ 2026-11-30까지는 줄마다 대본에 쓰는 글 <c>{stat("키")}</c>와 [복사] 단추가 있었다 — 대사에 중괄호를 쓸 수 없게 되며(고정 검열 문구) 걷혔다.
 /// </summary>
 public sealed class DirectorChapterStatsTests : IDisposable
 {
@@ -29,7 +29,7 @@ public sealed class DirectorChapterStatsTests : IDisposable
     }
 
     [Fact]
-    public void 챕터를_고르면_스탯_표와_대사에_붙일_글이_선다() => HeadlessUi.Run(() =>
+    public void 챕터를_고르면_스탯_표가_스탯과_범위로_선다() => HeadlessUi.Run(() =>
     {
         (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, GraphTab);
         session.Editor.AddChapterStat("ch01", "diligence", initial: 1, minimum: 0, maximum: 5);
@@ -39,32 +39,16 @@ public sealed class DirectorChapterStatsTests : IDisposable
 
         GraphEditorView graph = Pick(window, "ch01");
 
-        Assert.Equal("{stat(\"diligence\")}", Snippet(graph, "diligence").Text);
-        Assert.Equal("{stat(\"trust\")}", Snippet(graph, "trust").Text);   // 표시 이름이 달라도 대본에는 키가 들어간다
-        Assert.Equal("{stat(\"met\")}", Snippet(graph, "met").Text);
-
         List<string> texts = Texts(graph);
-        Assert.Contains("trust", texts);   // 스탯은 키만 있다(writer-fields W2)
+        Assert.Contains("이 챕터의 스탯", texts);
+        Assert.Equal(["diligence", "trust", "met"], Side(graph).Where(control => control.Tag is string tag && tag.StartsWith("stat-row:", StringComparison.Ordinal))
+            .Select(control => ((TextBlock)control).Text));   // 스탯은 키만 있다(writer-fields W2)
         Assert.Contains("0~5 · 처음 1", texts);
         Assert.Contains("활성/비활성(1/0) · 처음 비활성", texts);   // ⛔ 「참/거짓」(usability UX12)
 
-        window.Close();
-    });
-
-    [Fact]
-    public void 스탯_표에는_복사_단추가_없다() => HeadlessUi.Run(() =>
-    {
-        // ⛔ [복사] 단추는 걷혔다(2026-11-30 소유자) — 대사에 {stat()}를 넣도록 권하는 단추였다. 글은 그대로 보인다.
-        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, GraphTab);
-        session.Editor.AddChapterStat("ch01", "diligence", maximum: 5);
-        Dispatcher.UIThread.RunJobs();
-
-        GraphEditorView graph = Pick(window, "ch01");
-
-        Assert.Equal("{stat(\"diligence\")}", Snippet(graph, "diligence").Text);
-        Assert.DoesNotContain(Side(graph), control => control is Button && control.Tag is string tag &&
-            tag.StartsWith("stat-copy:", StringComparison.Ordinal));
-        Assert.DoesNotContain(Side(graph).OfType<Button>(), button => Equals(button.Content, "복사"));
+        // 대사에 스탯을 넣는 글 · 단추는 없다.
+        Assert.DoesNotContain(texts, text => text.Contains("{stat(", StringComparison.Ordinal));
+        Assert.DoesNotContain(Side(graph).OfType<Button>(), button => button.Tag is string tag && tag.StartsWith("stat-", StringComparison.Ordinal));
 
         window.Close();
     });
@@ -100,12 +84,6 @@ public sealed class DirectorChapterStatsTests : IDisposable
     private static IEnumerable<Control> Side(GraphEditorView graph) =>
         graph.ShownSideHost.GetLogicalDescendants().OfType<Control>().Distinct()
             .Where(control => control.IsEffectivelyVisible);
-
-    private static Control Control(string tag, GraphEditorView graph) =>
-        Side(graph).Single(control => (string?)control.Tag == tag);
-
-    private static SelectableTextBlock Snippet(GraphEditorView graph, string key) =>
-        (SelectableTextBlock)Control("stat-snippet:" + key, graph);
 
     private static List<string> Texts(GraphEditorView graph) =>
         Side(graph).OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
