@@ -478,7 +478,7 @@ The expression is the chapter condition's expression translated to Yarn, so stat
 - **The expression in those two lines must be one from that chapter's condition table.** The writing box holds a condition by its **name**, and only for display
   translates that name's expression to Yarn (`true` if undecided). Write an expression that isn't in the table and the box turns red and nothing is applied — first
   make the condition in the "Conditions & stats" tab.
-- Dialogue can **read** a stat (`{stat("key")}`) but **can't change** it — don't use `<<set>>` (§6).
+- Dialogue **neither reads nor changes** stats — `{stat("key")}` is refused because braces are characters dialogue can't use (2026-11-30), and `<<set>>` isn't used (§6). Only head conditions' expressions and edges look at stats.
 - **There are no choices inside dialogue** — they exist only in the choice slots (paths) under episode cards.
 
 ---

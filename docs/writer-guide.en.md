@@ -182,8 +182,11 @@ Once validation passes, **one `.yarn` file per scene** is written automatically 
 node, with dialogue · conditions · branches and no staging. It isn't copied to the game folder (you can choose another folder in [⚙ Settings] → "Export (choose mirror folders)"
 — it's copied when you save).
 
-- You can use `#` · `//` · `<<` · `\` in dialogue — the tool converts them so Yarn can read them. `{stat("key")}` reads a stat, so it goes through as is.
-- Lines that start with `->` or `===` without a speaker, and unmatched `{`, can't be read by Yarn. If there's such a line, **that scene's file isn't written** and
+- **Some characters can't be used in dialogue** — `{` `}` · `\` · `#` · `<<` · `>>` · `//`. The game can't read them yet, so the whole
+  episode would be dropped. The card writing box and the inspector line table (translation fields too) refuse a line containing them and say why;
+  lines already holding them are flagged 🔴 by the validation report. The list is fixed (writers can't change it) and is shown under
+  "Characters dialogue can't use" in [⚙ Settings]. A lone `<` · `>` · `/` is fine.
+- Lines that start with `->` or `===` without a speaker can't be read by Yarn. If there's such a line, **that scene's file isn't written** and
   "chapter · scene: what's wrong" appears at the top of the "Validation report" at the bottom of the [Structure] tab. Once fixed, it's written on the next export.
 
 ### Branch cards — cards you visit and return from
@@ -233,9 +236,8 @@ opens the "Inspector", selecting a chapter opens "Conditions & stats", and click
   shows where and asks once more — if only paths use it, [Detach all and delete] detaches it from them and deletes it; if a branch
   card's entry condition uses it, it asks you to clear that first.
 - **Stats** are created by the developer in the [Structure] tab. A stat is called by one **key** — the text on the game screen is decided by the game.
-  The stat table in the "Conditions & stats" tab shows each stat's script text `{stat("key")}` (there's no copy button).
-  If the developer changes a stat key, `{stat("key")}` in that chapter's dialogue changes to the new key too (translation fields too · the translation isn't treated as outdated). Deleting a stat
-  doesn't remove `{stat("key")}` from dialogue — the validation report flags it with 🟡 as "dialogue reading a missing stat", so fix that line.
+  The "This chapter's stats" table in the "Conditions & stats" tab shows each stat's key and range. Dialogue doesn't read stat values
+  (`{stat("key")}`) — braces are characters dialogue can't use.
 
 ## 3. Working with the graph screen
 

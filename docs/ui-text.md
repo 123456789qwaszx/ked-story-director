@@ -102,7 +102,8 @@
 | 화자 이름 색 · 바탕색 | Speaker name color · Background color | |
 | 처음 글꼴 값 | Default font size | |
 | 쓴 글의 양 | Text written | 세는 것은 그대로 — *Characters · Characters (no spaces) · Lines* |
-| 대사에 붙일 글 | Paste into dialogue | `{stat("키")}` 복사 칸 |
+| 이 챕터의 스탯 | This chapter's stats | 스탯 표 제목 |
+| 대사에 쓸 수 없는 글자 | Characters dialogue can't use | 설정 창 묶음(고정 검열 문구) |
 
 ## 6. 화면
 
