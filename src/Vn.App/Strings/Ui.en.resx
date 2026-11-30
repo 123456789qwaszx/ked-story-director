@@ -2661,7 +2661,7 @@ Stats on arrival —
     <value>'{0}' → '{1}' — {2:path|paths} · {3:condition|conditions} · {4:test start|test starts} followed. ⚠ This stat drops to its initial value in saves already made.</value>
   </data>
   <data name="Structure_KeyKeyInSaveData" xml:space="preserve">
-    <value>Key — the key in save data and the name used in condition expressions · {{stat("key")}} in dialogue (the statKey that goes into Yarn as is). {0}. Edit and press Enter (or leave the box) — paths · conditions · {{stat("key")}} in this chapter's dialogue follow. Esc cancels.</value>
+    <value>Key — the key in save data and the name used in condition expressions (the statKey that goes into Yarn's stat("key") as is). {0}. Edit and press Enter (or leave the box) — paths · conditions follow. Esc cancels.</value>
   </data>
   <data name="Structure_TypeNumberIntegerValueThat" xml:space="preserve">
     <value>Type — Number (integer): a value that goes up and down, like affection or score (initial · min · max). On/Off: a value that's switched on or off, like did · didn't (initial only).</value>
@@ -2903,7 +2903,7 @@ Chapters · scenes · episodes are added, deleted and edited in the [Script] tab
     <value>Stats</value>
   </data>
   <data name="Structure_CreateAndEditThemHere" xml:space="preserve">
-    <value>Create and edit them here. There are two types — Number (integer) (a value that goes up and down, like affection or score: initial · min · max) and On/Off (a value switched on or off, like did · didn't: initial only). A stat is called by one key — condition expressions, {stat("key")} in dialogue, and the text on the game screen (the game decides it by key) all use this key. The key is the statKey that goes into Yarn as is, so write it in English — start with a letter and use only letters · digits · _ (e.g. courage · met_harin). Hangul · spaces · symbols aren't accepted. Add one by typing a key in the box below the table and pressing [＋ Add] (or Enter); edit the key in the row's key box. ⚠ The key is the name stored in saves, so changing it returns that stat to its initial value in playthroughs already saved. [✕] shows where it's used, if anywhere, and asks once more.</value>
+    <value>Create and edit them here. There are two types — Number (integer) (a value that goes up and down, like affection or score: initial · min · max) and On/Off (a value switched on or off, like did · didn't: initial only). A stat is called by one key — condition expressions and the text on the game screen (the game decides it by key) both use this key. Dialogue doesn't read stats. The key is the statKey that goes into Yarn as is, so write it in English — start with a letter and use only letters · digits · _ (e.g. courage · met_harin). Hangul · spaces · symbols aren't accepted. Add one by typing a key in the box below the table and pressing [＋ Add] (or Enter); edit the key in the row's key box. ⚠ The key is the name stored in saves, so changing it returns that stat to its initial value in playthroughs already saved. [✕] shows where it's used, if anywhere, and asks once more.</value>
   </data>
   <data name="Structure_CopiesWholeListBelowTo" xml:space="preserve">
     <value>Copies the whole list below to the clipboard. If you only need one line, you can select it by dragging.</value>
@@ -3028,7 +3028,7 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
     <value>Detaching sets only the show/unlock condition of those paths to “None” — the paths and their locked messages stay. One undo (Ctrl+Z) brings it all back.</value>
   </data>
   <data name="Structure_ClearDialogueConditionsFirst" xml:space="preserve">
-    <value>The tool doesn't remove condition blocks in dialogue or a branch card's entry condition — clear them in the [Script] tab first, then delete again.</value>
+    <value>The tool doesn't remove a branch card's entry condition — clear it in the [Script] tab first, then delete again.</value>
   </data>
   <data name="Structure_DetachAllAndDelete" xml:space="preserve">
     <value>Detach all and delete</value>

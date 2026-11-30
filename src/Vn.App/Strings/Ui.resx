@@ -3537,7 +3537,7 @@
     <comment>ChapterGraphView.axaml.cs</comment>
   </data>
   <data name="Structure_KeyKeyInSaveData" xml:space="preserve">
-    <value>키 — 세이브의 열쇠이자 조건 식 · 대사의 {{stat("키")}}에 쓰는 이름입니다(Yarn에 그대로 들어가는 statKey). {0}. 고치고 Enter(또는 칸을 떠나면) — 간선 · 조건 · 이 챕터 대사의 {{stat("키")}}가 따라갑니다. Esc는 그만두기.</value>
+    <value>키 — 세이브의 열쇠이자 조건 식에 쓰는 이름입니다(Yarn의 stat("키")에 그대로 들어가는 statKey). {0}. 고치고 Enter(또는 칸을 떠나면) — 간선 · 조건이 따라갑니다. Esc는 그만두기.</value>
     <comment>ChapterGraphView.axaml.cs</comment>
   </data>
   <data name="Structure_TypeNumberIntegerValueThat" xml:space="preserve">
@@ -3859,7 +3859,7 @@
     <comment>ChapterGraphView.axaml</comment>
   </data>
   <data name="Structure_CreateAndEditThemHere" xml:space="preserve">
-    <value>여기서 만들고 고칩니다. 종류는 둘입니다 — 숫자(정수)(호감도 · 점수처럼 오르내리는 정수 값: 처음 값 · 최소 · 최대)와 활성/비활성(했다 · 안 했다처럼 켜고 끄는 값: 처음 값만). 스탯은 키 하나로 부릅니다 — 조건 식, 대사의 {stat("키")}, 게임 화면의 글자(게임이 키로 정합니다)가 모두 이 키를 씁니다. 키는 Yarn에 그대로 들어가는 statKey라 영어로 적습니다 — 영문자로 시작하고 영문자 · 숫자 · _만(예: courage · met_harin). 한글 · 빈칸 · 기호는 받지 않습니다. 더하기는 표 아래 칸에 키를 적고 [＋ 추가](또는 Enter), 키는 줄의 키 칸에서 고칩니다. ⚠ 키는 세이브에 저장되는 이름이라 바꾸면 이미 저장된 회차의 그 스탯이 처음 값으로 돌아갑니다. [✕]는 쓰는 곳이 있으면 어디인지 보여 주고 한 번 더 묻습니다.</value>
+    <value>여기서 만들고 고칩니다. 종류는 둘입니다 — 숫자(정수)(호감도 · 점수처럼 오르내리는 정수 값: 처음 값 · 최소 · 최대)와 활성/비활성(했다 · 안 했다처럼 켜고 끄는 값: 처음 값만). 스탯은 키 하나로 부릅니다 — 조건 식과 게임 화면의 글자(게임이 키로 정합니다)가 모두 이 키를 씁니다. 대사 안에서는 스탯을 읽지 않습니다. 키는 Yarn에 그대로 들어가는 statKey라 영어로 적습니다 — 영문자로 시작하고 영문자 · 숫자 · _만(예: courage · met_harin). 한글 · 빈칸 · 기호는 받지 않습니다. 더하기는 표 아래 칸에 키를 적고 [＋ 추가](또는 Enter), 키는 줄의 키 칸에서 고칩니다. ⚠ 키는 세이브에 저장되는 이름이라 바꾸면 이미 저장된 회차의 그 스탯이 처음 값으로 돌아갑니다. [✕]는 쓰는 곳이 있으면 어디인지 보여 주고 한 번 더 묻습니다.</value>
     <comment>ChapterGraphView.axaml</comment>
   </data>
   <data name="Structure_CopiesWholeListBelowTo" xml:space="preserve">
@@ -4024,7 +4024,7 @@
     <comment>ChapterGraphView.axaml.cs — 쓰는 조건의 [✕] 확인 칸(길에서만 쓸 때)</comment>
   </data>
   <data name="Structure_ClearDialogueConditionsFirst" xml:space="preserve">
-    <value>대사 안의 조건 블록과 분기 카드의 첫머리 조건은 툴이 걷지 않습니다 — [대본] 탭에서 그 자리의 조건을 먼저 걷고 다시 지워 주세요.</value>
+    <value>분기 카드의 첫머리 조건은 툴이 걷지 않습니다 — [대본] 탭에서 그 조건을 먼저 걷고 다시 지워 주세요.</value>
     <comment>ChapterGraphView.axaml.cs — 쓰는 조건의 [✕] 확인 칸(대사 줄의 갈래가 쓸 때)</comment>
   </data>
   <data name="Structure_DetachAllAndDelete" xml:space="preserve">

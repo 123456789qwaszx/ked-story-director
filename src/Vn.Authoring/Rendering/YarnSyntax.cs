@@ -69,6 +69,13 @@ internal static class YarnSyntax
         return builder.ToString();
     }
 
+    /// <summary>
+    /// <c>&lt;&lt;if 식&gt;&gt;</c> 한 줄. 식은 부르는 쪽이 이미 옮긴 것이다 — 식 미정인 조건은 <c>true</c>로 온다
+    /// (<see cref="Flow.AvailableConditionResolver.UndecidedYarn"/>).
+    /// 여기서 <c>false</c>를 쓰는 것은 <b>식 글자가 통째로 빈 때</b>뿐이다 — 조건 이름조차 없는 전환으로, 흐름 해석이 「찾을 수 없는 조건」
+    /// (막는 문제)으로 짚어 그 장면의 대사 Yarn은 나가지 않는다. <c>&lt;&lt;if &gt;&gt;</c>라는 문법 오류 대신 닫힌 쪽으로 세우는 마지막 안전장치이고,
+    /// 이 글자가 보이는 곳은 미리보기뿐이다.
+    /// </summary>
     public static void AppendCondition(StringBuilder builder, string keyword, string? expression)
     {
         builder.Append("<<")
@@ -79,8 +86,9 @@ internal static class YarnSyntax
     }
 
     /// <summary>
-    /// <c>stat("키")</c> — <b>진행 스탯을 대사 안에서 읽는 유일한 표기</b>
-    /// (2026-09-17 소유자 · 계약서 §D1).
+    /// <c>stat("키")</c> — <b>진행 스탯을 Yarn에서 읽는 유일한 표기</b>
+    /// (2026-09-17 소유자 · 계약서 §D1). 쓰는 자리는 분기 카드 첫머리 <c>&lt;&lt;if&gt;&gt;</c>의 식뿐이다 — 대사 글 속의
+    /// <c>{stat("키")}</c>는 2026-11-30에 막혔다(중괄호는 <see cref="Script.DialogueForbiddenText"/>).
     ///
     /// <b>변수가 아니라 함수인 것이 핵심이다.</b> <c>$trust</c>로 심어 주면 읽기와 함께
     /// <c>&lt;&lt;set $trust = 5&gt;&gt;</c>가 <b>문법적으로 유효해진다</b> — 그리고 대사

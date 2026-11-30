@@ -7,7 +7,7 @@ namespace Vn.Authoring.Flow;
 /// <summary>
 /// 카드가 볼 수 있는 조건 하나의 읽기 모델 — <b>그 카드의 챕터 조건</b>이다. 편집 화면과 흐름 해석기는 이 중립적인 형태만 본다.
 /// <see cref="Id"/>는 챕터 조건의 이름이다 — 대본의 줄 전환이 이 글자로 가리킨다(이름을 바꾸면 전환도 함께 간다 · <c>ProjectEditor.RenameChapterCondition</c>).
-/// <see cref="Expression"/>은 대사 안에서 묻는 Yarn 식(<c>stat("trust") &gt;= 3</c>)이다.
+/// <see cref="Expression"/>은 분기 카드 첫머리 <c>&lt;&lt;if&gt;&gt;</c>에 서는 Yarn 식(<c>stat("trust") &gt;= 3</c>)이다.
 /// ⛔ 조건의 출처(<c>SourceKind</c> — 옛 「X 설정」 노드의 작가 조건 · 게임 전역 조건)를 가르던 칸은 걷혔다 — 조건의 자리는 챕터 하나다
 /// (old-shapes O6 · <c>definition-split-orders.md</c> S2).
 /// </summary>
@@ -97,7 +97,7 @@ public static class AvailableConditionResolver
     }
 
     /// <summary>
-    /// 대사 안에서 묻는 식 — 식 미정이면 <see cref="UndecidedYarn"/>, 옮길 수 있으면 Yarn 식, 틀린 식이면 적힌 그대로다(검증 보고가 짚고, 진행
+    /// 분기 카드 첫머리 <c>&lt;&lt;if&gt;&gt;</c>에 서는 식 — 식 미정이면 <see cref="UndecidedYarn"/>, 옮길 수 있으면 Yarn 식, 틀린 식이면 적힌 그대로다(검증 보고가 짚고, 진행
     /// JSON · Yarn은 막힌다 — 글 칸에는 작가가 적은 글자가 보인다).
     /// </summary>
     public static string YarnOf(ChapterDocument chapter, ChapterCondition condition)
