@@ -2292,26 +2292,6 @@
     <value>{0}~{1} · 처음 {2}</value>
     <comment>MainWindow.Hierarchy.cs</comment>
   </data>
-  <data name="Side_Copy" xml:space="preserve">
-    <value>복사</value>
-    <comment>MainWindow.Hierarchy.cs</comment>
-  </data>
-  <data name="Side_CopiesPastedIntoDialogueIt" xml:space="preserve">
-    <value>{0}를 복사합니다 — 대사에 붙이면 그 자리에 {1}의 지금 값이 나옵니다.</value>
-    <comment>MainWindow.Hierarchy.cs</comment>
-  </data>
-  <data name="Side_CopyStat" xml:space="preserve">
-    <value>스탯 복사</value>
-    <comment>MainWindow.Hierarchy.cs</comment>
-  </data>
-  <data name="Side_CanTAccessClipboardSelect" xml:space="preserve">
-    <value>클립보드에 접근할 수 없습니다 — 글을 끌어 골라 복사하세요.</value>
-    <comment>MainWindow.Hierarchy.cs</comment>
-  </data>
-  <data name="Side_CopiedPastedIntoDialogueIt" xml:space="preserve">
-    <value>{0}를 복사했습니다 — 대사에 붙이면 그 자리에 {1}의 지금 값이 나옵니다.</value>
-    <comment>MainWindow.Hierarchy.cs</comment>
-  </data>
   <data name="Side_Summary" xml:space="preserve">
     <value>요약</value>
     <comment>MainWindow.Hierarchy.cs</comment>

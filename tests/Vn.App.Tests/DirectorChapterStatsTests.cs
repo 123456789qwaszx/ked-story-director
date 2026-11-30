@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -11,8 +10,8 @@ using Vn.Authoring.Chapters;
 namespace Vn.App.Tests;
 
 /// <summary>
-/// [대본] 탭 하이어아키에서 챕터를 고르면 인스펙터에 그 챕터의 스탯 표가 서고, 줄마다 대사에 그대로 붙여 쓸
-/// <c>{stat("키")}</c>가 짝지어 있다 — 작가가 키를 외우거나 문법을 치지 않고 복사해 쓴다.
+/// [대본] 탭 하이어아키에서 챕터를 고르면 인스펙터에 그 챕터의 스탯 표가 서고, 줄마다 대본에 쓰는 글
+/// <c>{stat("키")}</c>가 짝지어 있다. [복사] 단추는 2026-11-30에 걷혔다.
 /// </summary>
 public sealed class DirectorChapterStatsTests : IDisposable
 {
@@ -53,18 +52,19 @@ public sealed class DirectorChapterStatsTests : IDisposable
     });
 
     [Fact]
-    public void 복사를_누르면_그_글이_클립보드에_든다() => HeadlessUi.Run(() =>
+    public void 스탯_표에는_복사_단추가_없다() => HeadlessUi.Run(() =>
     {
+        // ⛔ [복사] 단추는 걷혔다(2026-11-30 소유자) — 대사에 {stat()}를 넣도록 권하는 단추였다. 글은 그대로 보인다.
         (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, GraphTab);
         session.Editor.AddChapterStat("ch01", "diligence", maximum: 5);
         Dispatcher.UIThread.RunJobs();
 
         GraphEditorView graph = Pick(window, "ch01");
-        Control("stat-copy:diligence", graph).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("{stat(\"diligence\")}", window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult());
-        Assert.Contains("{stat(\"diligence\")}를 복사했습니다", session.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal("{stat(\"diligence\")}", Snippet(graph, "diligence").Text);
+        Assert.DoesNotContain(Side(graph), control => control is Button && control.Tag is string tag &&
+            tag.StartsWith("stat-copy:", StringComparison.Ordinal));
+        Assert.DoesNotContain(Side(graph).OfType<Button>(), button => Equals(button.Content, "복사"));
 
         window.Close();
     });

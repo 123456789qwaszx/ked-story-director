@@ -747,8 +747,8 @@ public partial class MainWindow
     });
 
     /// <summary>
-    /// 챕터의 스탯 표 — 스탯 · 범위(처음 값) · 대본에 쓰는 글(<see cref="ChapterStatScript.InlineRead"/>) · [복사]. 작가가 대사에
-    /// 스탯의 지금 값을 넣을 때 키를 외우거나 문법을 칠 필요 없이 그대로 붙여 쓴다. 글은 끌어 골라도 된다.
+    /// 챕터의 스탯 표 — 스탯 · 범위(처음 값) · 대본에 쓰는 글(<see cref="ChapterStatScript.InlineRead"/>). 글은 끌어 골라 쓸 수 있다.
+    /// ⛔ [복사] 단추는 걷혔다(2026-11-30 소유자) — 대사에 <c>{stat()}</c>를 넣도록 권하는 단추였다.
     /// </summary>
     private void StatTable(IReadOnlyList<ChapterStat> stats)
     {
@@ -762,7 +762,7 @@ public partial class MainWindow
 
         var table = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
             ColumnSpacing = 8,
             RowSpacing = 3
         };
@@ -804,33 +804,10 @@ public partial class MainWindow
                 Tag = "stat-snippet:" + stat.Key
             }, row, 2);
 
-            var copy = new Button
-            {
-                Content = Ui.Side_Copy,
-                FontSize = Skin.Font(10),
-                Padding = new Thickness(6, 1),
-                Tag = "stat-copy:" + stat.Key
-            };
-            ToolTip.SetTip(copy, string.Format(Ui.Side_CopiesPastedIntoDialogueIt, snippet, name));
-            copy.Click += async (_, _) => await UiGuard.RunAsync(_session, Ui.Side_CopyStat, () => CopySnippetAsync(snippet, name));
-            Cell(copy, row, 3);
-
             row++;
         }
 
         _sheet.Children.Add(table);
-    }
-
-    private async Task CopySnippetAsync(string snippet, string name)
-    {
-        if (Clipboard is not { } clipboard)
-        {
-            _session.SetStatus(Ui.Side_CanTAccessClipboardSelect);
-            return;
-        }
-
-        await clipboard.SetTextAsync(snippet);
-        _session.SetStatus(string.Format(Ui.Side_CopiedPastedIntoDialogueIt, snippet, name));
     }
 
     /// <summary>요약 칸에서 고른 것 — 연출 그래프 하이어아키의 그 줄을 누른 것과 같다.</summary>

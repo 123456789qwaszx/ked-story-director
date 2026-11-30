@@ -1724,21 +1724,6 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
   <data name="Side_Starts" xml:space="preserve">
     <value>{0}~{1} · starts {2}</value>
   </data>
-  <data name="Side_Copy" xml:space="preserve">
-    <value>Copy</value>
-  </data>
-  <data name="Side_CopiesPastedIntoDialogueIt" xml:space="preserve">
-    <value>Copies {0} — pasted into dialogue, it shows the current value of {1} there.</value>
-  </data>
-  <data name="Side_CopyStat" xml:space="preserve">
-    <value>Copy stat</value>
-  </data>
-  <data name="Side_CanTAccessClipboardSelect" xml:space="preserve">
-    <value>Can't access the clipboard — select the text by dragging and copy it.</value>
-  </data>
-  <data name="Side_CopiedPastedIntoDialogueIt" xml:space="preserve">
-    <value>Copied {0} — pasted into dialogue, it shows the current value of {1} there.</value>
-  </data>
   <data name="Side_Summary" xml:space="preserve">
     <value>Summary</value>
   </data>
