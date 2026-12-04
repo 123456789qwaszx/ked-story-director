@@ -1647,6 +1647,15 @@ public partial class DialogueNodeEditor : UserControl
             flow.Problems.Select(problem => "• " + problem.Message).Distinct());
     }
 
+    /// <summary>이름 칸에 초점이 있으면 고친 제목을 넣는다 — 저장(Ctrl+S)은 칸의 초점을 빼앗지 않아 그대로면 저장에서 빠진다(2026-12-04 소유자).</summary>
+    internal void CommitPendingName()
+    {
+        if (NameBox.IsFocused)
+        {
+            CommitName();
+        }
+    }
+
     private void CommitName()
     {
         if (_building || _session is null || _nodeId is null)

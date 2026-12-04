@@ -5556,6 +5556,14 @@ public partial class GraphEditorView : UserControl
     {
         _noticedBox = null;
 
+        // 열린 카드 제목 칸 · 인스펙터 이름 칸도 넣는다 — Ctrl+S는 칸의 초점을 빼앗지 않아 그대로면 고친 이름이 저장에서 빠진다(2026-12-04 소유자).
+        FinishCardRename(commit: true);
+
+        if (InspectorNameBox.IsFocused)
+        {
+            CommitInspectorName();
+        }
+
         if (CaptureWritingFocus() is { Dirty: true } focus && _writingBoxes.TryGetValue(focus.NodeId, out TextBox? box))
         {
             ApplyWriting(focus.NodeId, box, focus.Text, live: false);
@@ -8388,7 +8396,9 @@ public partial class GraphEditorView : UserControl
 
     /// <summary>
     /// <b>카드 머리에서 제목을 고친다</b>(2026-11-25 소유자 — 「에피소드의 제목을 바꾸려고 하거나 … 더블클릭을 했다가 원하지 않게 구성탭으로 이동이 되버리는
-    /// 경우가 많더라고」) — 제목 글 자리에 칸이 서고 글이 모두 골라진다. <b>Enter = 바꾸기</b>, Esc · <b>칸 밖 어디든 누르기 = 그만두기</b>(빈 판 · 장면 ·
+    /// 경우가 많더라고」) — 제목 글 자리에 칸이 서고 글이 모두 골라진다. <b>Enter · 칸 밖 어디든 누르기 · 저장(Ctrl+S) = 바꾸기</b>, <b>Esc = 그만두기</b>
+    /// (2026-12-04 소유자 — 「제목 바꾸고 ctrl+s를 눌렀는데 저장이 안되네. 바깥 빈칸을 클릭했을 때 에피소드의 제목이 바뀌도록」 · ⛔ 2026-11-25부터 그날까지는
+    /// 칸 밖 누르기가 그만두기였다 — 빈 판 · 장면 ·
     /// 챕터 테두리 · 카드의 빈 곳 · 다른 칸 — 같은 날 소유자 「빈공간을 눌러도 여전히 텍스트 공간이 열려있는 게 불편 … 다른 공간을 누르는 경우에 취소가
     /// 되도록」 · 하이어아키 이름 칸과 같은 손짓). 바꾸는 길은 인스펙터의 이름 칸과 같다(<see cref="CardTitles.Rename"/> — ID는 그대로다). 접힌 판 · 장면
     /// 안이라 카드가 판에 없으면 아무것도 하지 않는다. ⛔ 처음(같은 날)에는 칸 밖 누르기가 바꾸기였고, 판 · 카드는 초점을 받지 않아 빈 곳을 눌러도 칸이
@@ -8445,7 +8455,7 @@ public partial class GraphEditorView : UserControl
                 FinishCardRename(commit: false);
             }
         };
-        box.LostFocus += (_, _) => FinishCardRename(commit: false);
+        box.LostFocus += (_, _) => FinishCardRename(commit: true);
 
         // 칸 밖 누르기 — 판 · 카드는 초점을 받지 않아 초점 이탈이 오지 않는다. 창의 누름을 터널로 먼저 본다(눌린 것이 그 누름을 끝내도).
         if (TopLevel.GetTopLevel(this) is { } window)
@@ -8466,7 +8476,7 @@ public partial class GraphEditorView : UserControl
         if (_cardRename is { } open &&
             !(args.Source is Visual source && (ReferenceEquals(source, open.Box) || open.Box.IsVisualAncestorOf(source))))
         {
-            FinishCardRename(commit: false);
+            FinishCardRename(commit: true);
         }
     }
 

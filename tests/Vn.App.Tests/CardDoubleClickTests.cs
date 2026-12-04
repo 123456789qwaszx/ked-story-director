@@ -166,40 +166,47 @@ public sealed class CardDoubleClickTests : IDisposable
     });
 
     [Fact]
-    public void 제목_칸이_열린_채_빈_판이나_카드의_빈_곳이나_다른_칸을_누르면_바꾸지_않고_닫힌다() => HeadlessUi.Run(() =>
+    public void 제목_칸이_열린_채_빈_판이나_카드의_빈_곳이나_다른_칸을_누르면_고친_제목을_넣고_닫힌다() => HeadlessUi.Run(() =>
     {
-        // 2026-11-25 소유자 — 「빈공간을 눌러도 여전히 텍스트 공간이 열려있는 게 불편 … 장면이나, 챕터영역, 에피소드 카드의 빈공간을 포함한 다른 공간을
-        // 누르는 경우에 취소가 되도록」. Enter만 바꾼다(하이어아키 이름 칸과 같은 손짓).
+        // 2026-12-04 소유자 — 「제목 바꾸고 ctrl+s를 눌렀는데 저장이 안되네. 바깥 빈칸을 클릭했을 때 에피소드의 제목이 바뀌도록」. Esc만 그만둔다.
+        // ⛔ 2026-11-25부터는 칸 밖 누르기가 그만두기였다.
         (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, DirectorTab);
         DialogueNode node = EpisodeNaming.CardFor(session.Project, "ch01", "b")!;
         GraphEditorView graph = window.FindControl<GraphEditorView>("Graph")!;
-        string before = EpisodeNaming.ShownNameOf(session.Project, node);
-        long revision = session.Editor.Revision;
+
+        string Shown() => EpisodeNaming.ShownNameOf(session.Project, session.Project.FindDialogue(node.Id)!);
 
         // 빈 판.
         PressTitle(CardOf(graph, node.Id), clicks: 2);
-        TitleBox(CardOf(graph, node.Id)).Text = "버릴 제목";
+        TitleBox(CardOf(graph, node.Id)).Text = "판 밖 제목";
         PressAt(graph.FindControl<Canvas>("GraphCanvas")!, new Point(3000, 3000), clicks: 1);
         Assert.False(graph.IsRenamingCard);
+        Assert.Equal("판 밖 제목", Shown());
 
         // 카드의 빈 곳(제목 줄 밖 — 등뼈 쪽).
         PressTitle(CardOf(graph, node.Id), clicks: 2);
-        TitleBox(CardOf(graph, node.Id)).Text = "버릴 제목";
+        TitleBox(CardOf(graph, node.Id)).Text = "카드 빈 곳 제목";
         PressAt(CardOf(graph, node.Id), new Point(4, 4), clicks: 1);
         Assert.False(graph.IsRenamingCard);
+        Assert.Equal("카드 빈 곳 제목", Shown());
 
         // 다른 칸(다른 카드의 글 칸).
         PressTitle(CardOf(graph, node.Id), clicks: 2);
-        TitleBox(CardOf(graph, node.Id)).Text = "버릴 제목";
+        TitleBox(CardOf(graph, node.Id)).Text = "다른 칸 제목";
         DialogueNode other = EpisodeNaming.CardFor(session.Project, "ch01", "a")!;
         TextBox writing = CardOf(graph, other.Id).GetVisualDescendants().OfType<TextBox>().First();
         Press(writing, clicks: 1);
         writing.Focus();
         Dispatcher.UIThread.RunJobs();
         Assert.False(graph.IsRenamingCard);
+        Assert.Equal("다른 칸 제목", Shown());
 
-        Assert.Equal(before, EpisodeNaming.ShownNameOf(session.Project, session.Project.FindDialogue(node.Id)!));
-        Assert.Equal(revision, session.Editor.Revision);
+        // 저장 — 칸이 열린 채 Ctrl+S도 넣는다(FlushWriting).
+        PressTitle(CardOf(graph, node.Id), clicks: 2);
+        TitleBox(CardOf(graph, node.Id)).Text = "저장한 제목";
+        graph.FlushWriting();
+        Assert.False(graph.IsRenamingCard);
+        Assert.Equal("저장한 제목", Shown());
 
         // 칸 안을 누르는 것은 닫지 않는다(커서 옮기기).
         PressTitle(CardOf(graph, node.Id), clicks: 2);

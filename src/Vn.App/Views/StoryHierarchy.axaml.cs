@@ -1211,6 +1211,7 @@ public partial class StoryHierarchy : UserControl
         {
             _renamingKey = null;
             RenameBox = null;
+            _commitOpenRename = null;
             string wanted = box.Text?.Trim() ?? string.Empty;
 
             // 줄을 세우는 도중이면(그 세우기가 이 칸을 판에서 뺐다) 다시 세우지 않는다 — 진행 중인 세우기가 이름 칸 없이 마저 세운다.
@@ -1245,7 +1246,20 @@ public partial class StoryHierarchy : UserControl
         });
 
         RenameBox = box;
+        _commitOpenRename = () => Commit(keep: true);
         return box;
+    }
+
+    /// <summary>열린 이름 칸을 넣는 길 — 저장이 부른다(<see cref="CommitOpenRename"/>).</summary>
+    private Action? _commitOpenRename;
+
+    /// <summary>이름 칸이 열려 있으면 고친 이름을 넣고 닫는다 — 저장(Ctrl+S)은 칸의 초점을 빼앗지 않아 그대로면 고친 이름이 저장에서 빠진다(2026-12-04 소유자).</summary>
+    internal void CommitOpenRename()
+    {
+        if (!_drawing)
+        {
+            _commitOpenRename?.Invoke();
+        }
     }
 
     /// <summary>

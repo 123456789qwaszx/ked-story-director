@@ -687,7 +687,10 @@ public partial class MainWindow : Window
     {
         try
         {
-            // 카드 글 칸에 넣지 않은 글이 있으면 먼저 넣는다 — Ctrl+S도 넣는 때다.
+            // 카드 글 칸에 넣지 않은 글이 있으면 먼저 넣는다 — Ctrl+S도 넣는 때다. 열린 이름 칸(하이어아키 · 인스펙터 · 카드 제목)도 넣는다(2026-12-04).
+            Graph.HierarchyView.CommitOpenRename();
+            ChapterGraph.HierarchyView.CommitOpenRename();
+            DialogueEditor.CommitPendingName();
             Graph.FlushWriting();
 
             if (_session.ProjectPath is null)
