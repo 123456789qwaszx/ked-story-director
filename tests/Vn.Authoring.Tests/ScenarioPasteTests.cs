@@ -238,7 +238,7 @@ public class ScenarioPasteTests
     {
         (ProjectEditor editor, DialogueNode node) = BuildEditor();
 
-        // 미해석은 연출 커맨드와 장식 줄 둘이다. (옵션 줄 `->`도 2026-11-04부터 다시 미해석이다 —
+        // 미해석은 연출 커맨드 하나다 — 「[」로 시작하는 줄은 2026-12-04부터 지문(대사)이다. (옵션 줄 `->`도 2026-11-04부터 다시 미해석이다 —
         // 대사 안 선택지가 걷혔다. LineIdRoundTripTests가 그쪽을 본다.)
         ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, """
             라루: 첫 줄
@@ -248,7 +248,20 @@ public class ScenarioPasteTests
             """, confirmDeletes: true);
 
         Assert.True(outcome.Applied);
-        Assert.Equal(2, outcome.Parsed.UnparsedLines.Count);
+        Assert.Single(outcome.Parsed.UnparsedLines);
+        Assert.Equal(3, node.Script.ActiveLines.Count());
+    }
+
+    [Fact]
+    public void 대괄호로_시작하는_줄도_엄격하게_넣을_때_대사로_들어간다()
+    {
+        (ProjectEditor editor, DialogueNode node) = BuildEditor();
+
+        ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, "[속으로] 정말 그럴까.\n라루: [작게] 응.", confirmDeletes: true, strict: true);
+
+        Assert.True(outcome.Applied);
+        Assert.Empty(outcome.Problems);
+        Assert.Equal(["[속으로] 정말 그럴까.", "[작게] 응."], outcome.Parsed.Lines.Select(line => line.Text));
         Assert.Equal(2, node.Script.ActiveLines.Count());
     }
 }

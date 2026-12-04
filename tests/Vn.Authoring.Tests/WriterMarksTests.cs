@@ -646,7 +646,6 @@ public sealed class WriterMarksTests
     [InlineData("<<if $favor >= 5>>")]
     [InlineData("<<endif>>")]
     [InlineData("-> 선택지")]
-    [InlineData("[장식]")]
     public void 대사_줄이_아니면_자리가_없다(string row) =>
         Assert.Null(ScenarioTextParser.DialogueBodyRange(row, []));
 

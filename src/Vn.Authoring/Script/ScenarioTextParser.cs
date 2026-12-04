@@ -63,7 +63,7 @@ public sealed record ScenarioParseResult(
 ///   오류가 아니라 표시 대상이다.</item>
 /// <item>콜론이 없거나 접두에 공백이 있으면 무화자(지문) 라인.</item>
 /// <item><c>&lt;&lt;if&gt;&gt;</c>·<c>&lt;&lt;elseif&gt;&gt;</c>·<c>&lt;&lt;endif&gt;&gt;</c>는 다음 대사 줄의 조건 구조.</item>
-/// <item>해석 못 한 줄(선택지 라벨 <c>-&gt;</c>, 기타 <c>&lt;&lt;…&gt;&gt;</c>, 대괄호 장식)은
+/// <item>해석 못 한 줄(선택지 라벨 <c>-&gt;</c>, 기타 <c>&lt;&lt;…&gt;&gt;</c>)은
 ///   조용히 버리지 않고 <see cref="ScenarioParseResult.UnparsedLines"/>로 보인다(규칙 14).
 ///   지문으로 삼키면 장식이 대사가 되는 더 나쁜 침묵이 된다. <c>-&gt;</c>는 2026-11-04부터 다시 비범위다 —
 ///   선택지는 에피소드 끝 간선에서만 서므로 대사 안 선택 블록을 만들지 않는다. 그 줄은 이유와 함께 보인다.</item>
@@ -114,8 +114,9 @@ public static class ScenarioTextParser
                 continue;
             }
 
-            if (line.StartsWith("<<", StringComparison.Ordinal) ||
-                line.StartsWith("[", StringComparison.Ordinal))
+            // ⛔ 「[」로 시작하는 줄을 장식으로 보고 물리던 것은 2026-12-04에 걷었다(소유자 — 「글을 넣지 못했다고 뜰 때가 있는데? [이걸 글 가장 앞에쓰면
+            //    그래」). 줄 가운데의 「[ ]」는 늘 대사로 받았다 — 첫머리만 막을 까닭이 없다.
+            if (line.StartsWith("<<", StringComparison.Ordinal))
             {
                 unparsed.Add(line);
                 continue;
@@ -238,8 +239,7 @@ public static class ScenarioTextParser
         if (line.Length == 0 ||
             TryParseStructure(line, out _) ||
             line.StartsWith(OptionMarker, StringComparison.Ordinal) ||
-            line.StartsWith("<<", StringComparison.Ordinal) ||
-            line.StartsWith("[", StringComparison.Ordinal))
+            line.StartsWith("<<", StringComparison.Ordinal))
         {
             return null;
         }
