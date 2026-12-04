@@ -3127,4 +3127,13 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Side_MovedSeveralSkipped" xml:space="preserve">
     <value>Skipped {0:episode|episodes} — {1}</value>
   </data>
+  <data name="Board_TextNotSavedTitle" xml:space="preserve">
+    <value>This box's text wasn't saved</value>
+  </data>
+  <data name="Board_TextStillInBox" xml:space="preserve">
+    <value>The text in this box hasn't been applied yet — fix it, then click elsewhere to apply.</value>
+  </data>
+  <data name="Main_SavedButTextNotApplied" xml:space="preserve">
+    <value>Saved, but the text in {0:card box|card boxes} couldn't be applied and was left out — fix the red boxes.</value>
+  </data>
 </root>

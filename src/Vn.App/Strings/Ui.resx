@@ -4155,4 +4155,16 @@
     <value>{0}개는 옮기지 않았습니다 — {1}</value>
     <comment>MainWindow.HierarchyEdit.cs — {0} 옮기지 못한 수 · {1} 첫 까닭</comment>
   </data>
+  <data name="Board_TextNotSavedTitle" xml:space="preserve">
+    <value>이 칸의 글은 저장되지 않았습니다</value>
+    <comment>GraphEditorView.axaml.cs — 글 칸 옆에 뜨는 붉은 알림의 제목</comment>
+  </data>
+  <data name="Board_TextStillInBox" xml:space="preserve">
+    <value>칸의 글이 아직 넣어지지 않았습니다 — 칸을 눌러 고친 뒤 다른 곳을 누르면 넣습니다.</value>
+    <comment>GraphEditorView.axaml.cs — 까닭을 모를 때</comment>
+  </data>
+  <data name="Main_SavedButTextNotApplied" xml:space="preserve">
+    <value>저장했지만 카드 글 칸 {0}곳의 글은 넣지 못해 빠졌습니다 — 붉은 칸을 고쳐 주세요.</value>
+    <comment>MainWindow.axaml.cs — 저장 뒤. {0} 넣지 못한 칸 수</comment>
+  </data>
 </root>

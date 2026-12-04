@@ -881,6 +881,15 @@ public partial class DialogueNodeEditor : UserControl
                     nodeId, resolved.Line.LineId, nextSpeaker, nextText, script.Locale) is { } refused)
             {
                 _session.SetStatus(refused);
+
+                // 상태줄만으로는 모른다 — 넣지 못한 칸을 붉게 하고 까닭을 풍선에 둔다(2026-12-04 소유자 — 「어디가 문제인지 전혀 체크가 안됨」).
+                text.BorderBrush = Skin.Danger.Brush();
+                ToolTip.SetTip(text, refused);
+            }
+            else
+            {
+                text.ClearValue(BorderBrushProperty);
+                ToolTip.SetTip(text, null);
             }
         }
 

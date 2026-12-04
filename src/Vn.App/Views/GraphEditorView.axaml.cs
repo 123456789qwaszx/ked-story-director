@@ -5277,6 +5277,14 @@ public partial class GraphEditorView : UserControl
 
             if (!outcome.Applied && live)
             {
+                // 쓰는 중에도 고칠 까닭이 분명하면(쓸 수 없는 글자 · 받지 않는 조건 줄 등) 칸을 곧바로 붉게 한다 — 칸을 나올 때까지 모르면 그사이 쓴 글이
+                // 모두 안 들어간 줄 모른다(2026-12-04 소유자). 지울 줄을 묻는 것뿐이면(까닭 없음) 그대로 둔다.
+                if (outcome.Problems.Count > 0)
+                {
+                    _writingProblems[nodeId] = outcome.Problems;
+                    MarkWriting(box, string.Join(Environment.NewLine, outcome.Problems.Select(problem => $"• {problem}")));
+                }
+
                 return;
             }
 
@@ -5286,10 +5294,17 @@ public partial class GraphEditorView : UserControl
                     ? outcome.Problems
                     : [Ui.Board_EmptyTextIsnTApplied];
 
+                _writingProblems[nodeId] = problems;
                 MarkWriting(box, string.Join(Environment.NewLine, problems.Select(problem => $"• {problem}")));
                 session.SetStatus(string.Format(Ui.Board_CouldnTApplyTextText, problems[0]));
+
+                // 상태줄만으로는 모른다 — 칸 옆에 붉은 알림을 띄운다(2026-12-04 소유자 — 「저장이 안 됐다는 사실조차 모르겠는 경우가 많네」).
+                NoticeFlyout.Show(box, Ui.Board_TextNotSavedTitle, problems);
+                _noticedBox = box;
                 return;
             }
+
+            _writingProblems.Remove(nodeId);
 
             session.SetPendingLineRemovals(nodeId, pendingRemovals);
 
@@ -5539,10 +5554,56 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     internal void FlushWriting()
     {
+        _noticedBox = null;
+
         if (CaptureWritingFocus() is { Dirty: true } focus && _writingBoxes.TryGetValue(focus.NodeId, out TextBox? box))
         {
             ApplyWriting(focus.NodeId, box, focus.Text, live: false);
         }
+    }
+
+    /// <summary>글 칸마다 마지막으로 넣지 못한 까닭 — 저장한 뒤 그 칸을 짚을 때 쓴다(<see cref="ShowUnsavedWriting"/>). 넣으면 걷힌다.</summary>
+    private readonly Dictionary<string, IReadOnlyList<string>> _writingProblems = new(StringComparer.Ordinal);
+
+    /// <summary>방금 넣지 못한 알림을 띄운 칸 — 저장이 같은 칸에 두 번 띄우지 않게(<see cref="FlushWriting"/>가 비운다).</summary>
+    private TextBox? _noticedBox;
+
+    /// <summary>
+    /// <b>저장한 뒤 — 넣지 못해 저장에 빠진 글이 있으면 그 칸을 보이고 알린다</b>(2026-12-04 소유자 — 「저장이 안 됐다는 사실조차 모르겠는 경우가 많네」).
+    /// 칸의 글이 모델과 다른(넣지 못한) 칸의 수를 낸다. 하나라도 있으면 첫 칸으로 화면을 옮기고 그 옆에 까닭을 띄운다. 셸의 저장이 부른다.
+    /// </summary>
+    internal int ShowUnsavedWriting()
+    {
+        List<(string NodeId, TextBox Box)> unsaved = _writingBoxes
+            .Where(pair => PendingWriting(pair.Key, pair.Value) is not null)
+            .Select(pair => (NodeId: pair.Key, Box: pair.Value))
+            .ToList();
+
+        if (unsaved.Count == 0)
+        {
+            return 0;
+        }
+
+        (string nodeId, TextBox box) = unsaved[0];
+        IReadOnlyList<string> problems = _writingProblems.TryGetValue(nodeId, out IReadOnlyList<string>? known) && known.Count > 0
+            ? known
+            : [Ui.Board_TextStillInBox];
+
+        MarkWriting(box, string.Join(Environment.NewLine, problems.Select(problem => $"• {problem}")));
+
+        if (TargetVisualOf(nodeId) is { } target)
+        {
+            RevealTarget(target);
+        }
+
+        // 바로 앞의 넣기(저장이 먼저 넣는다 — FlushWriting)가 이미 이 칸에 띄웠으면 다시 띄우지 않는다.
+        if (!ReferenceEquals(box, _noticedBox))
+        {
+            NoticeFlyout.Show(box, Ui.Board_TextNotSavedTitle, problems);
+        }
+
+        _noticedBox = null;
+        return unsaved.Count;
     }
 
     /// <summary>카드 글 칸에 초점이 있는가 — 셸의 Ctrl+Z · Ctrl+Y가 칸 대신 <see cref="UndoInWriting"/>으로 가는 때.</summary>

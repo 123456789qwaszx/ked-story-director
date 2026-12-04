@@ -698,6 +698,12 @@ public partial class MainWindow : Window
 
             _session.Save();
             RefreshShell();
+
+            // 넣지 못해 저장에 빠진 글이 있으면 그 칸을 보이고 알린다 — 「저장했습니다」만 보면 빠진 줄 모른다(2026-12-04 소유자).
+            if (Graph.ShowUnsavedWriting() is > 0 and int unsaved)
+            {
+                _session.SetStatus(Plural.Format(Ui.Main_SavedButTextNotApplied, unsaved));
+            }
         }
         catch (ProjectChangedOutsideException refused)
         {
