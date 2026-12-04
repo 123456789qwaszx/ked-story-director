@@ -403,12 +403,6 @@ public partial class GraphEditorView : UserControl
     private Rectangle? _rubberBand;
     private Point _rubberStart;
     private readonly HashSet<string> _multiSelected = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// 지금 무리가 챕터 · 장면 이름표를 눌러 고른 것인가 — 그러면 무리 안의 카드를 잡아도 그 카드만 끈다(무리째는 이름표로 끈다 · 2026-12-04 소유자).
-    /// 범위 · Ctrl+누름으로 고른 무리는 카드를 잡으면 함께 끈다.
-    /// </summary>
-    private bool _groupFromLabel;
     private bool _draggingGroup;
 
     /// <summary>
@@ -3692,9 +3686,17 @@ public partial class GraphEditorView : UserControl
         // 무리 안의 카드를 눌렀다가 움직이지 않고 놓았다 — 무리를 풀고 그 카드 하나만 고른다(누를 때 이미 그 카드를 골랐다 · OnCardPressed).
         if (_draggingGroup && _groupPressedNodeId is not null && !GroupMoved())
         {
+            bool nudged = _dragPositions.Count > 0;
             _dragPositions.Clear();
             _multiSelected.Clear();
             HighlightSelection();
+
+            // 누르는 동안 화면에서만 조금 움직였으면 제자리로 — 적지 않으니 판도 프로젝트의 자리로 돌아간다.
+            if (nudged)
+            {
+                _proxyDragDelta = default;
+                RefreshPositions();
+            }
         }
 
         _groupPressedNodeId = null;
@@ -4524,12 +4526,12 @@ public partial class GraphEditorView : UserControl
     /// <summary>그 카드를 끌어 처음 자리에서 <see cref="ClickSlop"/> 넘게 옮겼는가 — 끄는 동안의 자리(<see cref="_dragPositions"/>)로 잰다.</summary>
     private bool CardMovedFrom(string nodeId, Point from) =>
         _dragPositions.TryGetValue(nodeId, out Point now) &&
-        (Math.Abs(now.X - from.X) > ClickSlop || Math.Abs(now.Y - from.Y) > ClickSlop);
+        (Math.Abs(now.X - from.X) > ClickSlopOnBoard || Math.Abs(now.Y - from.Y) > ClickSlopOnBoard);
 
     /// <summary>무리 끌기가 실제로 움직였는가 — 어느 카드든 처음 자리에서 <see cref="ClickSlop"/> 넘게 옮겨졌다.</summary>
     private bool GroupMoved() =>
         _dragPositions.Any(pair => _groupStartPositions.TryGetValue(pair.Key, out Point start) &&
-                                   (Math.Abs(pair.Value.X - start.X) > ClickSlop || Math.Abs(pair.Value.Y - start.Y) > ClickSlop));
+                                   (Math.Abs(pair.Value.X - start.X) > ClickSlopOnBoard || Math.Abs(pair.Value.Y - start.Y) > ClickSlopOnBoard));
 
     /// <summary>
     /// 끌기를 걷는다 — 더블클릭의 첫 누름이 시작한 끌기다. 화면만 움직였으니 프로젝트 자리로 되돌려 놓는다.
@@ -8070,9 +8072,10 @@ public partial class GraphEditorView : UserControl
 
         // 범위 선택된 카드를 잡으면 무리가 함께 움직인다 (W40). 끌지 않고 놓으면 그 카드 하나만 고른다 — 윈도우의 목록과 같다(2026-11-26 소유자 — 챕터 · 장면
         // 이름표로 고른 무리에서 에피소드 하나를 누르면 다른 카드들의 고름 강조가 그대로 남던 결함 · CommitDrag).
-        // 이름표로 고른 무리(장면 · 챕터 전체)는 예외다 — 그 안의 카드 하나를 잡으면 그 카드만 끈다. 무리째 옮기려면 이름표를 끈다(2026-12-04 소유자 —
-        // 「장면 누른 뒤, 그래프 뷰에서 에피소드 하나의 위치를 옮기려고 하나를 잡고 움직이는데, 장면 전체가 딸려가는 게 거슬리는 경우가 많다」).
-        if (_multiSelected.Contains(card.NodeId) && _multiSelected.Count > 1 && !_groupFromLabel)
+        // 누르기 · 끌기는 화면 px로 가른다(ClickSlopOnBoard) — 줄인 판에서 손이 살짝 떨려도 누르기다(2026-12-04 소유자 — 「장면을 선택해서 여러 에피소드들을
+        // 선택했는데 … 하나를 클릭하더라도 여전히 장면 전체의 다른 에피소드들도 클릭된 상태여서 불편」). ⛔ 같은 날 잠깐 이름표로 고른 무리는 카드를 잡는
+        // 즉시 그 카드만 끌게 했다가 되돌렸다(「선택이 모두 취소되면서 에피소드 하나만 끌리게 되버렸는데 이거 불편해」).
+        if (_multiSelected.Contains(card.NodeId) && _multiSelected.Count > 1)
         {
             _groupPressedNodeId = card.NodeId;
             BeginGroupDrag(args.GetPosition(GraphCanvas));
@@ -8106,8 +8109,6 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void AddToPicked(string nodeId)
     {
-        _groupFromLabel = false;   // 손으로 더한 무리는 범위로 고른 것과 같다 — 카드를 잡으면 함께 끈다
-
         if (_multiSelected.Count == 0 &&
             _session?.SelectedNodeId is { } current &&
             !string.Equals(current, nodeId, StringComparison.Ordinal) &&
@@ -8289,7 +8290,6 @@ public partial class GraphEditorView : UserControl
 
         _multiSelected.Clear();
         _multiSelected.UnionWith(members);
-        _groupFromLabel = true;
         _groupPressedNodeId = null;
         BeginGroupDrag(args.GetPosition(GraphCanvas));
         args.Pointer.Capture(GraphCanvas);   // 이름표는 판 밖의 화면 겹에 있다 — 끄는 움직임 · 놓음은 판이 받는다
@@ -8731,12 +8731,10 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void FinishRubberBand(Rect rect, Point end)
     {
-        _groupFromLabel = false;
-
         // 끌지 않고 누르기만 한 자리가 장면 테두리 안이면 그 장면을 고른다(2026-11-17 소유자) — 하이어아키에서 그 장면 줄을 고른
         // 것과 같다. 카드 · 선은 제가 먼저 누름을 받으므로 여기까지 오는 것은 빈 곳뿐이다.
         // 장면 밖 · 챕터 테두리 안이면 그 챕터, 챕터 밖의 빈 판이면 프로젝트(화자)다.
-        if (rect.Width < ClickSlop && rect.Height < ClickSlop)
+        if (rect.Width < ClickSlopOnBoard && rect.Height < ClickSlopOnBoard)
         {
             _multiSelected.Clear();
             HighlightSelection();
@@ -8800,8 +8798,14 @@ public partial class GraphEditorView : UserControl
         }
     }
 
-    /// <summary>누르기와 끌기를 가르는 폭(px) — 이보다 작게 움직였으면 누른 것이다.</summary>
+    /// <summary>누르기와 끌기를 가르는 폭(화면 px) — 이보다 작게 움직였으면 누른 것이다.</summary>
     private const double ClickSlop = 4;
+
+    /// <summary>
+    /// <see cref="ClickSlop"/>을 판 단위로 — 배율로 나눈다. 판 위의 자리는 판 단위라, 그대로 견주면 줄인 판에서는 화면의 1 ~ 2px 떨림도 끌기가 되어
+    /// 누른 무리가 풀리지 않고 조금 옮겨졌다(2026-12-04 · ⛔ 그 전에는 판 단위 4).
+    /// </summary>
+    private double ClickSlopOnBoard => ClickSlop / _zoom;
 
     /// <summary>그 자리를 품은 장면 테두리. 장면 테두리는 서로 겹치지 않게 서지만, 겹쳤다면 작은 쪽이 먼저다.</summary>
     private (string FileId, string ChapterId, string SceneId)? SceneAt(Point point)
