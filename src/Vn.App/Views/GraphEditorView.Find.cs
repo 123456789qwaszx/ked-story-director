@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Vn.App.Services;
 using Vn.Authoring.Model;
 using Vn.Authoring.Rendering;
@@ -274,5 +276,32 @@ public partial class GraphEditorView
         int start = Math.Clamp(hit.Start, 0, length);
         box.SelectionStart = start;
         box.SelectionEnd = Math.Clamp(start + hit.Length, start, length);
+
+        // 글이 칸보다 길어 찾은 글자가 칸 안 스크롤 밖이면 그 줄이 보이게 칸을 내린다(2026-12-04 소유자 — 「컨트롤 F도 지금 스크롤이 접혀있는 대본에
+        // 찾던게 있을 경우, 스크롤이 안내려가네」). 초점이 찾기 칸에 있어 글 칸이 스스로 커서를 따라가지 않는다 — 배치가 끝난 뒤에 잰다.
+        Dispatcher.UIThread.Post(() => ScrollHitIntoBox(box, start), DispatcherPriority.Background);
+    }
+
+    /// <summary>글 칸 안의 그 글자가 칸의 보이는 곳 밖이면 칸 안 스크롤을 옮겨 위에서 3분의 1쯤에 오게 한다.</summary>
+    private static void ScrollHitIntoBox(TextBox box, int index)
+    {
+        if (WritingScrollOf(box) is not { } scroll ||
+            box.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().FirstOrDefault() is not { } presenter ||
+            scroll.Viewport.Height <= 0)
+        {
+            return;
+        }
+
+        Rect place = presenter.TextLayout.HitTestTextPosition(Math.Clamp(index, 0, (box.Text ?? string.Empty).Length));
+
+        if (presenter.TranslatePoint(new Point(place.X, place.Y), scroll) is not { } at)
+        {
+            return;
+        }
+
+        if (at.Y < 0 || at.Y + place.Height > scroll.Viewport.Height)
+        {
+            scroll.Offset = new Vector(scroll.Offset.X, Math.Max(0, scroll.Offset.Y + at.Y - (scroll.Viewport.Height / 3)));
+        }
     }
 }

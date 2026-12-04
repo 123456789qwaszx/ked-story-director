@@ -51,24 +51,22 @@ public sealed class LineMetaKeyboardTests : IDisposable
     });
 
     [Fact]
-    public void 플러스를_누르고_Tab이면_줄_추가로_가고_Enter면_아래에_새_줄이_서서_그_줄의_화자_칸에서_쓴다() => HeadlessUi.Run(() =>
+    public void 플러스에서_Enter면_차림이_열려_줄_추가에_초점이_있고_다시_Enter면_아래에_새_줄이_서서_그_줄의_화자_칸에서_쓴다() => HeadlessUi.Run(() =>
     {
+        // 2026-12-04 소유자 — 「탭-엔터-엔터만으로 줄추가」. ⛔ 그 전에는 차림의 첫 단추([＋ 분기 추가])에 초점이 들어 Tab을 한 번 더 눌러야 했다.
         (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
         string root = Card(session, "root");
         session.Editor.ApplyScenarioText(root, "라루: 첫 줄.\n윌로: 둘째 줄.");
         session.Select(root);
         Dispatcher.UIThread.RunJobs();
 
-        // 첫 줄의 ＋를 눌러 차림을 연다(초점은 차림 안의 첫 단추로 든다).
+        // 첫 줄의 ＋에서 Enter — 차림이 열리고 초점은 [아래에 줄 추가]에 든다.
         Button plus = Pluses(window)[0];
         plus.Focus();
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         Dispatcher.UIThread.RunJobs();
         Assert.NotNull(Editor(window).LineMetaPanel);
 
-        // Tab — [아래에 줄 추가]로.
-        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-        Dispatcher.UIThread.RunJobs();
         Button add = Assert.IsType<Button>(Focused(window));
         Assert.Equal(DialogueNodeEditor.LineMetaAddTag, add.Tag);
 

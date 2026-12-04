@@ -405,7 +405,7 @@ public partial class MainWindow : Window
                 // (usability UX18 · ⛔ 고른 카드의 칸만 — 다른 카드는 옛 화자 이름을 보이다가 그 칸을 고치면 옛 이름을 도로 넣었다).
                 if (e.NodeId is { } writtenNodeId)
                 {
-                    Graph.RefreshWriting(writtenNodeId);
+                    Graph.RefreshWriting(writtenNodeId, refit: !e.FromHistory);
                 }
                 else
                 {

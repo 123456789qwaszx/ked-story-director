@@ -87,7 +87,15 @@ public partial class DialogueNodeEditor : UserControl
                 SelectLine(lineId);
                 SetEditingLine(lineId);
             }
+
+            KeepWritingRowInViewLater();
         });
+
+        // 쓰는 줄이 줄 표 바닥에 붙지 않게(2026-12-04 소유자 — 「현재 작성하고 있는 것이 거의 바닥에 붙어있다보니, 그 시야가 조금 아쉽네」) — 줄 표 아래에
+        // 화면 반쯤의 여백을 두어 마지막 줄도 가운데 가까이 올 수 있게 하고, 쓰는 줄이 아래쪽으로 내려가면(글이 길어져 줄이 자라도) 줄 표를 올린다.
+        LineScroll.SizeChanged += (_, _) =>
+            LineHost.Margin = new Thickness(12, 4, 12, Math.Max(12, LineScroll.Bounds.Height * 0.45));
+        LineHost.AddHandler(TextBox.TextChangedEvent, (_, _) => KeepWritingRowInViewLater(), RoutingStrategies.Bubble);
         LineHost.LostFocus += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (!LineHost.IsKeyboardFocusWithin)
@@ -1542,6 +1550,15 @@ public partial class DialogueNodeEditor : UserControl
         _lineMetaAnchor = anchor;
         _lineMetaAddButton = addBelow;
         _lineMetaFlyout = new Flyout { Content = panel };
+
+        // 차림이 열리면 초점이 [아래에 줄 추가]에 든다 — 대사 칸에서 Tab(＋로) · Enter(차림) · Enter면 곧바로 새 줄이다(2026-12-04 소유자 — 「탭을 눌러서 우측
+        // + 버튼에 가지는 건 좋은데, 그 상태에서 엔터를 누르니까 분기추가가 되버리네 … 즉 탭-엔터-엔터만으로 줄추가」 · ⛔ 그 전에는 첫 단추인 [＋ 분기 추가]에
+        // 초점이 들어 Enter가 분기를 만들었다).
+        _lineMetaFlyout.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            firstTab = false;
+            addBelow.Focus(Avalonia.Input.NavigationMethod.Tab);
+        }, Avalonia.Threading.DispatcherPriority.Input);
         _lineMetaFlyout.ShowAt(anchor);
     }
 
@@ -1645,6 +1662,45 @@ public partial class DialogueNodeEditor : UserControl
         ProblemText.Text = string.Join(
             Environment.NewLine,
             flow.Problems.Select(problem => "• " + problem.Message).Distinct());
+    }
+
+    /// <summary>쓰는 줄을 줄 표의 보이는 곳(위에서 60% 안)에 두기 — 배치가 끝난 뒤에 잰다.</summary>
+    private void KeepWritingRowInViewLater() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(KeepWritingRowInView, Avalonia.Threading.DispatcherPriority.Background);
+
+    /// <summary>
+    /// 초점을 쥔 줄(행)이 줄 표 화면의 60%보다 아래로 내려갔으면 그만큼 올린다 — 위로 벗어났으면 위 10%에 오게 내린다. 줄 표 밖에 초점이 있으면 아무것도 하지 않는다.
+    /// </summary>
+    private void KeepWritingRowInView()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Visual focused)
+        {
+            return;
+        }
+
+        Visual? row = focused;
+
+        while (row is not null && !ReferenceEquals(row.GetVisualParent(), LineHost))
+        {
+            row = row.GetVisualParent();
+        }
+
+        double viewport = LineScroll.Viewport.Height;
+
+        if (row is null || viewport <= 0 || row.TranslatePoint(default, LineScroll) is not { } at)
+        {
+            return;
+        }
+
+        double bottom = at.Y + row.Bounds.Height;
+        double delta = bottom > viewport * 0.6 ? Math.Min(bottom - (viewport * 0.6), at.Y - (viewport * 0.1))
+            : at.Y < 0 ? at.Y - (viewport * 0.1)
+            : 0;
+
+        if (Math.Abs(delta) > 0.5)
+        {
+            LineScroll.Offset = new Vector(LineScroll.Offset.X, Math.Max(0, LineScroll.Offset.Y + delta));
+        }
     }
 
     /// <summary>이름 칸에 초점이 있으면 고친 제목을 넣는다 — 저장(Ctrl+S)은 칸의 초점을 빼앗지 않아 그대로면 저장에서 빠진다(2026-12-04 소유자).</summary>

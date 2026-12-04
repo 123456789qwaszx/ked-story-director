@@ -5713,8 +5713,10 @@ public partial class GraphEditorView : UserControl
     /// <summary>
     /// 그 노드의 글 칸을 모델의 글로 다시 채운다 — 곁기둥이 줄을 고쳤을 때(판은 다시 안 그린다). 사람이 그 칸에서
     /// 쓰는 중이거나(초점) 넣지 않은 글이 있으면 건드리지 않는다 — 쓰던 글이 사라지면 안 된다.
+    /// <paramref name="refit"/>이면 글 맞춤을 켠 카드를 새 글에 맞춘다 — 인스펙터에서 쓴 글(2026-12-04 소유자 — 「인스펙터에서 대본을 작성하는 경우, 세로
+    /// 글맞춤을 분명 켜뒀음에도, 에피소드 노드의 길이가 안 늘어나네」). 되돌리기 · 다시 실행은 맞추지 않는다 — 그때의 크기가 그때의 글에 맞는다.
     /// </summary>
-    internal void RefreshWriting(string nodeId)
+    internal void RefreshWriting(string nodeId, bool refit = false)
     {
         if (_session is null ||
             !_writingBoxes.TryGetValue(nodeId, out TextBox? box) ||
@@ -5731,7 +5733,11 @@ public partial class GraphEditorView : UserControl
         box.Text = BoxText(layout);
         UpdateLooks(nodeId, box);   // 글이 그대로여도 서식은 되돌렸을 수 있다(writer-formatting)
 
-        // 글 맞춤은 여기서 하지 않는다 — 되돌리기 · 곁기둥이 다시 채운 글이고, 크기는 그때의 글에 맞춘 그대로 적혀 있다(쓰는 사람이 다시 넣을 때 맞는다).
+        // ⛔ 2026-12-04까지는 여기서 글 맞춤을 하지 않았다 — 인스펙터에서 쓴 글이 길어져도 카드가 자라지 않았다. 되돌리기는 여전히 맞추지 않는다(refit 거짓).
+        if (refit && _session.Project.FindNode(nodeId)?.Layout is { } fitLayout && EffectiveFit(fitLayout) is (true, _) or (_, true))
+        {
+            QueueAutoFit(nodeId);
+        }
     }
 
     /// <summary>
@@ -7284,6 +7290,57 @@ public partial class GraphEditorView : UserControl
         {
             PlaceEditingMarker(card);
         }
+
+        // 판도 그 줄을 따라간다 — 화면 밖이면 그 줄이 보이게 조금만 옮긴다(2026-12-04 소유자 — 「인스펙터에서 작성 중일 때, 그래프뷰의 스크롤도 그것에
+        // 자연스럽게 스크롤이 조정되도록」). 표시가 자리를 잡은 뒤에 잰다.
+        if (lineId is not null)
+        {
+            Dispatcher.UIThread.Post(() => UiGuard.Run(_session, Ui.Dialogue_Dialogue, FollowEditingLine), DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>
+    /// 쓰고 있는 줄(인스펙터)의 표시가 화면 밖이면 판을 <b>모자란 만큼만</b> 옮긴다 — 세로는 그 줄, 가로는 그 카드가 들어오게(가장자리 여유 60px).
+    /// 이미 보이면 아무것도 하지 않는다. 배율은 그대로다.
+    /// </summary>
+    private void FollowEditingLine()
+    {
+        if (_editingNodeId is not { } nodeId ||
+            FindCard(nodeId) is not { EditingMarker: { IsVisible: true } marker } card ||
+            marker.TranslatePoint(default, GraphCanvas) is not { } at ||
+            GraphScroll.Viewport.Width <= 0 || GraphScroll.Viewport.Height <= 0)
+        {
+            return;
+        }
+
+        double margin = 60 / _zoom;
+        var view = new Rect(
+            GraphScroll.Offset.X / _zoom,
+            GraphScroll.Offset.Y / _zoom,
+            GraphScroll.Viewport.Width / _zoom,
+            GraphScroll.Viewport.Height / _zoom);
+
+        double top = at.Y - margin;
+        double bottom = at.Y + Math.Max(marker.Bounds.Height, 16) + margin;
+        double dy = top < view.Top ? top - view.Top
+            : bottom > view.Bottom ? Math.Min(bottom - view.Bottom, top - view.Top)
+            : 0;
+
+        double left = Canvas.GetLeft(card.Visual) - margin;
+        double right = Canvas.GetLeft(card.Visual) + card.Visual.Bounds.Width + margin;
+        double dx = left < view.Left ? left - view.Left
+            : right > view.Right ? Math.Min(right - view.Right, left - view.Left)
+            : 0;
+
+        if (dx == 0 && dy == 0)
+        {
+            return;
+        }
+
+        GraphScroll.Offset = new Vector(
+            Math.Max(0, GraphScroll.Offset.X + (dx * _zoom)),
+            Math.Max(0, GraphScroll.Offset.Y + (dy * _zoom)));
+        RefreshMinimapViewport();
     }
 
     private void PlaceEditingMarker(NodeCard card)
