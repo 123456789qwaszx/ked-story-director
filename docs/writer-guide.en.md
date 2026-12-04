@@ -38,7 +38,7 @@ This one document takes you from getting started to handing over your work.
    - **You can select several rows at once** — hold Ctrl (⌘ on Mac) and click to add or remove a row; hold Shift and click to select everything from the row clicked before
      to this one (chapters · scenes · episodes can be mixed). The board and Inspector follow the last row clicked, and [Delete] is off while several rows are selected.
      **"Hide empty choices"** in the Inspector and the **formatting tools** at the top apply to every episode in the selected rows at once (a chapter row means every episode in that chapter ·
-     if "Hide empty choices" is mixed, it shows half-checked, and clicking turns it on for all).
+     if "Hide empty choices" is mixed, it shows half-checked, and clicking turns it on for all). Clicking a header button (fit width · fit height · pin to base size) on a card in the selected rows applies to all of them too.
    - **Any row can be selected.** Selecting an episode selects its card, and its dialogue line table appears in the "Inspector" on the right.
      Selecting a scene opens the scene name box and scene note in the "Inspector"; selecting a chapter opens the "Conditions & stats" tab; selecting the project row at the top opens the "Speakers" tab.
      With a chapter selected, click the "Inspector" tab to see **how many characters you've written in that chapter** (with and without spaces) and how many lines — only dialogue and narration count, not speaker names.
@@ -84,6 +84,7 @@ This one document takes you from getting started to handing over your work.
      Two scenes with the same name aren't merged. If you clear a name, the ID (like `ch01`, `scene01`) shows.
    - Chapter IDs are assigned automatically — rename by double-clicking the row.
    - **Drag an episode onto another scene row** to move it into that scene. Dropping it on a scene row of another chapter moves it to that chapter (below).
+     Select several episode rows with Ctrl · Shift and drag one of them to move them all together (any that can't move are skipped, and the status bar says why).
      While you drag, a translucent tag with the episode's name follows the pointer — a blue border means you can drop there, red means you can't.
      Paths (choice lines) that would give a scene two entrances are **cut, and the episode moves** — while you drag, a balloon beside that scene row (and the status bar below)
      says in advance which lines get cut. Lines that end up inside one scene · lines that go into that scene's start stay. The text of a cut choice stays written in its slot, so you

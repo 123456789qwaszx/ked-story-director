@@ -3121,4 +3121,10 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Board_ArrangeNothingMoved" xml:space="preserve">
     <value>Already laid out — no card moved.</value>
   </data>
+  <data name="Side_MovedSeveralToScene" xml:space="preserve">
+    <value>Moved {0:episode|episodes} to scene '{1}'.</value>
+  </data>
+  <data name="Side_MovedSeveralSkipped" xml:space="preserve">
+    <value>Skipped {0:episode|episodes} — {1}</value>
+  </data>
 </root>

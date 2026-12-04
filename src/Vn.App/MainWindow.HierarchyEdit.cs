@@ -230,7 +230,7 @@ public partial class MainWindow
     /// 에피소드를 끌어 놓았다 — 다른 장면 줄이면 그 장면으로(장면ID가 그 장면의 것이 된다). 장면 입구가 둘이 되게 하는 선은 끊고(2026-11-26 ·
     /// <see cref="SceneMoveGuard.Plan"/>) 그 문구는 출발 카드 칸에 적힌 채 남는다. 되돌리기 한 칸. 장면 줄에만 놓는다(<see cref="StoryHierarchy.Accepts"/>).
     /// </summary>
-    private void OnHierarchyDropped(HierarchyRow source, HierarchyRow target)
+    private void OnHierarchyDropped(StoryHierarchy tree, HierarchyRow source, HierarchyRow target)
     {
         if (source.ChapterId is not { } chapterId || source.EpisodeId is not { } episodeId)
         {
@@ -239,6 +239,16 @@ public partial class MainWindow
 
         if (target.SceneId is not { } sceneId)
         {
+            return;
+        }
+
+        // Ctrl · Shift로 함께 고른 에피소드 줄 가운데 하나를 끌었으면 고른 에피소드 모두를 옮긴다(2026-12-04 소유자 — 「여러개의 에피소드의 소속 장면을
+        // 한번에 옮길 때. 같이 가면 좋겠음」 · ⛔ 그 전에는 끈 줄 하나만 옮겼다).
+        IReadOnlyList<(string ChapterId, string EpisodeId)> group = DraggedEpisodes(tree, chapterId, episodeId);
+
+        if (group.Count > 1)
+        {
+            MoveSeveral(group, target.ChapterId ?? chapterId, sceneId);
             return;
         }
 
@@ -275,6 +285,83 @@ public partial class MainWindow
             : moved == episodeId
                 ? string.Format(Ui.Side_MovedToSceneCut, episodeId, sceneId, note)
                 : string.Format(Ui.Side_MovedToSceneItsEpisodeCut, episodeId, sceneId, moved, note));
+    }
+
+    /// <summary>끈 에피소드가 하이어아키에서 함께 고른 에피소드 줄에 들었으면 그 줄들(고른 차례), 아니면 끈 것 하나.</summary>
+    private static IReadOnlyList<(string ChapterId, string EpisodeId)> DraggedEpisodes(StoryHierarchy tree, string chapterId, string episodeId)
+    {
+        List<(string ChapterId, string EpisodeId)> picked = tree.Selections
+            .Where(pick => pick.Kind == HierarchyKind.Episode && pick.ChapterId is not null && pick.EpisodeId is not null)
+            .Select(pick => (pick.ChapterId!, pick.EpisodeId!))
+            .Distinct()
+            .ToList();
+
+        return picked.Count > 1 && picked.Contains((chapterId, episodeId)) ? picked : [(chapterId, episodeId)];
+    }
+
+    /// <summary>
+    /// 고른 에피소드 여럿을 그 장면으로 — 하나씩 옮기기와 같은 규칙(같은 챕터는 <see cref="SceneMoveGuard"/>, 다른 챕터는 <see cref="ChapterMoveGuard"/>)을
+    /// 차례로 적용하고 되돌리기 한 칸이다. 옮기지 못하는 것(장면 입구가 둘이 되는 이동)은 건너뛰고 그 수와 첫 까닭을 말한다. 이미 그 장면인 것은 그대로다.
+    /// </summary>
+    private void MoveSeveral(IReadOnlyList<(string ChapterId, string EpisodeId)> episodes, string toChapterId, string sceneId)
+    {
+        int moved = 0;
+        var refusals = new List<string>();
+
+        _session.Editor.Batch(() =>
+        {
+            foreach ((string chapterId, string episodeId) in episodes)
+            {
+                if (_session.Editor.FindChapter(chapterId) is not { } chapter ||
+                    chapter.Episodes.FirstOrDefault(item => string.Equals(item.EpisodeId, episodeId, StringComparison.Ordinal)) is not { } episode)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(chapterId, toChapterId, StringComparison.Ordinal))
+                {
+                    bool released = IsReleased(chapterId);
+                    ChapterMovePlan chapterPlan = ChapterMoveGuard.Plan(_session.Project, chapterId, episodeId, toChapterId, sceneId, released);
+
+                    if (chapterPlan.Refusal is { } chapterRefusal)
+                    {
+                        refusals.Add(chapterRefusal);
+                        continue;
+                    }
+
+                    Graph.KeepCutChoiceTexts(chapterId, chapterPlan.Cuts);
+                    string movedId = AutoIdFollower.MoveEpisodeToChapter(_session.Editor, chapterId, episodeId, toChapterId, sceneId, released).EpisodeId;
+                    Graph.FollowChoiceRows(chapterId, episodeId, movedId, toChapterId);
+                    moved++;
+                    continue;
+                }
+
+                if (string.Equals(episode.SceneId, sceneId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                SceneMovePlan plan = SceneMoveGuard.Plan(chapter, episodeId, sceneId);
+
+                if (plan.Refusal is { } refusal)
+                {
+                    refusals.Add(refusal);
+                    continue;
+                }
+
+                Graph.KeepCutChoiceTexts(chapterId, plan.Cuts);
+                string moved1 = AutoIdFollower.MoveEpisodeToScene(_session.Editor, chapterId, episodeId, sceneId).EpisodeId;
+                Graph.FollowChoiceRows(chapterId, episodeId, moved1);
+                moved++;
+            }
+        });
+
+        _session.SetStatus(string.Join(" ", new[]
+        {
+            Plural.Format(Ui.Side_MovedSeveralToScene, moved, sceneId),
+            refusals.Count > 0 ? Plural.Format(Ui.Side_MovedSeveralSkipped, refusals.Count, refusals[0]) : string.Empty,
+            moved > 0 ? Ui.Side_UndoBringsAllBack : string.Empty,
+        }.Where(part => part.Length > 0)));
     }
 
     /// <summary>

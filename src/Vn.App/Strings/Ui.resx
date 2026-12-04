@@ -4147,4 +4147,12 @@
     <value>이미 정렬된 자리입니다 — 옮긴 카드가 없습니다.</value>
     <comment>GraphEditorView.Arrange.cs — 아래 띠 알림</comment>
   </data>
+  <data name="Side_MovedSeveralToScene" xml:space="preserve">
+    <value>에피소드 {0}개를 장면 '{1}'로 옮겼습니다.</value>
+    <comment>MainWindow.HierarchyEdit.cs — 하이어아키에서 고른 에피소드 여럿을 끌어 옮겼을 때. {0} 옮긴 수 · {1} 장면</comment>
+  </data>
+  <data name="Side_MovedSeveralSkipped" xml:space="preserve">
+    <value>{0}개는 옮기지 않았습니다 — {1}</value>
+    <comment>MainWindow.HierarchyEdit.cs — {0} 옮기지 못한 수 · {1} 첫 까닭</comment>
+  </data>
 </root>

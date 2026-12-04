@@ -248,8 +248,9 @@ public partial class MainWindow
                     () => SceneColorMenu.ColorNow(_session, first.ChapterId, first.SceneId),
                     color => UiGuard.Run(_session, Ui.SceneColor_Menu, () => SceneColorMenu.Apply(_session, scenes, color)));
             };
+            StoryHierarchy dropTree = tree;
             tree.Dropped += (source, target) =>
-                UiGuard.Run(_session, Ui.Side_MoveScene, () => OnHierarchyDropped(source, target));
+                UiGuard.Run(_session, Ui.Side_MoveScene, () => OnHierarchyDropped(dropTree, source, target));
 
             // 옮기면 장면 입구가 둘이 되는 선은 끊고 옮긴다 — 끄는 동안 그 선을 미리 말한다(2026-11-26 — SceneMoveGuard). 끊어도 입구가 둘인 이동
             // (챕터 시작을 시작점이 있는 장면으로)만 받지 않고 까닭을 말한다(usability UX37). 끄는 동안과 놓을 때 같은 판정이다.

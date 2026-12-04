@@ -4027,10 +4027,27 @@ public partial class GraphEditorView : UserControl
     /// <summary>지금 무리로 고른 카드들(범위 · 이름표 · Ctrl+누름) — 화면 시험의 손잡이. 무리가 없으면 비었다.</summary>
     internal IReadOnlyCollection<string> GroupedNodeIds => _multiSelected;
 
-    private List<string> PickedForButtons(string nodeId) =>
-        _multiSelected.Count > 1 && _multiSelected.Contains(nodeId)
-            ? _cards.Select(card => card.NodeId).Where(_multiSelected.Contains).Distinct(StringComparer.Ordinal).ToList()
-            : [nodeId];
+    private List<string> PickedForButtons(string nodeId)
+    {
+        if (_multiSelected.Count > 1 && _multiSelected.Contains(nodeId))
+        {
+            return _cards.Select(card => card.NodeId).Where(_multiSelected.Contains).Distinct(StringComparer.Ordinal).ToList();
+        }
+
+        // 하이어아키에서 Ctrl · Shift로 여러 줄을 골랐고 누른 카드가 그 안에 들었으면 그 줄들의 카드 전부(2026-12-04 소유자 — 「하이어아키에서 ctrl+클릭 혹은
+        // shift+클릭으로 여러개를 선택한 경우에는 … 맞춤 조절을 눌렀는데 반영이 안된다는 게 엄청 어색하네」 · ⛔ 그 전에는 판의 무리만 보았다).
+        if (Hierarchy.Selections.Count > 1)
+        {
+            List<string> picked = PickedCards().Select(card => card.Id).ToList();
+
+            if (picked.Contains(nodeId, StringComparer.Ordinal))
+            {
+                return picked;
+            }
+        }
+
+        return [nodeId];
+    }
 
     /// <summary>
     /// [기본 크기로 고정] 단추 — 무리면 무리 전체에 <b>누른 카드가 바뀌는 쪽으로</b> 맞춘다(누른 카드가 풀려 있으면 모두 고정, 고정돼 있으면 모두 풀기 — 이미
