@@ -3088,4 +3088,37 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
     <value>All {0} picked cards — {1}</value>
     <comment>GraphEditorView.axaml.cs — 여러 카드를 고른 채 카드 머리의 단추를 눌렀을 때. {0} 카드 수 · {1} 한 카드의 알림</comment>
   </data>
+  <data name="Board_AutoArrange" xml:space="preserve">
+    <value>Auto layout</value>
+  </data>
+  <data name="Board_ArrangeAll" xml:space="preserve">
+    <value>Auto layout: all</value>
+  </data>
+  <data name="Board_ArrangeChapter" xml:space="preserve">
+    <value>Auto layout: chapter</value>
+  </data>
+  <data name="Board_ArrangeScene" xml:space="preserve">
+    <value>Auto layout: scene</value>
+  </data>
+  <data name="Board_ArrangePicked" xml:space="preserve">
+    <value>Auto layout: selection</value>
+  </data>
+  <data name="Board_ArrangeAllTip" xml:space="preserve">
+    <value>Re-places every card in the project — chapters left to right, one column each; scenes top to bottom inside the column; the next episode on the row below; branch cards to the right of the card that calls them. Undo (Ctrl+Z) brings it back.</value>
+  </data>
+  <data name="Board_ArrangeChapterTip" xml:space="preserve">
+    <value>Re-places the cards of the selected chapter — scenes top to bottom; other chapters stay where they are. To lay out everything, click an empty spot outside the chapters first. Undo (Ctrl+Z) brings it back.</value>
+  </data>
+  <data name="Board_ArrangeSceneTip" xml:space="preserve">
+    <value>Re-places the cards of the selected scene (or the selected card's scene) from where they are now — other scenes stay where they are. To lay out everything, click an empty spot outside the chapters first. Undo (Ctrl+Z) brings it back.</value>
+  </data>
+  <data name="Board_ArrangePickedTip" xml:space="preserve">
+    <value>Re-places the cards of the selected chapters and scenes (or the selected cards' scenes) — anything not selected stays where it is. To lay out everything, click an empty spot outside the chapters first. Undo (Ctrl+Z) brings it back.</value>
+  </data>
+  <data name="Board_ArrangedCards" xml:space="preserve">
+    <value>Re-placed {0:card|cards} — Undo (Ctrl+Z) brings them back.</value>
+  </data>
+  <data name="Board_ArrangeNothingMoved" xml:space="preserve">
+    <value>Already laid out — no card moved.</value>
+  </data>
 </root>

@@ -554,6 +554,39 @@ public sealed partial class ProjectEditor
     }
 
     /// <summary>
+    /// <b>[대본] 판 자동 정렬</b>을 적는다(2026-12-04 · <see cref="Graph.BoardArrange"/>) — 카드 자리와, 카드가 다 들어가게 넓힌 판 크기가 <b>되돌리기 한 칸</b>이다
+    /// (Ctrl+Z 한 번에 정렬하기 전으로 돌아온다). 없는 노드는 건너뛰고, 달라진 것이 없으면 아무것도 적지 않는다.
+    /// </summary>
+    public void ArrangeBoard(Graph.BoardArrangePlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        List<(StoryNode Node, double X, double Y)> moves = plan.Positions
+            .Select(pair => (Node: Project.FindNode(pair.Key), pair.Value.X, pair.Value.Y))
+            .Where(move => move.Node is not null && (move.Node.Layout.X != move.X || move.Node.Layout.Y != move.Y))
+            .Select(move => (move.Node!, move.X, move.Y))
+            .ToList();
+        BoardSize board = plan.Board.Clamped();
+        bool grows = board != Project.Board;
+
+        if (moves.Count == 0 && !grows)
+        {
+            return;
+        }
+
+        Mutate(ProjectChangeKind.Layout, () =>
+        {
+            foreach ((StoryNode node, double x, double y) in moves)
+            {
+                node.Layout.X = x;
+                node.Layout.Y = y;
+            }
+
+            Project.Board = board;
+        });
+    }
+
+    /// <summary>
     /// 카드 크기를 바꾼다 — 폭과 글 칸 높이(<see cref="NodeLayout.WritingHeight"/>)를 함께 받고, <c>null</c>이면 판의 기본값으로
     /// 돌아간다. 끌기를 놓을 때 한 번 부르므로 되돌리기 한 칸이다. 없는 노드거나 크기가 그대로면 아무것도 적지 않는다.
     /// <paramref name="fitWidth"/> · <paramref name="fitHeight"/>를 주면 글 맞춤도 그 값으로(같은 칸) — 손으로 끈 쪽의 맞춤은 꺼진다(2026-11-25).

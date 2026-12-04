@@ -766,6 +766,9 @@ public partial class GraphEditorView : UserControl
         // 찾기 띠(Ctrl+F · 2026-11-25 소유자 · GraphEditorView.Find).
         WireFind();
 
+        // [자동 정렬](2026-12-04 · GraphEditorView.Arrange).
+        WireArrange();
+
         // 고른 챕터의 판을 활성으로 — 그 뒤의 [+ 에피소드]가 거기에 선다.
         // ⚠ 다시 그리기가 콤보를 맞출 때는 안 돈다(_syncingChapter) — 안 그러면
         //    선택을 비추는 일이 선택을 바꾸는 일이 되어 서로를 부른다.
@@ -1006,6 +1009,8 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void RefreshDeleteButton()
     {
+        RefreshArrangeButton();   // 같은 때 바뀐다 — 고른 것이 정렬할 범위를 정한다
+
         // 하이어아키에서 여러 줄을 골랐다 — [삭제]는 끈다(2026-11-23 소유자가 고른 답 「마지막 줄을 따르고 [삭제]는 끔」 — 한 줄만 지워져 헷갈리거나 여러 개가
         //    한꺼번에 지워지는 실수를 막는다).
         if (SeveralPicked)

@@ -4103,4 +4103,48 @@
     <value>고른 카드 {0}개에 함께 — {1}</value>
     <comment>GraphEditorView.axaml.cs — 여러 카드를 고른 채 카드 머리의 단추를 눌렀을 때. {0} 카드 수 · {1} 한 카드의 알림</comment>
   </data>
+  <data name="Board_AutoArrange" xml:space="preserve">
+    <value>자동 정렬</value>
+    <comment>GraphEditorView.Arrange.cs — 정렬하다 문제가 났을 때 알림의 머리</comment>
+  </data>
+  <data name="Board_ArrangeAll" xml:space="preserve">
+    <value>전체 자동 정렬</value>
+    <comment>GraphEditorView.Arrange.cs — 위쪽 줄 단추 · 고른 것이 없거나 프로젝트를 골랐을 때</comment>
+  </data>
+  <data name="Board_ArrangeChapter" xml:space="preserve">
+    <value>챕터 자동 정렬</value>
+    <comment>GraphEditorView.Arrange.cs — 위쪽 줄 단추 · 챕터를 골랐을 때</comment>
+  </data>
+  <data name="Board_ArrangeScene" xml:space="preserve">
+    <value>장면 자동 정렬</value>
+    <comment>GraphEditorView.Arrange.cs — 위쪽 줄 단추 · 장면이나 카드를 골랐을 때</comment>
+  </data>
+  <data name="Board_ArrangePicked" xml:space="preserve">
+    <value>고른 것 자동 정렬</value>
+    <comment>GraphEditorView.Arrange.cs — 위쪽 줄 단추 · 챕터 · 장면 · 카드를 여럿 골랐을 때</comment>
+  </data>
+  <data name="Board_ArrangeAllTip" xml:space="preserve">
+    <value>프로젝트의 모든 카드를 다시 세웁니다 — 챕터는 왼쪽에서 오른쪽으로 한 열씩, 장면은 그 열 안에서 위에서 아래로, 다음 에피소드는 아래 줄, 분기 카드는 부르는 카드의 오른쪽. 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
+    <comment>GraphEditorView.Arrange.cs</comment>
+  </data>
+  <data name="Board_ArrangeChapterTip" xml:space="preserve">
+    <value>고른 챕터의 카드를 다시 세웁니다 — 장면은 위에서 아래로, 다른 챕터는 그대로입니다. 전체를 정렬하려면 판의 챕터 밖 빈 곳을 누른 뒤 누르세요. 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
+    <comment>GraphEditorView.Arrange.cs</comment>
+  </data>
+  <data name="Board_ArrangeSceneTip" xml:space="preserve">
+    <value>고른 장면(카드를 골랐으면 그 카드의 장면)의 카드를 지금 자리에서 다시 세웁니다 — 다른 장면은 그대로입니다. 전체를 정렬하려면 판의 챕터 밖 빈 곳을 누른 뒤 누르세요. 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
+    <comment>GraphEditorView.Arrange.cs</comment>
+  </data>
+  <data name="Board_ArrangePickedTip" xml:space="preserve">
+    <value>함께 고른 챕터 · 장면(카드를 골랐으면 그 카드의 장면)의 카드를 다시 세웁니다 — 고르지 않은 것은 그대로입니다. 전체를 정렬하려면 판의 챕터 밖 빈 곳을 누른 뒤 누르세요. 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
+    <comment>GraphEditorView.Arrange.cs</comment>
+  </data>
+  <data name="Board_ArrangedCards" xml:space="preserve">
+    <value>카드 {0}개를 다시 세웠습니다 — 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
+    <comment>GraphEditorView.Arrange.cs — 아래 띠 알림. {0} 옮긴 카드 수</comment>
+  </data>
+  <data name="Board_ArrangeNothingMoved" xml:space="preserve">
+    <value>이미 정렬된 자리입니다 — 옮긴 카드가 없습니다.</value>
+    <comment>GraphEditorView.Arrange.cs — 아래 띠 알림</comment>
+  </data>
 </root>

@@ -70,6 +70,10 @@ This one document takes you from getting started to handing over your work.
      - Select a branch card and it's "Delete branch card" — deletes just that card without asking (the branch points that called it stay, unconnected).
      - **A chapter always keeps one scene and one episode** — select the last episode or scene and [Delete] becomes a gray "Can't delete" (hover to see why) (right-click `Delete episode` ·
        the Delete key also don't delete and say why). To delete the whole chapter, select the chapter and use "Delete chapter".
+   - **If cards overlap or are scattered, use [Auto layout] above the board** — for example when a project written with AI arrives with every card piled in one spot. Chapters go left to right,
+     one column each; scenes top to bottom inside the column; the next episode on the row below; branch cards to the right of the card that calls them. The button's name says what it lays out —
+     with nothing selected "Auto layout: all", with a chapter selected "Auto layout: chapter", with a scene or card selected "Auto layout: scene" (that scene only). To lay out everything, click an empty spot outside the chapters first.
+     Places you set by hand are re-placed too, so if you don't like the result, one Undo (Ctrl+Z) brings it back.
    - Renaming opens a name box right in the row, for any row. Selecting a chapter opens the "Conditions & stats" tab on the right with the chapter name box at the top,
      and selecting a scene puts a name box at the top of the Inspector on the right, so you can edit there too
      (just like an episode card's name box — edit and press Enter, Esc cancels, empty shows the ID). Anything deleted comes back with one undo (Ctrl+Z).
