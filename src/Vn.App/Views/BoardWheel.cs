@@ -65,6 +65,27 @@ internal static class BoardWheel
         AppSettingsService.SaveWheelPansBoard(pans);
     }
 
+    private static bool? _writingScrolls;
+
+    /// <summary>
+    /// <b>카드 글 칸 위의 휠이 글을 스크롤하는가</b>(2026-12-04 소유자 — 「노드 속에서 스크롤을 할 경우, 그 경우에도 확대 축소가 되도록 해뒀는데, 어쩌면 이거
+    /// 스크롤을 기대할 수도 있겠어. 이걸 설정에서 키고 끌 수 있도록」). 켜면 글이 칸보다 긴 카드의 글 칸 위에서는 휠이 그 글을 스크롤하고, 글이 다 보이는
+    /// 칸 위에서는 판의 것이다. 처음에는 꺼져 있다(2026-11-25 소유자 — 「글 칸 내부 스크롤은 거의 안 쓴다」).
+    /// </summary>
+    internal static bool WritingScrolls => _writingScrolls ??= AppSettingsService.LoadWritingBoxWheelScrolls();
+
+    /// <summary>고르고 기억한다 — 다음 휠부터 따른다.</summary>
+    internal static void SetWritingScrolls(bool scrolls)
+    {
+        if (scrolls == WritingScrolls)
+        {
+            return;
+        }
+
+        _writingScrolls = scrolls;
+        AppSettingsService.SaveWritingBoxWheelScrolls(scrolls);
+    }
+
     /// <summary>휠 신호 하나가 판에 하는 일 — 배율에 곱할 값(1이면 그대로)과 스크롤 오프셋에 더할 값.</summary>
     internal readonly record struct Move(double Zoom, Vector Pan);
 

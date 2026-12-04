@@ -600,6 +600,9 @@ public partial class GraphEditorView : UserControl
         return true;
     }
 
+    /// <summary>이름표의 「챕터」 · 「장면」 낱말 설정이 바뀌었다 — 이름표를 다시 단다(판을 다시 그린다).</summary>
+    private void OnLabelWordsChanged() => UiGuard.Run(_session, Ui.Settings_LabelKindWords, Rebuild);
+
     /// <summary>판에 붙어 있는 동안 「대본 글 칸」 설정을 듣는다 — 떨어지면 끊는다(설정은 앱 하나라 붙들고 있으면 판이 안 풀린다).</summary>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -608,6 +611,7 @@ public partial class GraphEditorView : UserControl
         ApplyScriptFont();   // 떨어져 있던 사이에 바뀌었을 수 있다
         CardDefaults.Changed += RefitAll;
         CardDefaults.PinModeChanged += ShowAllFitToggles;
+        BoardLabelWords.Changed += OnLabelWordsChanged;
 
         // 창을 떠나면(Windows 키 · Alt+Tab) 하던 끌기를 정리한다 — 놓음이 이 창으로 오지 않는다(usability UX20).
         _window = TopLevel.GetTopLevel(this) as WindowBase;
@@ -623,6 +627,7 @@ public partial class GraphEditorView : UserControl
         ScriptFont.Changed -= ApplyScriptFont;
         CardDefaults.Changed -= RefitAll;
         CardDefaults.PinModeChanged -= ShowAllFitToggles;
+        BoardLabelWords.Changed -= OnLabelWordsChanged;
 
         if (_window is not null)
         {
@@ -1481,7 +1486,7 @@ public partial class GraphEditorView : UserControl
     {
         Color mark = Skin.SceneMarkOf(color);
         string fold = folded is null ? "⌄" : "›";
-        string shown = string.Format(Ui.Board_Scene, scene.DisplayName) + (hasMemo ? Ui.Board_Note : string.Empty) +
+        string shown = (BoardLabelWords.Shown ? string.Format(Ui.Board_Scene, scene.DisplayName) : scene.DisplayName) + (hasMemo ? Ui.Board_Note : string.Empty) +
                        (scene.HasSplitEntry ? " ⚠ " : " ") + fold;
 
         var label = new Border
@@ -7488,10 +7493,18 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private bool WheelBelongsToBox(object? source)
     {
-        if ((source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { } box ||
-            (box.Tag is string tag && tag.StartsWith(WritingTag, StringComparison.Ordinal)))
+        if ((source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { } box)
         {
             return false;
+        }
+
+        // 카드 글 칸 — 설정 「카드 글 칸 위의 휠은 글을 스크롤」을 켰고 글이 칸보다 길 때만 칸의 것이다(2026-12-04 소유자 · BoardWheel.WritingScrolls).
+        // 그 밖에는 판의 것이다(2026-11-25 — 글 칸 위에서도 판 배율).
+        if (box.Tag is string tag && tag.StartsWith(WritingTag, StringComparison.Ordinal))
+        {
+            return BoardWheel.WritingScrolls &&
+                   WritingScrollOf(box) is { } scroll &&
+                   scroll.Extent.Height > scroll.Viewport.Height + 0.5;
         }
 
         return box.IsKeyboardFocusWithin;
@@ -8157,7 +8170,10 @@ public partial class GraphEditorView : UserControl
         Tag = ChapterLabelTag + boardName,
         Child = new TextBlock
         {
-            Text = string.Format(folded ? Ui.Board_ChapterFolded : Ui.Board_Chapter, chapterName),
+            // 「챕터」 낱말은 설정으로 뗀다(2026-12-04 소유자 · BoardLabelWords) — 접기 표시(⌄ · ›)는 남는다.
+            Text = BoardLabelWords.Shown
+                ? string.Format(folded ? Ui.Board_ChapterFolded : Ui.Board_Chapter, chapterName)
+                : string.Format(folded ? Ui.Board_ChapterFoldedBare : Ui.Board_ChapterBare, chapterName),
             Classes = { "frame-title" },   // 테마가 이름표의 글꼴을 고르는 손잡이(Themes/*/Controls.axaml)
             TextTrimming = TextTrimming.CharacterEllipsis,   // 챕터의 폭에서 말줄임한다(PlaceFrameLabels)
             FontSize = Skin.ChapterLabelFont,

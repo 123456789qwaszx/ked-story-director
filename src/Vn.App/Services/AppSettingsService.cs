@@ -206,6 +206,26 @@ internal static class AppSettingsService
         Save(settings);
     }
 
+    /// <summary>[대본] 카드 글 칸 위의 휠이 (글이 칸보다 길면) 글을 스크롤하는가 — 설정 창 「기타」(2026-12-04 소유자). 처음에는 꺼져 있다(판 배율 · 옮기기).</summary>
+    public static bool LoadWritingBoxWheelScrolls() => Load(SettingsPath).WritingBoxWheelScrolls;
+
+    public static void SaveWritingBoxWheelScrolls(bool scrolls)
+    {
+        AppSettings settings = Load(SettingsPath);
+        settings.WritingBoxWheelScrolls = scrolls;
+        Save(settings);
+    }
+
+    /// <summary>[대본] 판의 이름표에 「챕터」 · 「장면」 낱말을 붙이는가 — 설정 창 「기타」(2026-12-04 소유자). 처음에는 붙인다.</summary>
+    public static bool LoadFrameLabelKindWords() => Load(SettingsPath).FrameLabelKindWords;
+
+    public static void SaveFrameLabelKindWords(bool shown)
+    {
+        AppSettings settings = Load(SettingsPath);
+        settings.FrameLabelKindWords = shown;
+        Save(settings);
+    }
+
     /// <summary>[대본] 판에 새로 잇는 선의 꼴(설정 창 「기타」의 「선택지 선」 · <see cref="Views.BoardLines"/>) — 「curve」 · 「straight」, null이면 직각.</summary>
     public static string? LoadNewLineShape() => Load(SettingsPath).NewLineShape;
 
@@ -459,6 +479,12 @@ internal static class AppSettingsService
         /// <summary>판 위의 휠이 판을 옮기는가 — <see cref="LoadWheelPansBoard"/>. null이면 고른 적이 없다(이 OS의 손을 따른다).</summary>
         public bool? WheelPansBoard { get; set; }
 
+        /// <summary>카드 글 칸 위의 휠이 글을 스크롤하는가 — <see cref="LoadWritingBoxWheelScrolls"/>. 처음에는 꺼져 있다.</summary>
+        public bool WritingBoxWheelScrolls { get; set; }
+
+        /// <summary>판의 이름표에 「챕터」 · 「장면」 낱말을 붙이는가 — <see cref="LoadFrameLabelKindWords"/>. 처음에는 붙인다.</summary>
+        public bool FrameLabelKindWords { get; set; } = true;
+
         /// <summary>[대본] 판에 새로 잇는 선의 꼴 — <see cref="LoadNewLineShape"/>. null이면 직각.</summary>
         public string? NewLineShape { get; set; }
 
@@ -477,7 +503,7 @@ internal static class AppSettingsService
         /// <summary>새 카드 글의 기본 글자색(<c>#RRGGBB</c>) — null이면 테마의 글자색.</summary>
         public string? ScriptFontColor { get; set; }
 
-        /// <summary>[대본] 새 카드의 폭 — <see cref="LoadNewCardSize"/>. 처음에는 320.</summary>
+        /// <summary>[대본] 새 카드의 폭 — <see cref="LoadNewCardSize"/>. 처음에는 480.</summary>
         public double NewCardWidth { get; set; } = Views.CardDefaults.DefaultWidth;
 
         /// <summary>[대본] 새 카드의 글 칸 높이 — 처음에는 160.</summary>
@@ -486,8 +512,8 @@ internal static class AppSettingsService
         /// <summary>글 맞춤이 새 카드 크기보다 작게 줄이지 않는가 — 처음(이 칸이 없는 설정 파일)에는 켜져 있다.</summary>
         public bool FitKeepsNewCardSize { get; set; } = true;
 
-        /// <summary>기본 크기로 고정할 때 가로만 고정하는가 — <see cref="LoadPinWidthOnly"/>. 처음에는 꺼져 있다.</summary>
-        public bool PinWidthOnly { get; set; }
+        /// <summary>기본 크기로 고정할 때 가로만 고정하는가 — <see cref="LoadPinWidthOnly"/>. 처음(이 칸이 없는 설정 파일)에는 켜져 있다(2026-12-04 소유자 · ⛔ 그 전에는 꺼짐).</summary>
+        public bool PinWidthOnly { get; set; } = true;
 
         /// <summary>툴 화면의 언어 — <see cref="LoadLanguage"/>. null이면 PC 언어를 따른다.</summary>
         public string? Language { get; set; }

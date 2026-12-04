@@ -4167,4 +4167,28 @@
     <value>저장했지만 카드 글 칸 {0}곳의 글은 넣지 못해 빠졌습니다 — 붉은 칸을 고쳐 주세요.</value>
     <comment>MainWindow.axaml.cs — 저장 뒤. {0} 넣지 못한 칸 수</comment>
   </data>
+  <data name="Board_ChapterBare" xml:space="preserve">
+    <value>{0} ⌄</value>
+    <comment>GraphEditorView.axaml.cs — 챕터 이름표(「챕터」 낱말을 뗐을 때 · 펼침)</comment>
+  </data>
+  <data name="Board_ChapterFoldedBare" xml:space="preserve">
+    <value>{0} ›</value>
+    <comment>GraphEditorView.axaml.cs — 챕터 이름표(「챕터」 낱말을 뗐을 때 · 접힘)</comment>
+  </data>
+  <data name="Settings_WritingBoxWheelScrolls" xml:space="preserve">
+    <value>카드 글 칸 위의 휠은 글을 스크롤</value>
+    <comment>SettingsWindow.cs — 「기타」의 체크</comment>
+  </data>
+  <data name="Settings_WritingBoxWheelScrollsTip" xml:space="preserve">
+    <value>켜면 글이 칸보다 긴 카드의 글 칸 위에서 휠이 그 글을 스크롤합니다. 글이 다 보이는 칸 위에서는 판을 확대 · 축소(또는 옮기기)합니다. 끄면 글 칸 위에서도 늘 판의 것입니다.</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Settings_LabelKindWords" xml:space="preserve">
+    <value>판 이름표에 「챕터」 · 「장면」 붙이기</value>
+    <comment>SettingsWindow.cs — 「기타」의 체크</comment>
+  </data>
+  <data name="Settings_LabelKindWordsTip" xml:space="preserve">
+    <value>끄면 [대본] 판의 챕터 · 장면 이름표에 이름만 섭니다(챕터의 접기 표시는 남습니다).</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
 </root>

@@ -108,6 +108,28 @@ internal sealed class SettingsWindow : Window
         WheelPansCheck.IsCheckedChanged += (_, _) => UiGuard.Run(_session, Ui.Settings_WheelPansBoard, () =>
             BoardWheel.Set(WheelPansCheck.IsChecked == true));
 
+        // 카드 글 칸 위의 휠 — 글이 칸보다 길면 글을 스크롤한다(2026-12-04 소유자 · BoardWheel.WritingScrolls). 처음에는 꺼져 있다. 누르는 즉시.
+        WritingWheelCheck = new CheckBox
+        {
+            Content = Ui.Settings_WritingBoxWheelScrolls,
+            FontSize = Skin.Font(12),
+            IsChecked = BoardWheel.WritingScrolls
+        };
+        ToolTip.SetTip(WritingWheelCheck, Ui.Settings_WritingBoxWheelScrollsTip);
+        WritingWheelCheck.IsCheckedChanged += (_, _) => UiGuard.Run(_session, Ui.Settings_WritingBoxWheelScrolls, () =>
+            BoardWheel.SetWritingScrolls(WritingWheelCheck.IsChecked == true));
+
+        // 이름표의 「챕터」 · 「장면」 낱말 — 끄면 이름만 선다(2026-12-04 소유자 · BoardLabelWords). 처음에는 붙인다. 누르는 즉시.
+        LabelWordsCheck = new CheckBox
+        {
+            Content = Ui.Settings_LabelKindWords,
+            FontSize = Skin.Font(12),
+            IsChecked = BoardLabelWords.Shown
+        };
+        ToolTip.SetTip(LabelWordsCheck, Ui.Settings_LabelKindWordsTip);
+        LabelWordsCheck.IsCheckedChanged += (_, _) => UiGuard.Run(_session, Ui.Settings_LabelKindWords, () =>
+            BoardLabelWords.Set(LabelWordsCheck.IsChecked == true));
+
         // 선택지 선 — [대본] 판에 선택지 길 · 분기 선이 생길 때의 꼴(2026-11-26 소유자 — 이름을 「새로 잇는 선」에서)(2026-11-23 소유자 · BoardLines). 누르는 즉시 — 다음에 잇는 선부터 따른다.
         NewLineShapeCombo = new ComboBox
         {
@@ -384,6 +406,8 @@ internal sealed class SettingsWindow : Window
                             HideMinimapCheck,
                             BriefGuidesCheck,
                             WheelPansCheck,
+                            WritingWheelCheck,
+                            LabelWordsCheck,
                             new StackPanel
                             {
                                 Orientation = Orientation.Horizontal,
@@ -542,6 +566,12 @@ internal sealed class SettingsWindow : Window
 
     /// <summary>「기타」의 「휠로 판 옮기기 (터치패드용)」 — 켜면 두 판의 휠이 판을 옮긴다(<see cref="BoardWheel"/>). 누르는 즉시 반영한다.</summary>
     internal CheckBox WheelPansCheck { get; }
+
+    /// <summary>「카드 글 칸 위의 휠은 글을 스크롤」 — 화면 시험의 손잡이.</summary>
+    internal CheckBox WritingWheelCheck { get; }
+
+    /// <summary>「판 이름표에 「챕터」 · 「장면」 붙이기」 — 화면 시험의 손잡이.</summary>
+    internal CheckBox LabelWordsCheck { get; }
 
     /// <summary>「기타」의 「선택지 선」 — [대본] 판에 새로 잇는 선의 꼴(<see cref="BoardLines"/>). 누르는 즉시 반영한다.</summary>
     internal ComboBox NewLineShapeCombo { get; }

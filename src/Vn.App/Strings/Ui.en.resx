@@ -3136,4 +3136,22 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Main_SavedButTextNotApplied" xml:space="preserve">
     <value>Saved, but the text in {0:card box|card boxes} couldn't be applied and was left out — fix the red boxes.</value>
   </data>
+  <data name="Board_ChapterBare" xml:space="preserve">
+    <value>{0} ⌄</value>
+  </data>
+  <data name="Board_ChapterFoldedBare" xml:space="preserve">
+    <value>{0} ›</value>
+  </data>
+  <data name="Settings_WritingBoxWheelScrolls" xml:space="preserve">
+    <value>Wheel over a card's writing box scrolls its text</value>
+  </data>
+  <data name="Settings_WritingBoxWheelScrollsTip" xml:space="preserve">
+    <value>When on, the wheel scrolls the text of a card whose text is longer than its box. Over a box whose text fits, the wheel zooms (or pans) the board. When off, the wheel always belongs to the board, even over a writing box.</value>
+  </data>
+  <data name="Settings_LabelKindWords" xml:space="preserve">
+    <value>Show "Chapter" · "Scene" on board labels</value>
+  </data>
+  <data name="Settings_LabelKindWordsTip" xml:space="preserve">
+    <value>When off, chapter and scene labels on the [Script] board show only the name (the chapter's fold mark stays).</value>
+  </data>
 </root>

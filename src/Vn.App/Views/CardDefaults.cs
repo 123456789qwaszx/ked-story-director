@@ -19,7 +19,8 @@ namespace Vn.App.Views;
 /// </summary>
 internal static class CardDefaults
 {
-    internal const double DefaultWidth = 320;
+    // 처음 폭 480(2026-12-04 소유자 — 「줄 간격 맞춤의 디폴트 값이, 가로 480 + 가로만 고정이 편하겠지?」 · ⛔ 그 전에는 320). 작가 의견을 들어 다시 맞출 수 있다.
+    internal const double DefaultWidth = 480;
     internal const double DefaultWritingHeight = 160;
 
     /// <summary>카드 폭의 가장 작은 값 — 판이 정한다(설정이 아니다).</summary>
@@ -60,7 +61,7 @@ internal static class CardDefaults
     /// <summary>
     /// <b>기본 크기로 고정할 때 가로만 고정한다</b>(2026-11-26 소유자 — 「가로만 활성으로 할 수 있도록 … 가로영역은 기본크기로 두되, 세로는 세로글 맞춤을 둘 수
     /// 있도록」). 다음에 고정하는 카드부터 따른다 — 이미 고정한 카드는 고정할 때의 방식 그대로다(카드에 적힌다 · <see cref="Vn.Authoring.Model.NodeLayout.PinnedWidthOnly"/>).
-    /// 처음에는 꺼져 있다(가로 · 세로 모두).
+    /// 처음에는 켜져 있다(2026-12-04 · ⛔ 그 전에는 꺼져 가로 · 세로 모두).
     /// </summary>
     internal static bool PinsWidthOnly => _pinsWidthOnly ??= AppSettingsService.LoadPinWidthOnly();
 
@@ -111,11 +112,11 @@ internal static class CardDefaults
         public void Dispose() => undo();
     }
 
-    /// <summary>처음 값으로 — 320 × 160 · 글 맞춤이 기본 크기를 지킨다 · 가로 · 세로 모두 고정한다.</summary>
+    /// <summary>처음 값으로 — 480 × 160 · 글 맞춤이 기본 크기를 지킨다 · 가로만 고정한다.</summary>
     internal static void Reset()
     {
         Set(DefaultWidth, DefaultWritingHeight, fitKeepsSize: true);
-        SetPinsWidthOnly(false);
+        SetPinsWidthOnly(true);
     }
 
     /// <summary>시험의 손잡이 — 앱 설정에 적지 않고 그 동안만 고정 방식을 바꾼다.</summary>

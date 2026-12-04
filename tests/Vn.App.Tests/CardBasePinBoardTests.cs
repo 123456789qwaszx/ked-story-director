@@ -38,7 +38,7 @@ public sealed class CardBasePinBoardTests : IDisposable
     [Fact]
     public void 새_카드는_설정의_크기로_서고_손잡이를_두_번_누르면_그_크기로_돌아간다() => HeadlessUi.Run(() =>
     {
-        Assert.Equal((320d, 160d), (CardDefaults.DefaultWidth, CardDefaults.DefaultWritingHeight));
+        Assert.Equal((480d, 160d), (CardDefaults.DefaultWidth, CardDefaults.DefaultWritingHeight));
         Assert.Equal((210d, 88d), (CardDefaults.MinWidth, CardDefaults.MinWritingHeight));
         (GraphEditorView graph, AuthoringSession session) = Show();
 
@@ -267,7 +267,7 @@ public sealed class CardBasePinBoardTests : IDisposable
     });
 
     [Fact]
-    public void 설정_창의_가로만_고정은_처음_꺼져_있고_누르는_즉시_기억한다() => HeadlessUi.Run(() =>
+    public void 설정_창의_가로만_고정은_누르는_즉시_기억하고_처음_값은_켜짐이다() => HeadlessUi.Run(() =>
     {
         bool before = CardDefaults.PinsWidthOnly;
 
@@ -285,11 +285,14 @@ public sealed class CardBasePinBoardTests : IDisposable
             Assert.True(CardDefaults.PinsWidthOnly);
             Assert.True(AppSettingsService.LoadPinWidthOnly());
 
-            // 처음 값으로 — 가로 · 세로 모두 고정으로 돌아간다.
-            settings.BaseSizeDefaultButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            // 처음 값으로 — 가로만 고정으로 돌아간다(2026-12-04 · ⛔ 그 전에는 가로 · 세로 모두).
+            settings.PinWidthOnlyCheck.IsChecked = false;
             Dispatcher.UIThread.RunJobs();
             Assert.False(CardDefaults.PinsWidthOnly);
-            Assert.False(settings.PinWidthOnlyCheck.IsChecked);
+            settings.BaseSizeDefaultButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(CardDefaults.PinsWidthOnly);
+            Assert.True(settings.PinWidthOnlyCheck.IsChecked);
 
             settings.Close();
             window.Close();
@@ -309,7 +312,7 @@ public sealed class CardBasePinBoardTests : IDisposable
             (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
             SettingsWindow settings = window.OpenSettings();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal((320m, 160m, true), (settings.BaseWidthBox.Value!.Value, settings.BaseHeightBox.Value!.Value, settings.FitKeepsSizeCheck.IsChecked == true));
+            Assert.Equal((480m, 160m, true), (settings.BaseWidthBox.Value!.Value, settings.BaseHeightBox.Value!.Value, settings.FitKeepsSizeCheck.IsChecked == true));
             Assert.Equal((210m, 88m), (settings.BaseWidthBox.Minimum, settings.BaseHeightBox.Minimum));
 
             settings.BaseWidthBox.Value = 400;
@@ -329,8 +332,8 @@ public sealed class CardBasePinBoardTests : IDisposable
 
             settings.BaseSizeDefaultButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal((320d, 160d, true), AppSettingsService.LoadNewCardSize());
-            Assert.Equal(320m, settings.BaseWidthBox.Value);
+            Assert.Equal((480d, 160d, true), AppSettingsService.LoadNewCardSize());
+            Assert.Equal(480m, settings.BaseWidthBox.Value);
 
             settings.Close();
             window.Close();
