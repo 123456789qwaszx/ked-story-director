@@ -253,7 +253,7 @@ public static class GraphProjectionBuilder
     /// 앞칸부터 <b>이미 있는 간선</b>, 남은 칸은 빈 슬롯이다. 라벨을 적어야 살아나고
     /// (§2 ③), 이어 붙는 순간 고쳐지는 것은 <c>ChapterDocument.Edges</c>다(§2 ①).
     ///
-    /// <b>간선이 셋을 넘으면 넘는 대로 전부 낸다.</b> 3은 <b>새로 만드는 칸</b>의 수이지
+    /// <b>간선이 셋을 넘으면 넘는 대로 전부 내고, 끝에 빈 칸 하나를 더 낸다</b>(2026-12-04). 3은 <b>처음 서는 칸</b>의 수이지
     /// 상한이 아니다 — 선택지를 넷 만든 챕터의 넷째를 화면이 숨기면 사람은 <b>사라진 줄</b>
     /// 안다. 상한을 모델에 박는 것은 v9가 없앤 `선택지수` 칸을 되살리는 일이다.
     ///
@@ -294,7 +294,11 @@ public static class GraphProjectionBuilder
                 edge.Auto), dialogue.Id);
         }
 
-        for (; slot < ChoiceSlots3; slot++)
+        // 칸이 다 차면 빈 칸 하나를 더 낸다 — 선택지는 셋에서 막히지 않고 원하는 만큼 는다(2026-12-04 소유자 — 「선택지 3개 제한이 있을 필요가
+        // 없음. 원하는 만큼 더 추가할 수 있게」 · ⛔ 그 전에는 셋을 다 이으면 넷째를 이을 빈 칸이 없었다).
+        int total = Math.Max(ChoiceSlots3, slot + 1);
+
+        for (; slot < total; slot++)
         {
             yield return Choice(new GraphChoicePort(
                 chapter.ChapterId, episodeId, slot,

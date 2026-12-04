@@ -57,8 +57,27 @@ public sealed class ChoiceSlotProjectionTests
 
         IReadOnlyList<GraphChoicePort> slots = SlotsOf(editor, "root");
 
+        // 넷 다 서고 끝에 빈 칸 하나가 더 선다 — 다섯째도 이을 수 있다(2026-12-04 소유자 — 「선택지 3개 제한이 있을 필요가 없음」).
+        Assert.Equal(5, slots.Count);
+        Assert.Equal(4, slots.Count(slot => !slot.IsEmpty));
+        Assert.True(slots[^1].IsEmpty);
+    }
+
+    [Fact]
+    public void 셋을_다_이으면_넷째를_이을_빈_칸이_선다()
+    {
+        ProjectEditor editor = World();
+
+        foreach (string to in (string[])["a", "b", "c"])
+        {
+            editor.AddEdge("ch01", "root", to, optionLabel: "→" + to);
+        }
+
+        IReadOnlyList<GraphChoicePort> slots = SlotsOf(editor, "root");
+
         Assert.Equal(4, slots.Count);
-        Assert.DoesNotContain(slots, slot => slot.IsEmpty);
+        Assert.Equal(3, slots[3].Slot);
+        Assert.True(slots[3].IsEmpty);
     }
 
     [Fact]
