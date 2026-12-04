@@ -403,6 +403,12 @@ public partial class GraphEditorView : UserControl
     private Rectangle? _rubberBand;
     private Point _rubberStart;
     private readonly HashSet<string> _multiSelected = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 지금 무리가 챕터 · 장면 이름표를 눌러 고른 것인가 — 그러면 무리 안의 카드를 잡아도 그 카드만 끈다(무리째는 이름표로 끈다 · 2026-12-04 소유자).
+    /// 범위 · Ctrl+누름으로 고른 무리는 카드를 잡으면 함께 끈다.
+    /// </summary>
+    private bool _groupFromLabel;
     private bool _draggingGroup;
 
     /// <summary>
@@ -7994,7 +8000,9 @@ public partial class GraphEditorView : UserControl
 
         // 범위 선택된 카드를 잡으면 무리가 함께 움직인다 (W40). 끌지 않고 놓으면 그 카드 하나만 고른다 — 윈도우의 목록과 같다(2026-11-26 소유자 — 챕터 · 장면
         // 이름표로 고른 무리에서 에피소드 하나를 누르면 다른 카드들의 고름 강조가 그대로 남던 결함 · CommitDrag).
-        if (_multiSelected.Contains(card.NodeId) && _multiSelected.Count > 1)
+        // 이름표로 고른 무리(장면 · 챕터 전체)는 예외다 — 그 안의 카드 하나를 잡으면 그 카드만 끈다. 무리째 옮기려면 이름표를 끈다(2026-12-04 소유자 —
+        // 「장면 누른 뒤, 그래프 뷰에서 에피소드 하나의 위치를 옮기려고 하나를 잡고 움직이는데, 장면 전체가 딸려가는 게 거슬리는 경우가 많다」).
+        if (_multiSelected.Contains(card.NodeId) && _multiSelected.Count > 1 && !_groupFromLabel)
         {
             _groupPressedNodeId = card.NodeId;
             BeginGroupDrag(args.GetPosition(GraphCanvas));
@@ -8028,6 +8036,8 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void AddToPicked(string nodeId)
     {
+        _groupFromLabel = false;   // 손으로 더한 무리는 범위로 고른 것과 같다 — 카드를 잡으면 함께 끈다
+
         if (_multiSelected.Count == 0 &&
             _session?.SelectedNodeId is { } current &&
             !string.Equals(current, nodeId, StringComparison.Ordinal) &&
@@ -8206,6 +8216,7 @@ public partial class GraphEditorView : UserControl
 
         _multiSelected.Clear();
         _multiSelected.UnionWith(members);
+        _groupFromLabel = true;
         _groupPressedNodeId = null;
         BeginGroupDrag(args.GetPosition(GraphCanvas));
         args.Pointer.Capture(GraphCanvas);   // 이름표는 판 밖의 화면 겹에 있다 — 끄는 움직임 · 놓음은 판이 받는다
@@ -8562,13 +8573,13 @@ public partial class GraphEditorView : UserControl
         !ReferenceEquals(visual, manager.Child);
 
     /// <summary>
-    /// 누른 자리에 에피소드 카드를 세운다 — <paramref name="sceneId"/>의 장면에, 없으면 새 장면(「새 장면」)과 함께. 카드 · 장면 이름이 한 되돌리기
+    /// 누른 자리(카드의 왼위)에 에피소드 카드를 세운다 — <paramref name="sceneId"/>의 장면에, 없으면 새 장면(「새 장면」)과 함께. 카드 · 장면 이름이 한 되돌리기
     /// 칸이고(<see cref="AddEpisodeCard"/>와 같은 명령), 세운 카드를 고른다.
     /// </summary>
     private void AddEpisodeAt(string chapterId, string? sceneId, Point at)
     {
         if (_session?.Editor.FindChapter(chapterId) is not { } chapter ||
-            CreateEpisodeCard(chapterId, sceneId, ClampNodeX(at.X - (CardDefaults.Width / 2)), ClampNodeY(at.Y - 20)) is not { } made)
+            CreateEpisodeCard(chapterId, sceneId, ClampNodeX(at.X), ClampNodeY(at.Y)) is not { } made)
         {
             return;
         }
@@ -8585,8 +8596,10 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     internal void AddFirstEpisode(string chapterId, Point? at)
     {
+        // 누른 자리가 카드의 왼위다(2026-12-04 소유자 — 「우클릭 한 곳이 아니라 그것보다 조금 왼쪽에 생성되는 게 불편함」 · ⛔ 그 전에는 카드 폭의 반만큼
+        // 왼쪽 · 20 위에 섰다).
         (double x, double y) = at is { } point
-            ? (ClampNodeX(point.X - (CardDefaults.Width / 2)), ClampNodeY(point.Y - 20))
+            ? (ClampNodeX(point.X), ClampNodeY(point.Y))
             : NewChapterSpot();
 
         CreateEpisodeCard(chapterId, sceneId: null, x, y);
@@ -8645,6 +8658,8 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void FinishRubberBand(Rect rect, Point end)
     {
+        _groupFromLabel = false;
+
         // 끌지 않고 누르기만 한 자리가 장면 테두리 안이면 그 장면을 고른다(2026-11-17 소유자) — 하이어아키에서 그 장면 줄을 고른
         // 것과 같다. 카드 · 선은 제가 먼저 누름을 받으므로 여기까지 오는 것은 빈 곳뿐이다.
         // 장면 밖 · 챕터 테두리 안이면 그 챕터, 챕터 밖의 빈 판이면 프로젝트(화자)다.

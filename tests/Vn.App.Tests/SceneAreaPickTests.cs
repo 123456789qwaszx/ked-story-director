@@ -238,7 +238,7 @@ public sealed class SceneAreaPickTests : IDisposable
         Assert.Equal(scenes + 1, Ch01().Episodes.Select(episode => episode.SceneId).Distinct().Count());
         Assert.Equal(NewNames.Scene, ChapterSceneNotes.NameOf(Ch01().SceneNotes, SceneOf(sceneCard)));
         Assert.Equal(before + 1, session.Editor.Revision);   // 장면 · 카드 · 이름이 한 칸
-        Assert.True(Math.Abs(sceneCard.Layout.Y - Math.Max(inChapter.Y - 20, graph.BoardTopFloor)) < 1, $"{sceneCard.Layout.Y}");   // 판 맨 위 근처면 챕터 이름표가 판 안에 서는 끝까지
+        Assert.True(Math.Abs(sceneCard.Layout.Y - Math.Max(inChapter.Y, graph.BoardTopFloor)) < 1, $"{sceneCard.Layout.Y}");   // 판 맨 위 근처면 챕터 이름표가 판 안에 서는 끝까지
 
         // 장면 안 — 그 장면에, 누른 자리에.
         Point inHall = InsideScene(graph, "hall");
@@ -249,14 +249,15 @@ public sealed class SceneAreaPickTests : IDisposable
         DialogueNode hallCard = (DialogueNode)session.SelectedNode!;
         Assert.Equal("hall", SceneOf(hallCard));
         Assert.Equal(before + 1, session.Editor.Revision);
-        Assert.Equal(inHall.Y - 20, hallCard.Layout.Y, 1);
+        Assert.Equal(inHall.Y, hallCard.Layout.Y, 1);
+        Assert.Equal(inHall.X, hallCard.Layout.X, 1);   // 누른 자리가 카드의 왼위다(2026-12-04)
 
         // 챕터 밖 — 하이어아키의 「챕터 추가」와 같다(세우고 고른다). 첫 장면 · 에피소드의 카드는 누른 자리에 선다.
         RightClick(graph, new Point(3000, 3000));
         Choose(graph, "챕터 추가");
         ChapterEpisode first = Assert.Single(session.Editor.FindChapter("ch03")!.Episodes);
         Assert.Equal(StoryHierarchy.ChapterKey("ch03"), graph.HierarchyView.Selection?.Key);
-        Assert.Equal(3000 - 20, EpisodeNaming.CardFor(session.Project, "ch03", first.EpisodeId)!.Layout.Y, 1);
+        Assert.Equal(3000, EpisodeNaming.CardFor(session.Project, "ch03", first.EpisodeId)!.Layout.Y, 1);
 
         window.Close();
     });
