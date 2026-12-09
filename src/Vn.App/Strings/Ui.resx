@@ -743,6 +743,10 @@
     <value>줄의 ＋ 차림의 [아래에 줄 추가] — 그 줄 아래에 새 줄이 서고 새 줄의 화자 칸에서 바로 쓴다</value>
     <comment>Shortcuts.cs</comment>
   </data>
+  <data name="Keys_InDialogueFieldNewLine" xml:space="preserve">
+    <value>대사 칸에서 — 그 줄 바로 아래에 새 줄이 서고 새 줄의 화자 칸에서 바로 쓴다(한 줄이 대사 하나 — 칸 안에 줄바꿈은 넣지 않는다)</value>
+    <comment>Shortcuts.cs</comment>
+  </data>
   <data name="Keys_StructureBoard" xml:space="preserve">
     <value>[구성] 판</value>
     <comment>Shortcuts.cs</comment>

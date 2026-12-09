@@ -86,6 +86,40 @@ public sealed class LineMetaKeyboardTests : IDisposable
     });
 
     [Fact]
+    public void 대사_칸에서_Enter면_그_줄_바로_아래에_새_줄이_서서_그_줄의_화자_칸에서_쓴다() => HeadlessUi.Run(() =>
+    {
+        // 2026-12-09 — 불편 #1 · #4(소유자가 맡긴 추천대로): 카드 글 칸의 Enter처럼 한 줄 = 대사 하나. 칸 안에 줄바꿈은 들지 않는다.
+        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        string root = Card(session, "root");
+        session.Editor.ApplyScenarioText(root, "라루: 첫 줄.\n윌로: 둘째 줄.");
+        session.Select(root);
+        Dispatcher.UIThread.RunJobs();
+
+        TextBox first = Lines(window)[0];
+        first.Focus();
+        first.CaretIndex = first.Text!.Length;
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(3, session.Project.FindDialogue(root)!.Script.ActiveLines.Count());
+        string[] writing = Vn.Authoring.Rendering.WorkingDialoguePreview.ScenarioWriting(session.Project, root).Text.Split('\n');
+        Assert.Contains("첫 줄.", writing[0], StringComparison.Ordinal);
+        Assert.Equal(string.Empty, writing[1].Trim());
+        Assert.Contains("둘째 줄.", writing[2], StringComparison.Ordinal);
+        Assert.Contains(Speakers(window)[1], ((Visual)Focused(window)!).GetSelfAndVisualAncestors());
+
+        // Shift+Enter는 아무것도 하지 않는다 — 칸 안의 줄바꿈도, 새 줄도 없다.
+        TextBox third = Lines(window)[2];
+        third.Focus();
+        window.KeyPress(Key.Enter, RawInputModifiers.Shift, PhysicalKey.Enter, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(3, session.Project.FindDialogue(root)!.Script.ActiveLines.Count());
+        Assert.DoesNotContain("\n", Lines(window)[2].Text ?? string.Empty, StringComparison.Ordinal);
+
+        window.Close();
+    });
+
+    [Fact]
     public void 위_줄_추가도_새_줄의_화자_칸으로_간다() => HeadlessUi.Run(() =>
     {
         // 「'줄 추가'를 누르면 바로 타이핑할 수 있습니다」 — ⛔ 안내만 그랬고 초점이 가지 않았다.

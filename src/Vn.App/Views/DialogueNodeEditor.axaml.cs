@@ -844,7 +844,7 @@ public partial class DialogueNodeEditor : UserControl
         Grid.SetColumn(index, 0);
         row.Children.Add(index);
 
-        // 긴 대사는 칸 안에서 아래로 줄을 바꾼다 — 칸(과 행)이 그만큼 높아진다. Enter는 줄을 넣지 않는다(한 줄 = 대사 하나).
+        // 긴 대사는 칸 안에서 아래로 줄을 바꾼다 — 칸(과 행)이 그만큼 높아진다. 칸 안에 줄바꿈은 넣지 않는다(한 줄 = 대사 하나) — Enter는 아래에 새 줄이다.
         var text = new TextBox
         {
             Text = resolved.Line.Text,
@@ -954,6 +954,38 @@ public partial class DialogueNodeEditor : UserControl
 
         Wire(text);
         _textBoxes[resolved.Line.LineId] = text;
+
+        // Enter = 이 줄 바로 아래에 새 줄 — 새 줄의 화자 칸에서 이어 쓴다. 카드 글 칸의 Enter(한 줄 = 대사 하나)와 같은 뜻이다(2026-12-09 — 불편
+        // #1 · #4, 소유자가 맡긴 추천대로: 대사 안의 줄바꿈은 저장 꼴과 런타임을 바꾸므로 하지 않는다 · ⛔ 그 전에는 Enter가 아무것도 하지 않았다).
+        // 한글을 조합하는 중이면 조합한 글자가 이 줄에 먼저 들어간 뒤에 더한다.
+        string lineId = resolved.Line.LineId;
+        text.KeyDown += (_, args) =>
+        {
+            if (args.Key != Avalonia.Input.Key.Enter || args.KeyModifiers != Avalonia.Input.KeyModifiers.None)
+            {
+                return;
+            }
+
+            args.Handled = true;
+
+            void AddBelow() => UiGuard.Run(_session, Ui.Dialogue_AddLine, () =>
+            {
+                if (string.Equals(_nodeId, nodeId, StringComparison.Ordinal))
+                {
+                    SelectLine(lineId);
+                    AddLine();
+                }
+            });
+
+            if (GraphEditorView.IsComposing(text))
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(AddBelow, Avalonia.Threading.DispatcherPriority.Background);
+            }
+            else
+            {
+                AddBelow();
+            }
+        };
         Grid.SetColumn(text, 2);
         row.Children.Add(text);
 

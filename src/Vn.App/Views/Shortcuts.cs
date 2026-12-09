@@ -56,6 +56,7 @@ internal static class Shortcuts
         [
             new("Tab · Shift+Tab", Ui.Keys_NextFieldPreviousFieldSpeaker),
             new("Ctrl+Tab", Ui.Keys_ToPreviousFieldSameAs),
+            new("Enter", Ui.Keys_InDialogueFieldNewLine),
             new("＋ → Tab → Enter", Ui.Keys_AddLineBelowInLine),
         ]),
         new(Ui.Keys_StructureBoard,

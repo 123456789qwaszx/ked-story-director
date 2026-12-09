@@ -562,6 +562,9 @@ The two climb the hill without a word.</value>
   <data name="Keys_AddLineBelowInLine" xml:space="preserve">
     <value>[Add line below] in the line's ＋ menu — a new line appears below and you write right away in its speaker field</value>
   </data>
+  <data name="Keys_InDialogueFieldNewLine" xml:space="preserve">
+    <value>In the dialogue field — a new line appears right below and you write right away in its speaker field (one line is one dialogue line — no line breaks inside a field)</value>
+  </data>
   <data name="Keys_StructureBoard" xml:space="preserve">
     <value>[Structure] board</value>
   </data>
