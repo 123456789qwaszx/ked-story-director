@@ -215,15 +215,24 @@ public sealed class BoardWorkAmountTests : IDisposable
         string cardA = EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id;
         session.Select(cardA);   // 인스펙터의 줄 표가 이 카드를 보인다
         Dispatcher.UIThread.RunJobs();
-        long before = session.Editor.Revision;
+        string Writing() => Vn.Authoring.Rendering.WorkingDialoguePreview.ScenarioWriting(session.Project, cardA).Text;
+        string original = Writing();
 
         // 사이에 화면이 일할 틈 없이 두 번 — 되돌리고 곧 다시 실행할 때와 같다.
         session.Editor.ApplyScenarioText(cardA, "첫 줄.");
         session.Editor.ApplyScenarioText(cardA, "고친 첫 줄.");
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(before + 2, session.Editor.Revision);   // 줄 표가 아무것도 도로 넣지 않았다
-        Assert.Equal("고친 첫 줄.", Vn.Authoring.Rendering.WorkingDialoguePreview.ScenarioWriting(session.Project, cardA).Text);
+        Assert.Equal("고친 첫 줄.", Writing());
+
+        // 줄 표가 아무것도 도로 넣지 않았다 — 되돌리기 칸은 두 넣기뿐이다. 변경 번호로 세지 않는다 — 글이 카드에 들어오면 글 맞춤이 크기를 적어
+        // 번호가 하나 더 오를 수 있다(제 칸은 없다 · 2026-12-04 인스펙터의 글도 글 맞춤이 맞춘다).
+        session.Editor.Undo();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("첫 줄.", Writing());
+        session.Editor.Undo();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(original, Writing());
 
         window.Close();
     });

@@ -307,7 +307,7 @@ public sealed class ChoiceSlotTests : IDisposable
         // 먼저 잇고 나중에 적기(2026-11-26)의 흔한 흐름 — 첫 칸을 이으면 자동 길, 둘째 칸을 이으면 첫 칸도 문구가 빈 선택지가 된다(auto-to-choice).
         // 차례는 이은 차례 그대로다(= 간선 순서 = 런타임 OptionIndex).
         (GraphEditorView graph, AuthoringSession session) = Show();
-        Seed(session, "ch01", string.Empty, 640, "b");
+        Seed(session, "ch01", string.Empty, 2 * Step, "b");
         graph.Rebuild();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
@@ -525,7 +525,7 @@ public sealed class ChoiceSlotTests : IDisposable
         (GraphEditorView graph, AuthoringSession session) = Show();
         session.Editor.AddEpisode("ch01", "b", title: "b", 0, 0, sceneId: "b");
         session.Editor.MoveNode(
-            EpisodeNaming.CardFor(session.Project, "ch01", "b")!.Id, 640, 0);
+            EpisodeNaming.CardFor(session.Project, "ch01", "b")!.Id, 2 * Step, 0);
         session.Editor.AddChapterStat("ch01", "trust", maximum: 10);
         session.Editor.AddEdge("ch01", "root", "a", optionLabel: "왼쪽으로", statChanges: "trust +1");
         session.Editor.AddEdge("ch01", "root", "a", optionLabel: "오른쪽으로");
@@ -760,6 +760,12 @@ public sealed class ChoiceSlotTests : IDisposable
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>
+    /// 카드 사이의 간격 — 카드의 기본 폭에 여유를 더한다. 카드가 겹치면 끌어 놓기가 위의 카드를 맞힌다(⛔ 2026-12-04 기본 폭이 320 → 480이 된 뒤
+    /// 320 간격으로 놓은 카드가 겹쳐, 'a'에 놓으면 root에 놓은 것이 되었다).
+    /// </summary>
+    private static readonly double Step = CardDefaults.DefaultWidth + 160;
+
     /// <summary>ch01 — root · a, 각각 대사 노드가 선 판. 자리는 겹치지 않게 벌려 둔다.</summary>
     private (GraphEditorView Graph, AuthoringSession Session) Show(bool secondChapter = false)
     {
@@ -775,7 +781,7 @@ public sealed class ChoiceSlotTests : IDisposable
         {
             session.Editor.EnsureChapter("ch02");
             string second = session.EnsureChapterBoard("ch02");
-            Seed(session, "ch02", second, 1200, "far");
+            Seed(session, "ch02", second, 4 * Step, "far");
             session.SetFileExpanded(second, expanded: true);
         }
 
@@ -808,7 +814,7 @@ public sealed class ChoiceSlotTests : IDisposable
                 .Single(node => EpisodeNaming.EpisodeIdOf(node) == episodeIds[index]);
 
             // 자리는 이 테스트가 정한다 — 카드를 맞히려면 좌표를 알아야 한다.
-            session.Editor.MoveNode(card.Id, x + (index * 320), 0);
+            session.Editor.MoveNode(card.Id, x + (index * Step), 0);
         }
     }
 }

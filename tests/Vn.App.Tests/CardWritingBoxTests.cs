@@ -90,19 +90,20 @@ public sealed class CardWritingBoxTests : IDisposable
     public void 못_넣는_글은_칸에_남고_칸이_사유를_말한다() => HeadlessUi.Run(() =>
     {
         // 반쯤 넣으면 못 넣은 줄이 다시 그려진 칸에서 조용히 사라진다 — 그래서 아무것도 안 넣고 글을 둔다.
+        // 못 넣는 줄은 연출 커맨드다 — 「[」로 시작하는 줄은 2026-12-04부터 지문으로 들어간다(⛔ 그 전에는 「[메모] …」를 예로 썼다).
         (MainWindow window, AuthoringSession session, DialogueNode first) = Stage();
         DialogueNode second = Card(session, 40, 500);
         Dispatcher.UIThread.RunJobs();
 
         TextBox box = Box(window, first.Id);
         box.Focus();
-        box.Text = "라루: 하나\n[메모] 장식은 해석 못 한다";
+        box.Text = "라루: 하나\n<<camera_shake>>";
 
         Box(window, second.Id).Focus();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal([("", "")], Said(session, first.Id));
-        Assert.Equal("라루: 하나\n[메모] 장식은 해석 못 한다", Box(window, first.Id).Text);
+        Assert.Equal("라루: 하나\n<<camera_shake>>", Box(window, first.Id).Text);
         Assert.NotNull(ToolTip.GetTip(Box(window, first.Id)));
         Assert.Contains("넣지 못했습니다", session.StatusMessage, StringComparison.Ordinal);
 

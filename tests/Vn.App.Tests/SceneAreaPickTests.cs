@@ -250,7 +250,7 @@ public sealed class SceneAreaPickTests : IDisposable
         Assert.Equal("hall", SceneOf(hallCard));
         Assert.Equal(before + 1, session.Editor.Revision);
         Assert.Equal(inHall.Y, hallCard.Layout.Y, 1);
-        Assert.Equal(inHall.X, hallCard.Layout.X, 1);   // 누른 자리가 카드의 왼위다(2026-12-04)
+        Assert.Equal(Math.Max(inHall.X, graph.BoardLeftFloor), hallCard.Layout.X, 1);   // 누른 자리가 카드의 왼위다(2026-12-04) — 판의 왼쪽 끝 밖이면 그 끝에
 
         // 챕터 밖 — 하이어아키의 「챕터 추가」와 같다(세우고 고른다). 첫 장면 · 에피소드의 카드는 누른 자리에 선다.
         RightClick(graph, new Point(3000, 3000));

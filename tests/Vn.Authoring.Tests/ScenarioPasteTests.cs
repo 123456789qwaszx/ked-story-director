@@ -257,11 +257,13 @@ public class ScenarioPasteTests
     {
         (ProjectEditor editor, DialogueNode node) = BuildEditor();
 
-        ScenarioPasteOutcome outcome = editor.ApplyScenarioText(node.Id, "[속으로] 정말 그럴까.\n라루: [작게] 응.", confirmDeletes: true, strict: true);
+        // 첫 줄은 그대로 둔다 — 엄격한 넣기는 있던 줄이 지워진 것인지 고쳐진 것인지 가르지 못하면 넣지 않는다(이 시험이 보는 것이 아니다).
+        ScenarioPasteOutcome outcome = editor.ApplyScenarioText(
+            node.Id, "라루: 첫 줄\n[속으로] 정말 그럴까.\n라루: [작게] 응.", confirmDeletes: true, strict: true);
 
         Assert.True(outcome.Applied);
         Assert.Empty(outcome.Problems);
-        Assert.Equal(["[속으로] 정말 그럴까.", "[작게] 응."], outcome.Parsed.Lines.Select(line => line.Text));
-        Assert.Equal(2, node.Script.ActiveLines.Count());
+        Assert.Equal(["첫 줄", "[속으로] 정말 그럴까.", "[작게] 응."], outcome.Parsed.Lines.Select(line => line.Text));
+        Assert.Equal(3, node.Script.ActiveLines.Count());
     }
 }

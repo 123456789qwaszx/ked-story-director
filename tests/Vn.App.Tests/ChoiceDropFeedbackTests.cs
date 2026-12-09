@@ -145,7 +145,7 @@ public sealed class ChoiceDropFeedbackTests : IDisposable
         // 장면 a에 a · c — root에서 a로 오는 길이 있어 a가 그 장면의 시작점이다. root에서 c로 또 이으면 장면 a에 밖에서 들어오는 자리가 둘이다
         // (검증 오류 — 2026-11-22 소유자: 「검증 오류가 나올 건데 이을 수 있다는 게 이상하다」).
         (GraphEditorView graph, AuthoringSession session) = Show();
-        AddEpisode(session, "c", sceneId: "a", x: 960);
+        AddEpisode(session, "c", sceneId: "a", x: 3 * Step);
         session.Editor.AddEdge("ch01", "root", "a", optionLabel: "간다");
         graph.Rebuild();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -172,7 +172,7 @@ public sealed class ChoiceDropFeedbackTests : IDisposable
     {
         // root → a가 장면 a의 하나뿐인 입구다. 그 길을 c로 옮기면 시작점이 c로 옮겨 갈 뿐 입구는 여전히 하나다.
         (GraphEditorView graph, AuthoringSession session) = Show();
-        AddEpisode(session, "c", sceneId: "a", x: 960);
+        AddEpisode(session, "c", sceneId: "a", x: 3 * Step);
         session.Editor.AddEdge("ch01", "root", "a", optionLabel: "간다");
         graph.Rebuild();
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -246,6 +246,12 @@ public sealed class ChoiceDropFeedbackTests : IDisposable
 
     // ── 기반 ────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// 카드 사이의 간격 — 카드의 기본 폭에 여유를 더한다. 카드가 겹치면 포인터가 위의 카드를 맞힌다(⛔ 2026-12-04 기본 폭이 320 → 480이 된 뒤
+    /// 320 간격으로 놓은 카드가 겹쳐, 'a' 위를 가리키면 root를 맞혔다).
+    /// </summary>
+    private static readonly double Step = CardDefaults.DefaultWidth + 160;
+
     /// <summary>ch01 — root · a · b(장면은 저마다). 자리는 겹치지 않게 벌려 둔다. <paramref name="secondChapter"/>면 ch02의 far도.</summary>
     private (GraphEditorView Graph, AuthoringSession Session) Show(bool secondChapter = false)
     {
@@ -256,14 +262,14 @@ public sealed class ChoiceDropFeedbackTests : IDisposable
         string fileId = session.EnsureChapterBoard("ch01");
 
         AddEpisode(session, "root", sceneId: "root", x: 0);
-        AddEpisode(session, "a", sceneId: "a", x: 320);
-        AddEpisode(session, "b", sceneId: "b", x: 640);
+        AddEpisode(session, "a", sceneId: "a", x: Step);
+        AddEpisode(session, "b", sceneId: "b", x: 2 * Step);
 
         if (secondChapter)
         {
             session.Editor.EnsureChapter("ch02");
             string second = session.EnsureChapterBoard("ch02");
-            AddEpisode(session, "far", sceneId: "far", x: 1200, chapterId: "ch02");
+            AddEpisode(session, "far", sceneId: "far", x: 5 * Step, chapterId: "ch02");
             session.SetFileExpanded(second, expanded: true);
         }
 

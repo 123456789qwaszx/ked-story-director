@@ -24,6 +24,11 @@ public sealed class CardBasePinBoardTests : IDisposable
     /// <summary>기본 폭에서는 몇 번 꺾이는 대사 — 서른 글자 남짓.</summary>
     private const string Long = "라루: 오늘따라 바람이 유난히 차가워서 겉옷을 챙겨 오지 않은 것을 몹시 후회했다.";
 
+    /// <summary>
+    /// 가로 글 맞춤이 카드를 <b>기본 폭보다</b> 넓히게 하는 줄 — 기본 폭이 320 → 480이 된 뒤(2026-12-04) <see cref="Long"/>은 그 폭을 넘지 못한다.
+    /// </summary>
+    private const string Wider = Long + " 저녁이 되어서도 바람은 그치지 않았다.";
+
     private readonly string _directory = Path.Combine(
         Path.GetTempPath(), "vn-card-basePin", Guid.NewGuid().ToString("N"));
 
@@ -87,10 +92,12 @@ public sealed class CardBasePinBoardTests : IDisposable
     [Fact]
     public void 머리의_빈_곳을_두_번_누르면_기본_크기로_고정하고_맞춤은_쉬며_다시_두_번_누르면_돌아와_맞춘다() => HeadlessUi.Run(() =>
     {
+        // 가로 · 세로 모두 고정하는 쪽 — 처음 값은 2026-12-04부터 가로만이다(그쪽은 아래 「가로만_고정하는_설정이면 …」이 본다).
+        using IDisposable both = CardDefaults.PinWidthOnlyForTest(false);
         (GraphEditorView graph, AuthoringSession session) = Show();
         string root = CardId(session, "root");
         ClickFit(graph, root, width: true);
-        string[] lines = [Long, .. Enumerable.Range(1, 9).Select(index => $"윌로: {index}번째 대답이다.")];
+        string[] lines = [Wider, .. Enumerable.Range(1, 9).Select(index => $"윌로: {index}번째 대답이다.")];
         Type(graph, root, string.Join('\n', lines));
         NodeLayout grown = session.Project.FindNode(root)!.Layout;
         (double Width, double Height) wide = (grown.Width!.Value, grown.WritingHeight!.Value);
@@ -110,7 +117,7 @@ public sealed class CardBasePinBoardTests : IDisposable
         Assert.False(Fit(graph, root, width: false).IsEnabled);
 
         // 기본 크기로 고정한 동안 글을 더 써도 크기는 그대로다.
-        Type(graph, root, string.Join('\n', lines) + "\n" + Long + " 그리고 더 길게 이어진다.");
+        Type(graph, root, string.Join('\n', lines) + "\n" + Wider + " 그리고 더 길게 이어진다.");   // 고정을 풀면 더 넓게(Wider보다 긴 줄)
         Assert.Equal((CardDefaults.Width, CardDefaults.WritingHeight),
             (session.Project.FindNode(root)!.Layout.Width!.Value, session.Project.FindNode(root)!.Layout.WritingHeight!.Value));
 
@@ -230,7 +237,7 @@ public sealed class CardBasePinBoardTests : IDisposable
         (GraphEditorView graph, AuthoringSession session) = Show();
         string root = CardId(session, "root");   // 세로 글 맞춤이 켜져 있다
         ClickFit(graph, root, width: true);
-        Type(graph, root, Long + "\n윌로: 응.");
+        Type(graph, root, Wider + "\n윌로: 응.");
         double wide = session.Project.FindNode(root)!.Layout.Width!.Value;
         Assert.True(wide > CardDefaults.Width);
         Assert.Contains("가로만", ToolTip.GetTip(BasePinButton(graph, root)) as string, StringComparison.Ordinal);
@@ -250,7 +257,7 @@ public sealed class CardBasePinBoardTests : IDisposable
         double height = WritingBox(graph, root).Height;
         TextBox box = WritingBox(graph, root);
         box.Focus();
-        box.Text = string.Join('\n', [Long, .. Enumerable.Range(1, 9).Select(index => $"윌로: {index}번째 대답이다.")]);
+        box.Text = string.Join('\n', [Wider, .. Enumerable.Range(1, 9).Select(index => $"윌로: {index}번째 대답이다.")]);   // 풀었을 때 기본 폭을 넘게
         Settle(graph);
         Assert.Equal(CardDefaults.Width, Card(graph, root).Width);
         Assert.True(box.Height > height);

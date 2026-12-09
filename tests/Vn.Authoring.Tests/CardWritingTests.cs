@@ -138,7 +138,7 @@ public sealed class CardWritingTests
     }
 
     [Theory]
-    [InlineData("라루: 하나\n[메모] 장식은 해석 못 한다")]
+    [InlineData("라루: 하나\n<<camera_shake>>")]   // 연출 커맨드는 대본에 넣지 못한다(⛔ 2026-12-04 전에는 「[메모] …」 — 이제 지문이다)
     [InlineData("<<if 없는 조건 >= 1>>\n라루: 하나\n윌로: 둘\n<<endif>>")]
     public void 엄격한_넣기는_문제가_하나라도_있으면_아무것도_넣지_않는다(string text)
     {

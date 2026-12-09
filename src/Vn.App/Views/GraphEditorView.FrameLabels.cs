@@ -216,7 +216,7 @@ public partial class GraphEditorView
     internal double BoardTopFloor => ChapterFramePad.Top + ChapterLabelRoom();
 
     /// <summary>카드가 판 왼쪽으로 갈 수 있는 끝(판 단위) — 챕터 종이(테두리)가 판 왼쪽 밖으로 나가지 않는다.</summary>
-    private double BoardLeftFloor => ChapterFramePad.Left;
+    internal double BoardLeftFloor => ChapterFramePad.Left;
 
     /// <summary>챕터 이름표가 테두리 바깥 위에 서는 데 드는 판 높이 — 지금 배율의 화면 높이를 판 단위로(못 쟀으면 <see cref="ChapterLabelRoomFallback"/>).</summary>
     private double ChapterLabelRoom()
