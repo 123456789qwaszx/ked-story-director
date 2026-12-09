@@ -1,0 +1,20 @@
+{
+  "format": "ked-release/1",
+  "tool": "ked-story-director",
+  "name": "Story Director",
+  "summary": "이야기의 뼈대와 대사 · 분기를 쓴다 — 작가의 툴",
+  "version": "0.0.0",
+  "packages": {
+    "win-x64": {
+      "asset": "StoryDirector-{version}-windows.zip",
+      "run": "StoryDirector.exe"
+    },
+    "osx-arm64": {
+      "asset": "StoryDirector-{version}-mac.zip",
+      "run": "StoryDirector.app"
+    }
+  },
+  "pins": [
+    { "repo": "ked-presentation-runtime", "part": "progression-core", "commit": "5cc9a285" }
+  ]
+}

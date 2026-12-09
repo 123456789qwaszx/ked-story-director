@@ -7,6 +7,10 @@ name: release
 # 릴리스를 펴면 이 작업이 그 태그의 코드로 Windows · 맥 꾸러미를 굽고(시험을 먼저 돌린다) 그 릴리스에 두 zip을 붙인다 — 10분쯤 걸린다.
 # 판 번호는 태그에서 온다(v0.1.0 → 0.1.0) — 앱의 창 제목에 선다(WR2).
 #
+# 두 zip이 붙은 뒤 셋째 작업(manifest)이 release.json을 붙인다 — 런처(ked-launcher)가 읽는 설명 파일이다(꼴은 그쪽 docs/SPEC.md §1).
+# 저장소 뿌리의 release.json이 바탕이고, 판 번호와 zip 둘의 이름 · 지문을 여기서 채운다. 런처는 release.json이 붙은 릴리스만 보므로
+# 굽는 동안(zip이 하나만 붙은 때)의 릴리스는 런처에 나오지 않는다.
+#
 # 릴리스를 펴는 것이 곧 실행이다 — 「Run workflow」 단추는 두지 않는다: 구운 꾸러미는 늘 릴리스(태그 · 판 번호)에 붙는다.
 on:
   release:
@@ -19,6 +23,8 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -48,6 +54,14 @@ jobs:
         run: |
           .\publish-windows.ps1 -Version $env:VERSION
           Copy-Item artifacts\StoryDirector-win-x64.zip "artifacts\StoryDirector-$env:VERSION-windows.zip"
+      - name: Hash
+        id: hash
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $hash = (Get-FileHash "artifacts\StoryDirector-$env:VERSION-windows.zip" -Algorithm SHA256).Hash.ToLower()
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - name: Attach to release
         shell: pwsh
         env:
@@ -59,6 +73,8 @@ jobs:
   macos:
     runs-on: macos-latest
     timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -86,9 +102,53 @@ jobs:
         run: |
           ./publish-macos.sh arm64 "$VERSION"
           cp artifacts/StoryDirector-osx-arm64.zip "artifacts/StoryDirector-$VERSION-mac.zip"
+      - name: Hash
+        id: hash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "sha256=$(shasum -a 256 "artifacts/StoryDirector-$VERSION-mac.zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
           VERSION: ${{ steps.version.outputs.version }}
         run: gh release upload "$TAG" "artifacts/StoryDirector-$VERSION-mac.zip" --clobber --repo "$GITHUB_REPOSITORY"
+
+  # 두 zip이 붙은 뒤에 release.json을 붙인다 — 바탕에 판 번호 · zip의 이름과 지문을 채운다.
+  manifest:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release manifest
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          WIN_SHA256: ${{ needs.windows.outputs.sha256 }}
+          MAC_SHA256: ${{ needs.macos.outputs.sha256 }}
+        run: |
+          mkdir -p manifest
+          python3 - <<'PY'
+          import json, os
+          version = os.environ["TAG"][1:]
+          with open("release.json", encoding="utf-8") as f:
+              manifest = json.load(f)
+          manifest["version"] = version
+          hashes = {"win-x64": os.environ["WIN_SHA256"], "osx-arm64": os.environ["MAC_SHA256"]}
+          for platform, package in manifest["packages"].items():
+              package["asset"] = package["asset"].replace("{version}", version)
+              package["sha256"] = hashes[platform]
+          expected = {"win-x64": f"StoryDirector-{version}-windows.zip", "osx-arm64": f"StoryDirector-{version}-mac.zip"}
+          for platform, name in expected.items():
+              if manifest["packages"][platform]["asset"] != name:
+                  raise SystemExit(f"release.json의 zip 이름({manifest['packages'][platform]['asset']})이 지은 것({name})과 다르다")
+          with open("manifest/release.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+          cat manifest/release.json
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" manifest/release.json --clobber --repo "$GITHUB_REPOSITORY"

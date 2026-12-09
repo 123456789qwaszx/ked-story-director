@@ -81,8 +81,10 @@ desktop.ini
 3. 제목(예: `스토리 디렉터 0.1.0`)과 릴리스 노트 → **[Publish release]**. 노트는 「받을 파일」(두 zip · 안에 든 「먼저 읽어주세요.txt」 ·
    「Read me first.txt」 · 「THIRD-PARTY-NOTICES.txt」) · 「새로 생긴 것」 · 「고친 것 · 달라진 것」 · 「앞 판과 섞어 쓰지 마세요」(6절)로 쓴다.
    노트는 `docs/release-notes/{판}.md`에 먼저 적어 두고 붙여 넣는다(예: [`0.6.0.md`](release-notes/0.6.0.md)).
-4. 10분쯤 뒤 그 릴리스에 `StoryDirector-0.1.0-windows.zip` · `StoryDirector-0.1.0-mac.zip`이 붙는다(Actions의 「release」 작업 —
-   시험을 먼저 돌린다. 실패하면 붙지 않는다 — Actions 탭에서 까닭을 본다).
+4. 10분쯤 뒤 그 릴리스에 `StoryDirector-0.1.0-windows.zip` · `StoryDirector-0.1.0-mac.zip`이 붙고, 둘이 다 붙으면 `release.json`이
+   붙는다(Actions의 「release」 작업 — 시험을 먼저 돌린다. 실패하면 붙지 않는다 — Actions 탭에서 까닭을 본다).
+   `release.json`은 런처(ked-launcher)가 읽는 설명 파일이다 — zip 둘의 이름 · 지문, 여는 파일, 짝(런타임 진행 코어의 커밋). 바탕은 저장소
+   뿌리의 `release.json`이고 판 번호 · 이름 · 지문은 작업이 채운다. 런처는 `release.json`이 붙은 릴리스만 보인다(0.7.0부터 — 0.6.0까지는 없다).
 5. Windows zip을 받아 작가에게 건넨다(메신저 · 드라이브). 저장소가 비공개라 작가는 릴리스 페이지에 들어오지 못한다.
 
 판 번호는 태그에서 온다 — 작가의 창 제목에 「스토리 디렉터 0.1.0」으로 선다. 새 판은 번호를 올려(`v0.1.1` · `v0.2.0`) 같은 길로 굽는다.

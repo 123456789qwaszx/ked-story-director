@@ -15,6 +15,7 @@
   (툴은 실행하지 않는다). 사본에만 있는 것: `Reachability/`(도달성 증명 — 저작 전용).
 - ⚠ 자동 간선 변경(2026-11-18)과 영어 문장(2026-11-25)은 런타임의 사본에만 있고, 그 사본의 원본인 `ked-progression-runtime`에는 없다
   (런타임 `Assets/Ked.Progression/Documentation~/vendoring.md`). 다시 들일 때는 런타임 `dev`와 견준다.
+- 다시 들이면 저장소 뿌리 `release.json`의 `pins`(`progression-core`)도 같은 커밋으로 고친다 — 런처가 툴끼리의 짝을 본다. `ReleaseManifestTests`가 이 기록과 견준다.
 - 지키는 시험은 **지문**(`runtime-sync.txt` — `CoreCopyInStepTests`) 하나다 — 사본을 여기서 고치면 잡는다. 런타임 저장소와는 다시 들일 때
   사람이 아래 「재반입 검산」으로 견준다(이 저장소는 런타임 없이 작가에게 건네는 경우가 많아 옆 폴더를 보는 시험을 두지 않는다).
 
