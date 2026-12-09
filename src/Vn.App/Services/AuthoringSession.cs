@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Vn.Authoring.Chapters;
 using Vn.Authoring.Editing;
 using Vn.Authoring.Graph;
@@ -287,8 +288,34 @@ internal sealed class AuthoringSession
     /// <summary>
     /// 연 뒤(또는 마지막 저장 뒤)에 <b>다른 곳이 프로젝트 파일을 바꿨는가</b> — 목차 · 판 파일의 내용으로 견준다(<see cref="ProjectDiskStamp"/>).
     /// 저장한 적 없는 새 프로젝트는 늘 거짓이다.
+    ///
+    /// 창으로 돌아올 때마다 파일을 모두 읽는다 — 그것이 오래 걸렸으면 파일 수 · 바이트 · 폴더를, 바뀐 것이 있으면 그 파일들을 느린 일 기록에
+    /// 남긴다(<see cref="SlowLog"/> — 「Alt+Tab으로 돌아오면 멈춘다」의 원인을 확인하려고).
     /// </summary>
-    public bool ChangedOutside => ProjectPath is { } path && _diskStamp is { } stamp && !ProjectDiskStamp.Read(path).SameAs(stamp);
+    public bool ChangedOutside
+    {
+        get
+        {
+            if (ProjectPath is not { } path || _diskStamp is not { } stamp)
+            {
+                return false;
+            }
+
+            long start = Stopwatch.GetTimestamp();
+            ProjectDiskStamp now = ProjectDiskStamp.Read(path);
+            IReadOnlyList<string> changed = now.ChangedFrom(stamp);
+            string where = $"{now.FileCount} files · {now.ByteCount} bytes · {Path.GetDirectoryName(path)}";
+
+            SlowLog.NoteIfSlow(start, "project files read", where);
+
+            if (changed.Count > 0)
+            {
+                SlowLog.Write(Stopwatch.GetElapsedTime(start), "project files changed outside", string.Join(", ", changed) + " · " + where);
+            }
+
+            return changed.Count > 0;
+        }
+    }
 
     public void SetStatus(string message)
     {

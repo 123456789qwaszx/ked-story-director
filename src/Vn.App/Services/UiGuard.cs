@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Vn.App.Strings;
 namespace Vn.App.Services;
 
@@ -10,9 +11,13 @@ namespace Vn.App.Services;
 /// </summary>
 internal static class UiGuard
 {
-    /// <summary>동작 하나를 포획 아래서 실행한다. 성공이면 true, 예외였으면 false.</summary>
+    /// <summary>
+    /// 동작 하나를 포획 아래서 실행한다. 성공이면 true, 예외였으면 false. 오래 걸렸으면 그 이름과 길이를 느린 일 기록에 남긴다(<see cref="SlowLog"/>).
+    /// </summary>
     public static bool Run(AuthoringSession? session, string context, Action action)
     {
+        long start = Stopwatch.GetTimestamp();
+
         try
         {
             action();
@@ -22,6 +27,10 @@ internal static class UiGuard
         {
             Report(session, context, exception);
             return false;
+        }
+        finally
+        {
+            SlowLog.NoteIfSlow(start, context);
         }
     }
 

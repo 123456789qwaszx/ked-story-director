@@ -26,28 +26,28 @@ public sealed class ProjectDiskStampTests : IDisposable
         string manifest = SaveProject();
         ProjectDiskStamp opened = ProjectDiskStamp.Read(manifest);
 
-        Assert.True(ProjectDiskStamp.Read(manifest).SameAs(opened));
+        Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
 
         // 같은 내용으로 다시 쓰면(날짜만 바뀐다) 같은 것이다.
         string story = Directory.GetFiles(Path.Combine(_directory, "story")).Single();
         File.WriteAllBytes(story, File.ReadAllBytes(story));
-        Assert.True(ProjectDiskStamp.Read(manifest).SameAs(opened));
+        Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
 
         // 다른 곳이 고쳐 저장했다 — 화자 하나를 더한 프로젝트.
         ProjectEditor other = new(ProjectStore.Load(manifest).Project);
         other.AddSpeaker("하린");
         ProjectStore.Save(manifest, other.Project);
-        Assert.False(ProjectDiskStamp.Read(manifest).SameAs(opened));
+        Assert.NotEmpty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
 
-        // 판 파일이 늘었다(다른 곳이 챕터를 더했다) · 줄었다.
+        // 판 파일이 늘었다(다른 곳이 챕터를 더했다) · 줄었다 — 달라진 것은 그 파일이다.
         ProjectDiskStamp now = ProjectDiskStamp.Read(manifest);
         string extra = Path.Combine(_directory, "story", "sf_zzzzzzzz.vnstory.json");
         File.WriteAllText(extra, "{}");
-        Assert.False(ProjectDiskStamp.Read(manifest).SameAs(now));
+        Assert.Equal(new[] { Path.Combine("story", "sf_zzzzzzzz.vnstory.json") }, ProjectDiskStamp.Read(manifest).ChangedFrom(now));
         File.Delete(extra);
-        Assert.True(ProjectDiskStamp.Read(manifest).SameAs(now));
+        Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(now));
         File.Delete(story);
-        Assert.False(ProjectDiskStamp.Read(manifest).SameAs(now));
+        Assert.Equal(new[] { Path.Combine("story", Path.GetFileName(story)) }, ProjectDiskStamp.Read(manifest).ChangedFrom(now));
     }
 
     [Fact]
@@ -60,7 +60,19 @@ public sealed class ProjectDiskStampTests : IDisposable
         File.WriteAllText(Path.Combine(_directory, "exported", "ch01.progression.json"), "{}");
         File.WriteAllText(Path.Combine(_directory, ExportDestinations.FileName), "{}");
 
-        Assert.True(ProjectDiskStamp.Read(manifest).SameAs(opened));
+        Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
+    }
+
+    [Fact]
+    public void 찍은_파일의_수와_읽은_바이트를_센다()
+    {
+        string manifest = SaveProject();
+        string story = Directory.GetFiles(Path.Combine(_directory, "story")).Single();
+
+        ProjectDiskStamp stamp = ProjectDiskStamp.Read(manifest);
+
+        Assert.Equal(2, stamp.FileCount);   // 목차 + 판 파일 하나
+        Assert.Equal(new FileInfo(manifest).Length + new FileInfo(story).Length, stamp.ByteCount);
     }
 
     private string SaveProject()

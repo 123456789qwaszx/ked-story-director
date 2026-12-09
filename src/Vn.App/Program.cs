@@ -20,6 +20,9 @@ class Program
             // 화면 언어 — 창을 짓기 전에 한 번(앱 설정 · 없으면 PC 언어 · english-ui E1). 켜 있는 동안은 바꾸지 않는다.
             UiLanguage.ApplyAtStartup();
 
+            // 느린 일 기록 — 앱으로 켰을 때만(시험은 사용자 폴더에 쓰지 않는다). 화면이 멈춘 때 · 오래 걸린 동작을 logs/slow.log에.
+            SlowLog.Enabled = true;
+
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             return 0;
         }

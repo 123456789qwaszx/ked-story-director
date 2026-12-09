@@ -77,8 +77,8 @@ internal static class StartupLog
         return builder.ToString();
     }
 
-    /// <summary>로그가 무한히 자라 디스크를 먹지 않게 한다. 실패하면 그냥 이어 쓴다.</summary>
-    private static void TrimIfTooLarge(string path)
+    /// <summary>로그가 무한히 자라 디스크를 먹지 않게 한다. 실패하면 그냥 이어 쓴다. 느린 일 기록(<see cref="SlowLog"/>)도 쓴다.</summary>
+    internal static void TrimIfTooLarge(string path)
     {
         try
         {

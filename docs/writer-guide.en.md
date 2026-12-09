@@ -320,4 +320,6 @@ These are things you can't do from the writer's screen, or that we decided write
 
 - If the screen looks wrong or something doesn't work: send the administrator **a screenshot + one line about what you just did**, along with the version number in the window title.
 - The status bar at the bottom tells you the result of what you just did — including why something didn't work.
+- If the tool freezes for a moment now and then (when switching windows, for example): the tool writes down when it froze and for how long. Send that file, `slow.log`, to the administrator as well —
+  on Windows it is in `%LOCALAPPDATA%\VnTool\logs` (paste that into the File Explorer address bar), on a Mac in `~/Library/Application Support/VnTool/logs`.
 - Even if the tool closes, everything up to the last save is safe (if anything has changed, it saves automatically every 10 minutes). Start it again to continue.

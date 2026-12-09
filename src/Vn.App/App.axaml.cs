@@ -51,6 +51,11 @@ public partial class App : Application
             desktop.MainWindow = CreateMainWindow();
         }
 
+        if (SlowLog.Enabled)
+        {
+            UiStallWatch.Start();   // 화면이 멈춘 때를 잰다(느린 일 기록)
+        }
+
         base.OnFrameworkInitializationCompleted();
     }
 

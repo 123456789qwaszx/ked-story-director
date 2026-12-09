@@ -14,7 +14,17 @@ public sealed class ProjectDiskStamp
 {
     private readonly IReadOnlyDictionary<string, string> _hashes;
 
-    private ProjectDiskStamp(IReadOnlyDictionary<string, string> hashes) => _hashes = hashes;
+    private ProjectDiskStamp(IReadOnlyDictionary<string, string> hashes, long byteCount)
+    {
+        _hashes = hashes;
+        ByteCount = byteCount;
+    }
+
+    /// <summary>찍은 파일의 수 — 목차와 판 파일(없는 것 · 읽지 못한 것도 센다). 느린 일 기록이 쓴다.</summary>
+    public int FileCount => _hashes.Count;
+
+    /// <summary>읽은 바이트의 합. 느린 일 기록이 쓴다.</summary>
+    public long ByteCount { get; }
 
     /// <summary>그 목차와 판 파일들을 지금 읽어 찍는다. 없는 파일은 없는 대로 찍힌다(지워진 것도 바뀐 것이다).</summary>
     public static ProjectDiskStamp Read(string manifestPath)
@@ -22,8 +32,7 @@ public sealed class ProjectDiskStamp
         string manifest = Path.GetFullPath(manifestPath);
         string root = Path.GetDirectoryName(manifest) ?? string.Empty;
         var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        Add(hashes, root, manifest);
+        long bytes = Add(hashes, root, manifest);
 
         string story = Path.Combine(root, ProjectStore.StoryFolderName);
 
@@ -31,29 +40,46 @@ public sealed class ProjectDiskStamp
         {
             foreach (string file in Directory.GetFiles(story, "*" + StoryFileJson.FileExtension, SearchOption.TopDirectoryOnly))
             {
-                Add(hashes, root, file);
+                bytes += Add(hashes, root, file);
             }
         }
 
-        return new ProjectDiskStamp(hashes);
+        return new ProjectDiskStamp(hashes, bytes);
     }
 
-    /// <summary>두 지문이 같은가 — 같은 파일들이 같은 내용이다.</summary>
-    public bool SameAs(ProjectDiskStamp other)
+    /// <summary>
+    /// 앞의 지문(<paramref name="earlier"/>)과 견주어 <b>달라진 파일</b> — 내용이 바뀐 것 · 새로 생긴 것 · 없어진 것의 상대 경로(이름 순).
+    /// 비었으면 같다. 무엇이 바뀌었는지는 느린 일 기록이 적는다(저절로 다시 읽은 까닭을 나중에 보려고).
+    /// </summary>
+    public IReadOnlyList<string> ChangedFrom(ProjectDiskStamp earlier)
     {
-        ArgumentNullException.ThrowIfNull(other);
+        ArgumentNullException.ThrowIfNull(earlier);
 
-        return _hashes.Count == other._hashes.Count &&
-               _hashes.All(pair => other._hashes.TryGetValue(pair.Key, out string? hash) && string.Equals(hash, pair.Value, StringComparison.Ordinal));
+        return _hashes.Keys
+            .Union(earlier._hashes.Keys, StringComparer.OrdinalIgnoreCase)
+            .Where(key => !_hashes.TryGetValue(key, out string? now) ||
+                          !earlier._hashes.TryGetValue(key, out string? before) ||
+                          !string.Equals(now, before, StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToList();
     }
 
-    private static void Add(Dictionary<string, string> hashes, string root, string file)
+    /// <summary>파일 하나를 찍고 읽은 바이트 수를 돌려준다.</summary>
+    private static long Add(Dictionary<string, string> hashes, string root, string file)
     {
         string key = Path.GetRelativePath(root, file);
 
         try
         {
-            hashes[key] = File.Exists(file) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))) : "(없음)";
+            if (!File.Exists(file))
+            {
+                hashes[key] = "(없음)";
+                return 0;
+            }
+
+            byte[] bytes = File.ReadAllBytes(file);
+            hashes[key] = Convert.ToHexString(SHA256.HashData(bytes));
+            return bytes.LongLength;
         }
         catch (IOException)
         {
@@ -63,5 +89,7 @@ public sealed class ProjectDiskStamp
         {
             hashes[key] = "(읽지 못함)";
         }
+
+        return 0;
     }
 }
