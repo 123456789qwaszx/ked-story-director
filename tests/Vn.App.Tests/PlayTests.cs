@@ -1,5 +1,8 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Vn.App.Services;
+using Vn.App.Views;
+using Vn.Authoring.Composing;
 using Vn.Authoring.Model;
 using Vn.Authoring.Playing;
 using Vn.Authoring.Serialization;
@@ -29,8 +32,12 @@ public sealed class PlayTests
             return Path.Combine("C:", "fake", "KedPlayer.exe");
         }
 
+        /// <summary>일이 난 차례 — 합치기가 플레이어에 알리기보다 먼저였는지 본다.</summary>
+        public List<string> Order { get; } = [];
+
         public IStartedPlayer Start(string executable, IReadOnlyList<string> arguments)
         {
+            Order.Add("start");
             GameFilesAtStart = Directory.Exists(game) ? [.. Directory.GetFiles(game).Select(path => Path.GetExtension(path)).Distinct().Order()] : [];
             Starts.Add(arguments);
             return new Started();
@@ -39,6 +46,24 @@ public sealed class PlayTests
         private sealed class Started : IStartedPlayer
         {
             public bool HasExited => true;   // 켜지는 중으로 막히지 않게 — 그 길은 PlayerLinkTests가 본다
+        }
+    }
+
+    private sealed class FakeSt(List<string> order) : IStOutside
+    {
+        public List<IReadOnlyList<string>> Runs { get; } = [];
+
+        public string? FindSt(out string why)
+        {
+            why = string.Empty;
+            return Path.Combine("C:", "fake", "st.exe");
+        }
+
+        public StRun Run(string executable, IReadOnlyList<string> arguments, TimeSpan limit)
+        {
+            order.Add("compose");
+            Runs.Add(arguments);
+            return new StRun(0, """{ "files": [], "errors": [] }""", string.Empty);
         }
     }
 
@@ -144,11 +169,29 @@ public sealed class PlayTests
             window.Play();
             Assert.Equal("{\"story\":\"tale\"}\n", File.ReadAllText(Path.Combine(project, PlayerLink.RequestFileName)));
 
-            // 연출 층이 있는 이야기 — 고친 대사는 합치기를 지나야 나온다고 덧붙인다.
-            Directory.CreateDirectory(Path.Combine(story, "staging"));
+            // 연출 층이 있는 이야기 — 저장한 뒤 합치기를 부른다. Story Tools의 자리를 모르면(시험의 격리된 자리는 비어 있다) 합치지 못했다고
+            // 덧붙인다 — 옛 대사를 조용히 틀지 않는다.
+            string staging = Path.Combine(story, "staging");
+            Directory.CreateDirectory(staging);
             window.Play();
             Assert.Contains("플레이어에 보냈습니다", session.StatusMessage);
-            Assert.Contains("연출 층이 있는 이야기입니다", session.StatusMessage);
+            Assert.Contains("플레이어는 옛 것을 틉니다", session.StatusMessage);
+
+            // 자리를 알면 — 합치고 나서 플레이어에 알린다. 덧붙일 것이 없다.
+            var st = new FakeSt(outside.Order);
+            window.FindControl<ChapterGraphView>("ChapterGraph")!.UseSt(st);
+            outside.Running = false;
+            outside.Order.Clear();
+            window.Play();
+            Assert.Equal(["compose", staging, "--json", "--utf8"], Assert.Single(st.Runs));
+            Assert.Equal(["compose", "start"], outside.Order);   // 합치기가 먼저다
+            Assert.Equal("플레이어를 켰습니다 — 이야기 tale의 처음", session.StatusMessage);
+
+            // 「재생」이 아니어도 — 저장(Ctrl+S · 자동 저장)할 때마다 부른다.
+            session.Editor.SetScriptLineText(card.Id, lines[0], "라루", "또 고친 첫 줄");
+            session.Save();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, st.Runs.Count);
 
             Dispatcher.UIThread.RunJobs();
             window.Close();

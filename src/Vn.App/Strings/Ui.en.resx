@@ -211,9 +211,6 @@
   <data name="Main_PlayOldGameNote" xml:space="preserve">
     <value> · Something wasn't exported — the player shows the old version (see the validation report in the [Structure] tab).</value>
   </data>
-  <data name="Main_PlayStagingNote" xml:space="preserve">
-    <value> · This story has a staging layer — edited dialogue reaches the player only after Story Tools composes it.</value>
-  </data>
   <data name="Keys_PlaySaveAndShowInPlayer" xml:space="preserve">
     <value>Save and play the selected line in the player (“▶ Play” in the top bar — only inside a ked project)</value>
   </data>

@@ -13,7 +13,7 @@ public sealed class PlayerOutside : IPlayerOutside
 
     private readonly string _programsFolder;
 
-    public PlayerOutside() : this(DefaultProgramsFolder())
+    public PlayerOutside() : this(ProgramLocation.DefaultFolder())
     {
     }
 
@@ -23,10 +23,6 @@ public sealed class PlayerOutside : IPlayerOutside
         ArgumentNullException.ThrowIfNull(programsFolder);
         _programsFolder = programsFolder;
     }
-
-    /// <summary>프로그램마다 제 자리를 적는 곳 — <c>%LOCALAPPDATA%\Ked\programs</c>.</summary>
-    public static string DefaultProgramsFolder() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ked", "programs");
 
     /// <summary>
     /// 있는 잠금 파일을 쓰기로 열어 보고 곧바로 닫는다 — 열리지 않으면 켜져 있는 것이고, 열리거나 파일이 없으면 꺼진 것이다.
@@ -53,43 +49,8 @@ public sealed class PlayerOutside : IPlayerOutside
         }
     }
 
-    /// <summary>적힌 자리 — 앞뒤 공백을 걷는다. 파일이 없거나 그 자리에 실행 파일이 없으면 찾지 못한 것이다.</summary>
-    public string? FindPlayer(out string why)
-    {
-        string file = Path.Combine(_programsFolder, LocationFileName);
-        string written;
-
-        try
-        {
-            if (!File.Exists(file))
-            {
-                why = string.Format(Msg.Play_NoLocationFile, file);
-                return null;
-            }
-
-            written = File.ReadAllText(file).Trim();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            why = string.Format(Msg.Play_CouldNotReadLocation, file, exception.Message);
-            return null;
-        }
-
-        if (written.Length == 0)
-        {
-            why = string.Format(Msg.Play_EmptyLocation, file);
-            return null;
-        }
-
-        if (!File.Exists(written))
-        {
-            why = string.Format(Msg.Play_NoExecutable, written);
-            return null;
-        }
-
-        why = string.Empty;
-        return written;
-    }
+    /// <summary>적힌 자리(<c>player.txt</c>) — 파일이 없거나 그 자리에 실행 파일이 없으면 찾지 못한 것이다.</summary>
+    public string? FindPlayer(out string why) => ProgramLocation.Find(_programsFolder, LocationFileName, out why);
 
     public IStartedPlayer Start(string executable, IReadOnlyList<string> arguments)
     {

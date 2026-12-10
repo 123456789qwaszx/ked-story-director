@@ -276,10 +276,6 @@
     <value> · 내보내지 못한 것이 있습니다 — 플레이어는 옛 것을 틉니다([구성] 탭의 검증 보고를 보세요).</value>
     <comment>MainWindow.Play.cs — 상태줄의 덧붙임</comment>
   </data>
-  <data name="Main_PlayStagingNote" xml:space="preserve">
-    <value> · 연출 층이 있는 이야기입니다 — 고친 대사는 Story Tools가 합쳐야 플레이어에 나옵니다.</value>
-    <comment>MainWindow.Play.cs — 상태줄의 덧붙임</comment>
-  </data>
   <data name="Keys_PlaySaveAndShowInPlayer" xml:space="preserve">
     <value>저장하고 고른 줄을 플레이어에서 틉니다(위 띠의 「▶ 재생」 — ked 프로젝트 안에서만)</value>
     <comment>Shortcuts.cs</comment>

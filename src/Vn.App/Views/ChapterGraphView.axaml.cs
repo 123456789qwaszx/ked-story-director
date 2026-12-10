@@ -1366,9 +1366,22 @@ public partial class ChapterGraphView : UserControl
         // 저장 직후에만 보낸다 — exported/를 방금 새로 쓴 뒤라 보낼 곳이 저장된 판과 같다(2026-11-17 · ExportDelivery).
         if (_session is { ProjectPath: { } path } session && session.TakeDeliveryRequest())
         {
-            _exportRun = _exportRun with { Delivery = ExportDelivery.Deliver(path, session.Destinations) };
+            _exportRun = _exportRun with
+            {
+                Delivery = ExportDelivery.Deliver(path, session.Destinations),
+
+                // 연출 층이 있는 이야기 — 게임 Yarn의 주인은 합치기다. 보낸 뒤(대사 층이 새것이다) 불러, Story Tools를 켜 두지 않아도 고친 대사가
+                // 플레이어에 나오게 한다(2026-12-10 · StComposer). 그 자리에서 기다린다 — 「재생」이 이 뒤에 플레이어에 알린다.
+                Composed = Vn.Authoring.Serialization.KedProject.StoryOf(path) is { HasStaging: true } story ? _composer.Compose(story) : null
+            };
         }
     }
+
+    /// <summary>저장한 뒤 합치기를 부르는 자리 — 진짜 바깥은 PC에 적힌 <c>st</c>의 자리를 읽어 돌린다.</summary>
+    private Vn.Authoring.Composing.StComposer _composer = new(new Vn.Authoring.Composing.StOutside());
+
+    /// <summary>합치기의 바깥을 갈아 끼운다 — 시험이 가짜를 준다(진짜 <c>st</c>를 켜지 않는다).</summary>
+    internal void UseSt(Vn.Authoring.Composing.IStOutside outside) => _composer = new Vn.Authoring.Composing.StComposer(outside);
 
     /// <summary>검증 보고 맨 위에 세울 내보내기 결론 — 못 나갔을 때만 있다.</summary>
     private string? ExportNotice() => _exportRun.Notice;

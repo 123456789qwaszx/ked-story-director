@@ -1425,6 +1425,38 @@
     <value>프로세스가 시작되지 않았습니다</value>
     <comment>PlayerOutside.cs</comment>
   </data>
+  <data name="Compose_NoSt" xml:space="preserve">
+    <value>연출 층과 합치지 못했습니다 — Story Tools를 찾지 못했습니다. Story Tools를 한 번 켜면 자리를 압니다({0}). 플레이어는 옛 대사를 틉니다.</value>
+    <comment>StComposer.cs — {0} = 찾지 못한 까닭</comment>
+  </data>
+  <data name="Compose_CouldNotRun" xml:space="preserve">
+    <value>연출 층과 합치지 못했습니다 — Story Tools의 명령줄을 켜지 못했습니다({0}: {1}). 플레이어는 옛 대사를 틉니다.</value>
+    <comment>StComposer.cs — {0} = st 실행 파일 · {1} = 까닭</comment>
+  </data>
+  <data name="Compose_TimedOut" xml:space="preserve">
+    <value>연출 층과 합치지 못했습니다 — 합치기가 {0}초 안에 끝나지 않아 멈췄습니다. 플레이어는 옛 대사를 틉니다.</value>
+    <comment>StComposer.cs</comment>
+  </data>
+  <data name="Compose_Refused" xml:space="preserve">
+    <value>연출 층과 합치지 못했습니다 — {0}. 플레이어는 옛 대사를 틉니다(Story Tools에서 그 이야기를 열어 보세요).</value>
+    <comment>StComposer.cs — {0} = 합치기가 말한 까닭</comment>
+  </data>
+  <data name="Compose_Held" xml:space="preserve">
+    <value>게임 Yarn에 쓰지 않은 것이 있습니다 — {0}. 그 장면은 플레이어가 옛 대사를 틉니다(Story Tools에서 「덮어쓰기」를 정하세요).</value>
+    <comment>StComposer.cs — {0} = 멈춘 파일과 까닭</comment>
+  </data>
+  <data name="Compose_Composed" xml:space="preserve">
+    <value>연출 층과 합쳤습니다 — 게임 Yarn {0}개를 다시 썼습니다</value>
+    <comment>StComposer.cs</comment>
+  </data>
+  <data name="Compose_NothingChanged" xml:space="preserve">
+    <value>연출 층과 합쳤습니다 — 바뀐 것이 없습니다</value>
+    <comment>StComposer.cs</comment>
+  </data>
+  <data name="Compose_ExitCode" xml:space="preserve">
+    <value>종료 코드 {0}</value>
+    <comment>StComposer.cs</comment>
+  </data>
   <data name="Export_HeldForStaging" xml:space="preserve">
     <value>{0} — 연출 층이 있어 게임 폴더로 보내지 않았습니다(게임 Yarn은 합치기가 씁니다)</value>
     <comment>ExportDelivery.cs — ked 프로젝트 안에서 staging/이 있는 이야기. {0} = 형식 이름(대사 Yarn)</comment>

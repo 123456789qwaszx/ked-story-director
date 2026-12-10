@@ -1073,6 +1073,30 @@
   <data name="Play_ProcessDidNotStart" xml:space="preserve">
     <value>The process didn't start</value>
   </data>
+  <data name="Compose_NoSt" xml:space="preserve">
+    <value>Couldn't compose with the staging layer — Story Tools wasn't found. Run Story Tools once so its location is known ({0}). The player shows the old dialogue.</value>
+  </data>
+  <data name="Compose_CouldNotRun" xml:space="preserve">
+    <value>Couldn't compose with the staging layer — the Story Tools command line couldn't be started ({0}: {1}). The player shows the old dialogue.</value>
+  </data>
+  <data name="Compose_TimedOut" xml:space="preserve">
+    <value>Couldn't compose with the staging layer — composing didn't finish within {0} seconds and was stopped. The player shows the old dialogue.</value>
+  </data>
+  <data name="Compose_Refused" xml:space="preserve">
+    <value>Couldn't compose with the staging layer — {0}. The player shows the old dialogue (open the story in Story Tools).</value>
+  </data>
+  <data name="Compose_Held" xml:space="preserve">
+    <value>Some game Yarn wasn't written — {0}. The player shows the old dialogue for that scene (decide “Overwrite” in Story Tools).</value>
+  </data>
+  <data name="Compose_Composed" xml:space="preserve">
+    <value>Composed with the staging layer — rewrote {0} game Yarn file(s)</value>
+  </data>
+  <data name="Compose_NothingChanged" xml:space="preserve">
+    <value>Composed with the staging layer — nothing changed</value>
+  </data>
+  <data name="Compose_ExitCode" xml:space="preserve">
+    <value>exit code {0}</value>
+  </data>
   <data name="Export_HeldForStaging" xml:space="preserve">
     <value>{0} — not sent to the game folder because this story has a staging layer (composing writes the game Yarn)</value>
   </data>
