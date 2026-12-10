@@ -201,7 +201,8 @@ public sealed class PlayerLinkTests : IDisposable
 
         using (new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            Assert.Equal(OperatingSystem.IsWindows(), outside.IsRunning(Project));   // 쥐고 있다(다른 OS는 이렇게 잠기지 않는다)
+            // 쥐고 있다 — 맥 · 리눅스에서도 그렇게 보인다: .NET이 FileShare.None을 권고 잠금(flock)으로 지켜, 보는 쪽의 열기가 거절된다.
+            Assert.True(outside.IsRunning(Project));
         }
 
         Assert.False(outside.IsRunning(Project));   // 놓았다
