@@ -337,6 +337,46 @@ public class AuthoringSessionTests : IDisposable
     }
 
     [Fact]
+    public void ked_프로젝트_안의_이야기는_보낼_곳을_적지_않아도_저장이_보내기를_부탁한다()
+    {
+        // ked 프로젝트(ked-project.json) 안의 stories/<이야기>는 게임 폴더의 자리가 정해져 있다(2026-12-10 · KedProject). 연출 층이 있으면
+        // 대사 Yarn은 보내지 않지만, 그렇다고 알리려고 보내기를 부탁한다.
+        string work = TempDirectory();
+
+        try
+        {
+            File.WriteAllText(Path.Combine(work, KedProject.FileName), "{}");
+            string story = Path.Combine(work, "stories", "tale");
+            Directory.CreateDirectory(story);
+
+            var session = new AuthoringSession();
+            session.Save(Path.Combine(story, "project.vnproject.json"));
+
+            Assert.True(session.Destinations.IsEmpty);   // 적힌 것은 없다
+            string game = Path.Combine(work, "game", "story", "tale");
+            Assert.All(session.Places, place => Assert.Equal(game, place.Folder));   // 진행 JSON도 대사 Yarn도(연출 층이 없다)
+            Assert.Contains("게임 폴더(game/story/tale)에도 복제합니다", session.StatusMessage);
+            Assert.True(session.TakeDeliveryRequest());
+            Assert.False(File.Exists(ExportDestinations.PathFor(session.ProjectPath!)));
+
+            Directory.CreateDirectory(Path.Combine(story, "staging"));
+            session.Save();
+            Assert.Null(session.Places[1].Folder);
+            Assert.True(session.Places[1].HeldForStaging);
+            Assert.True(session.TakeDeliveryRequest());
+
+            var reopened = new AuthoringSession();
+            reopened.Open(session.ProjectPath!);
+            Assert.Contains("저장할 때 복제합니다: 진행 JSON", reopened.StatusMessage);
+            Assert.DoesNotContain("대사 Yarn", reopened.StatusMessage);
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [Fact]
     public void 보낼_곳은_프로젝트_폴더에_살고_저장만이_보내기를_부탁한다()
     {
         // 프로젝트는 폴더다 — 폴더의 runtime.target.json이 형식마다 보낼 곳을 든다(2026-11-17 · export-destinations G1). 보내기는 저장할

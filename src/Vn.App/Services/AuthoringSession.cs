@@ -178,6 +178,12 @@ internal sealed class AuthoringSession
     public void ReloadDestinations() =>
         Destinations = ProjectPath is { } path ? ExportDestinations.LoadBeside(path) : ExportDestinations.None;
 
+    /// <summary>
+    /// 저장할 때 형식마다 갈 곳 — 적힌 것이 먼저고, ked 프로젝트 안의 이야기는 적지 않아도 게임 폴더로 간다(<see cref="ExportDestinations.PlaceOf"/>).
+    /// 저장한 적 없는 프로젝트는 갈 곳이 없다.
+    /// </summary>
+    public IReadOnlyList<ExportPlace> Places => ProjectPath is { } path ? Destinations.PlacesOf(path) : [];
+
     private bool _deliveryRequested;
 
     /// <summary>
@@ -192,11 +198,9 @@ internal sealed class AuthoringSession
     }
 
     /// <summary>상태줄의 한 마디 — 복제할 폴더가 있으면 어느 형식인지. 없으면 말하지 않는다(설정은 [⚙ 설정]에 있다).</summary>
-    private string DestinationsNote() => Destinations.IsEmpty
-        ? string.Empty
-        : Ui.Session_CopiedOnSaveTo + string.Join(" · ", ExportDestinations.Formats
-            .Where(format => Destinations.FolderOf(format) is not null)
-            .Select(ExportDestinations.LabelOf));
+    private string DestinationsNote() => Places.Where(place => place.Folder is not null).ToList() is { Count: > 0 } sent
+        ? Ui.Session_CopiedOnSaveTo + string.Join(" · ", sent.Select(place => ExportDestinations.LabelOf(place.Format)))
+        : string.Empty;
 
     public void NewProject()
     {
@@ -275,13 +279,19 @@ internal sealed class AuthoringSession
         _diskStamp = ProjectDiskStamp.Read(ProjectPath);
         _savedSnapshot = ProjectSnapshotCodec.Encode(Project);
         ReloadDestinations();
-        _deliveryRequested = !Destinations.IsEmpty;
+
+        // 보낼 것이 있거나, 연출 층이 있어 보내지 않는다고 알릴 것이 있으면 보내기를 부탁한다.
+        IReadOnlyList<ExportPlace> places = Places;
+        bool sends = places.Any(place => place.Folder is not null);
+        _deliveryRequested = sends || places.Any(place => place.HeldForStaging);
         AppSettingsService.SaveRecentProject(ProjectPath);
 
         // 저장은 프로젝트에 쓰는 일 하나다. "다른 이름으로 저장"은 없다 — 프로젝트는 폴더이고,
         // 복제는 탐색기 · 버전은 git이 한다(ProjectFolder).
         StatusMessage = string.Format(Ui.Session_SavedTo, Path.GetFileName(Path.GetDirectoryName(ProjectPath))) +
-            (Destinations.IsEmpty ? string.Empty : Ui.Session_AlsoCopyingToChosenFolders);
+            (places.FirstOrDefault(place => place.FromProject) is { } inProject
+                ? string.Format(Ui.Session_AlsoCopyingToGameFolder, inProject.Label)
+                : sends ? Ui.Session_AlsoCopyingToChosenFolders : string.Empty);
         Changed?.Invoke(this, new ProjectChangedEventArgs(ProjectChangeKind.Content));
     }
 

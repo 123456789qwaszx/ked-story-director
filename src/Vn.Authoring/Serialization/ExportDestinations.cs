@@ -16,6 +16,23 @@ public enum ExportFormat
 }
 
 /// <summary>
+/// 그 형식이 저장할 때 갈 곳 하나 — <see cref="ExportDestinations.PlaceOf"/>가 낸다.
+/// </summary>
+/// <param name="Format">형식.</param>
+/// <param name="Folder">갈 폴더(절대 경로). 보내지 않으면 null.</param>
+/// <param name="Written"><c>runtime.target.json</c>에 적힌 글(상대 또는 절대). 적히지 않았으면 null — 그때 <paramref name="Folder"/>가 있으면 ked 프로젝트의 자리다.</param>
+/// <param name="Story">ked 프로젝트 안의 이야기면 그 이야기. ked 프로젝트 밖이면 null.</param>
+/// <param name="HeldForStaging">연출 층이 있어 보내지 않는다 — 대사 Yarn만. 게임 Yarn은 합치기(ked-story-tools)가 쓴다.</param>
+public sealed record ExportPlace(ExportFormat Format, string? Folder, string? Written, KedStory? Story, bool HeldForStaging = false)
+{
+    /// <summary>적지 않아도 정해진 ked 프로젝트의 자리(<c>game/story/&lt;이야기&gt;</c>)로 가는가 — 그 폴더는 없으면 만든다.</summary>
+    public bool FromProject => Folder is not null && Written is null;
+
+    /// <summary>화면 · 보고에 보일 자리 — 적힌 글 그대로, ked 프로젝트의 자리면 <c>game/story/&lt;이야기&gt;</c>. 보내지 않으면 null.</summary>
+    public string? Label => Folder is null ? null : Written ?? Story?.GameLabel;
+}
+
+/// <summary>
 /// <b>보낼 곳</b> — 형식마다 <c>exported/</c> 밖에 한 벌 더 낼 폴더. 프로젝트 폴더의 <c>runtime.target.json</c> 하나다
 /// (2026-11-17 · export-destinations).
 ///
@@ -25,6 +42,10 @@ public enum ExportFormat
 ///
 /// 경로는 프로젝트 폴더 기준 상대 또는 절대. 저장소가 나란히 있으면 상대 경로가 PC 사이에서도 통한다. ⛔ 2026-11-17까지 이 파일은 게임 폴더
 /// 하나(<c>RuntimeTarget</c>)였고 위 띠의 [🎮 게임 폴더…]가 정했다 — 이제 [⚙ 설정]의 「내보내기」가 정한다.
+///
+/// <b>ked 프로젝트 안의 이야기는 적지 않아도 된다</b>(<see cref="KedProject"/> · 런타임 docs/PLAN_player.md §6 — 2026-12-10). 칸마다
+/// 「적혀 있으면 적힌 것, 비었으면 ked 프로젝트의 자리」다(<see cref="PlaceOf"/>) — 진행 JSON은 <c>game/story/&lt;이야기&gt;</c>로, 대사 Yarn은 연출 층이
+/// 없을 때만 같은 곳으로 간다. 스스로 정한 자리는 이 파일에 적지 않는다 — 이 record는 적힌 것만 든다.
 /// </summary>
 public sealed record ExportDestinations(string? Progression, string? DialogueYarn)
 {
@@ -65,6 +86,33 @@ public sealed record ExportDestinations(string? Progression, string? DialogueYar
         ExportFormat.Progression => Progression,
         _ => DialogueYarn
     };
+
+    /// <summary>
+    /// 그 형식이 저장할 때 갈 곳 — <b>적혀 있으면 적힌 것, 비었으면 ked 프로젝트의 자리</b>. ked 프로젝트 밖에서 비었으면 보내지 않는다(지금까지와 같다).
+    /// ked 프로젝트 안에서 빈 대사 Yarn은 연출 층이 없을 때만 게임 폴더로 간다 — 층이 있으면 게임 Yarn의 주인이 합치기라 보내지 않는다.
+    /// </summary>
+    public ExportPlace PlaceOf(string manifestPath, ExportFormat format)
+    {
+        KedStory? story = KedProject.StoryOf(manifestPath);
+
+        if (FolderOf(format) is { } written)
+        {
+            return new ExportPlace(format, ResolveFolder(manifestPath, written), written, story);
+        }
+
+        if (story is null)
+        {
+            return new ExportPlace(format, null, null, null);
+        }
+
+        return format == ExportFormat.DialogueYarn && story.HasStaging
+            ? new ExportPlace(format, null, null, story, HeldForStaging: true)
+            : new ExportPlace(format, story.GameFolder, null, story);
+    }
+
+    /// <summary>모든 형식의 갈 곳 — <see cref="Formats"/>의 차례로.</summary>
+    public IReadOnlyList<ExportPlace> PlacesOf(string manifestPath) =>
+        [.. Formats.Select(format => PlaceOf(manifestPath, format))];
 
     /// <summary>그 형식의 보낼 곳을 바꾼 사본 — 비우면 끈다.</summary>
     public ExportDestinations With(ExportFormat format, string? folder)

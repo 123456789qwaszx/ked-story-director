@@ -1034,6 +1034,9 @@
   <data name="Export_CouldnTWriteToOr" xml:space="preserve">
     <value>Couldn't write to or clean the mirror folder: {0} — check whether another program has the files open.</value>
   </data>
+  <data name="Export_HeldForStaging" xml:space="preserve">
+    <value>{0} — not sent to the game folder because this story has a staging layer (composing writes the game Yarn)</value>
+  </data>
   <data name="Export_NotCopiedToSamePlace" xml:space="preserve">
     <value>{0} — not copied to the same place as the game folder (node names would clash with the staged Yarn)</value>
   </data>

@@ -685,6 +685,9 @@ The two climb the hill without a word.</value>
   <data name="Session_AlsoCopyingToChosenFolders" xml:space="preserve">
     <value> Also copying to the chosen folders — the result appears in the validation report in the [Structure] tab.</value>
   </data>
+  <data name="Session_AlsoCopyingToGameFolder" xml:space="preserve">
+    <value> Also copying to the game folder ({0}) — the result appears in the validation report in the [Structure] tab.</value>
+  </data>
   <data name="Session_TypeSpeakerName" xml:space="preserve">
     <value>Type a speaker name.</value>
   </data>

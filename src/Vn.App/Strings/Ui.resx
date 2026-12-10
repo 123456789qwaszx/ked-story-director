@@ -907,6 +907,10 @@
     <value> 고른 폴더에도 복제합니다 — 결과는 [구성] 탭의 검증 보고에 섭니다.</value>
     <comment>AuthoringSession.cs</comment>
   </data>
+  <data name="Session_AlsoCopyingToGameFolder" xml:space="preserve">
+    <value> 게임 폴더({0})에도 복제합니다 — 결과는 [구성] 탭의 검증 보고에 섭니다.</value>
+    <comment>AuthoringSession.cs — ked 프로젝트 안의 이야기를 저장했을 때. {0} = game/story/이야기</comment>
+  </data>
   <data name="Session_TypeSpeakerName" xml:space="preserve">
     <value>화자 이름을 적어 주세요.</value>
     <comment>AuthoringSession.cs</comment>

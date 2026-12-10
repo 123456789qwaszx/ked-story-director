@@ -1373,6 +1373,10 @@
     <value>복제할 폴더에 쓰거나 걷지 못했습니다: {0} — 파일이 다른 프로그램에 잡혀 있는지 확인하세요.</value>
     <comment>ExportDelivery.cs</comment>
   </data>
+  <data name="Export_HeldForStaging" xml:space="preserve">
+    <value>{0} — 연출 층이 있어 게임 폴더로 보내지 않았습니다(게임 Yarn은 합치기가 씁니다)</value>
+    <comment>ExportDelivery.cs — ked 프로젝트 안에서 staging/이 있는 이야기. {0} = 형식 이름(대사 Yarn)</comment>
+  </data>
   <data name="Export_NotCopiedToSamePlace" xml:space="preserve">
     <value>{0} — 게임 폴더와 같은 곳으로는 복제하지 않습니다(연출 든 Yarn과 노드 이름이 겹칩니다)</value>
     <comment>ExportDelivery.cs</comment>

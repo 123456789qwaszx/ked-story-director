@@ -12,19 +12,35 @@ namespace Vn.Authoring.Chapters;
 /// <param name="Missing">정했지만 그 폴더가 없어 못 보낸 형식과 자리. 폴더는 만들지 않는다.</param>
 /// <param name="Failed">쓰거나 걷지 못한 파일(잠김 · 권한).</param>
 /// <param name="Removed">이번에 걷은 지난 파일 — 이 툴이 보낸 그대로였다.</param>
+/// <param name="Held">연출 층이 있어 보내지 않은 형식 — 대사 Yarn. 게임 Yarn은 합치기가 쓴다(잘못이 아니라 알림이다).</param>
 public sealed record ExportDeliveryRun(
     IReadOnlyList<string> Sent,
     IReadOnlyList<string> Missing,
     IReadOnlyList<string> Failed,
-    IReadOnlyList<string> Removed)
+    IReadOnlyList<string> Removed,
+    IReadOnlyList<string>? Held = null)
 {
     public static ExportDeliveryRun Empty { get; } = new([], [], [], []);
 
-    /// <summary>나간 자리 — 「보낸 곳 → 진행 JSON ../game · 대사 Yarn …」. 보낸 것이 없으면 null.</summary>
-    public string? Where => Sent.Count == 0 && Removed.Count == 0
-        ? null
-        : Msg.Export_CopiedTo + string.Join(" · ", Sent) +
-          (Removed.Count == 0 ? string.Empty : string.Format(Msg.Export_RemovedOldFiles, string.Join(", ", Removed)));
+    /// <summary>
+    /// 나간 자리 — 「보낸 곳 → 진행 JSON ../game · 대사 Yarn …」, 이어서 연출 층이 있어 보내지 않은 것. 말할 것이 없으면 null.
+    /// </summary>
+    public string? Where
+    {
+        get
+        {
+            string? sent = Sent.Count == 0 && Removed.Count == 0
+                ? null
+                : Msg.Export_CopiedTo + string.Join(" · ", Sent) +
+                  (Removed.Count == 0 ? string.Empty : string.Format(Msg.Export_RemovedOldFiles, string.Join(", ", Removed)));
+
+            string? held = Held is { Count: > 0 } kept
+                ? string.Join(" · ", kept.Select(label => string.Format(Msg.Export_HeldForStaging, label)))
+                : null;
+
+            return string.Join(" · ", new[] { sent, held }.Where(part => part is not null)) is { Length: > 0 } text ? text : null;
+        }
+    }
 
     /// <summary>복제하지 못한 것 — 없으면 null.</summary>
     public string? Problem => Missing.Count == 0 && Failed.Count == 0
@@ -48,6 +64,13 @@ public sealed record ExportDeliveryRun(
 /// <b>보낸 기록</b>(<c>exported/.delivered.json</c>)이 이 툴이 보낸 파일과 그 바이트의 지문을 든다. 이번에 안 보낸 파일은 <b>기록과 바이트가
 /// 같을 때만</b> 걷는다 — 보낼 곳은 다른 프로젝트 · 견본과 나눠 쓰는 폴더라, 사람이 고쳤거나 남이 둔 파일은 건드리지 않는다. 보낼 곳을 바꾸거나
 /// 끈 형식은 옛 폴더를 건드리지 않는다(기록만 놓는다).
+///
+/// <b>ked 프로젝트 안의 이야기</b>는 보낼 곳을 적지 않아도 게임 폴더(<c>game/story/&lt;이야기&gt;</c>)로 간다(<see cref="ExportDestinations.PlaceOf"/> ·
+/// 2026-12-10) — 그 폴더는 없으면 만든다(자리가 정해져 있어 엉뚱한 곳에 서지 않는다). 대사 Yarn은 <b>연출 층이 없을 때만</b> 거기로 간다.
+/// 연출 층이 생기면 그때부터 보내지 않고, 이미 보낸 대사 Yarn은 <b>걷지 않고 둔다</b>(기록만 놓는다) — 걷으면 합치기가 쓰기 전까지 플레이어가
+/// 틀 것이 없다. 그 파일은 합치기(ked-story-tools)가 넘겨받는다.
+///
+/// 보낼 곳의 파일은 <b>한 번에 바꿔 쓴다</b>(<see cref="AtomicFile"/>) — 플레이어가 0.5초마다 게임 폴더를 훑는다.
 /// </summary>
 public static class ExportDelivery
 {
@@ -74,27 +97,35 @@ public static class ExportDelivery
         var missing = new List<string>();
         var failed = new List<string>();
         var removed = new List<string>();
+        var held = new List<string>();
 
         foreach (ExportFormat format in ExportDestinations.Formats)
         {
-            if (destinations.FolderOf(format) is not { } written)
+            ExportPlace place = destinations.PlaceOf(projectPath, format);
+
+            if (place.Folder is not { } folder || place.Label is not { } written)
             {
-                continue;   // 끈 형식 — 옛 기록은 놓는다(옛 폴더를 건드리지 않는다)
+                if (place.HeldForStaging)
+                {
+                    held.Add(ExportDestinations.LabelOf(format));   // 연출 층이 있다 — 이미 보낸 것은 걷지 않고 둔다
+                }
+
+                continue;   // 보내지 않는 형식 — 옛 기록은 놓는다(옛 폴더를 건드리지 않는다)
             }
 
-            // 대사 Yarn은 게임 폴더(진행 JSON의 보낼 곳)로 보내지 않는다 — 게임의 Yarn 프로젝트가 연출 든 Yarn과 같은
-            //   노드 이름을 둘 읽어 컴파일이 깨진다. 설정 창이 받지 않지만 손으로 고친 파일도 여기서 막는다.
-            if (format == ExportFormat.DialogueYarn &&
-                destinations.Resolve(projectPath, ExportFormat.Progression) is { } game &&
-                destinations.Resolve(projectPath, format) is { } yarnFolder &&
-                SameFolder(game, yarnFolder))
+            // 대사 Yarn의 보낼 곳을 게임 폴더(진행 JSON이 가는 곳)와 같게 적은 것은 받지 않는다 — 게임의 Yarn 프로젝트가 연출 든 Yarn과
+            //   같은 노드 이름을 둘 읽어 컴파일이 깨진다. 설정 창이 받지 않지만 손으로 고친 파일도 여기서 막는다. ked 프로젝트 안에서 적지 않고
+            //   가는 것(연출 층이 없는 이야기 — place.FromProject)은 이 툴의 대사 Yarn이 곧 게임 Yarn이라 막지 않는다.
+            if (format == ExportFormat.DialogueYarn && !place.FromProject &&
+                destinations.PlaceOf(projectPath, ExportFormat.Progression).Folder is { } game &&
+                SameFolder(game, folder))
             {
                 failed.Add(string.Format(Msg.Export_NotCopiedToSamePlace, ExportDestinations.LabelOf(format)));
                 after.AddRange(before.Where(item => item.Format == format));
                 continue;
             }
 
-            if (destinations.ResolveExisting(projectPath, format) is not { } folder)
+            if (!Directory.Exists(folder) && !(place.FromProject && TryCreate(folder)))
             {
                 missing.Add($"{ExportDestinations.LabelOf(format)} {written}");
                 after.AddRange(before.Where(item => item.Format == format));   // 폴더가 다시 보이면 그때 걷는다
@@ -115,7 +146,7 @@ public static class ExportDelivery
 
                     if (!File.Exists(target) || !File.ReadAllBytes(target).SequenceEqual(bytes))
                     {
-                        File.WriteAllBytes(target, bytes);
+                        AtomicFile.WriteAllBytes(target, bytes);
                     }
 
                     after.Add(new Delivered(format, folder, name, Hash(bytes)));
@@ -152,7 +183,21 @@ public static class ExportDelivery
 
         WriteRecord(recordPath, projectFolder, after);
 
-        return new ExportDeliveryRun(sent, missing, failed, removed);
+        return new ExportDeliveryRun(sent, missing, failed, removed, held);
+    }
+
+    /// <summary>ked 프로젝트의 자리(게임 폴더)를 만든다 — 못 만들면 거짓(「복제할 폴더가 없다」로 알린다).</summary>
+    private static bool TryCreate(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>그 형식이 <c>exported/</c>에서 보낼 파일들 — 진행 JSON은 바로 아래, 대사 Yarn은 <c>yarn/</c> 아래.</summary>
