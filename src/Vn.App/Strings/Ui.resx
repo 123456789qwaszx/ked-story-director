@@ -108,6 +108,10 @@
     <value>마지막에 열었던 프로젝트를 열지 못했습니다. '열기…'로 다시 시도해 주세요. ({0})</value>
     <comment>MainWindow.axaml.cs</comment>
   </data>
+  <data name="Main_CouldnTOpenGivenPath" xml:space="preserve">
+    <value>켤 때 받은 프로젝트를 열지 못했습니다. '열기…'로 다시 시도해 주세요. ({0})</value>
+    <comment>MainWindow.axaml.cs — 런처 · 명령줄이 준 경로</comment>
+  </data>
   <data name="Main_CouldnTCreateChapter" xml:space="preserve">
     <value>챕터를 만들지 못했습니다.</value>
     <comment>MainWindow.axaml.cs</comment>
@@ -3916,6 +3920,10 @@
   </data>
   <data name="App_LogRestoreRecentProject" xml:space="preserve">
     <value>최근 프로젝트 복원</value>
+    <comment>MainWindow.axaml.cs — 시작 로그의 머리</comment>
+  </data>
+  <data name="App_LogOpenStartPath" xml:space="preserve">
+    <value>켤 때 받은 프로젝트 열기</value>
     <comment>MainWindow.axaml.cs — 시작 로그의 머리</comment>
   </data>
   <data name="App_LogStart" xml:space="preserve">

@@ -24,6 +24,7 @@ This one document takes you from getting started to handing over your work.
    top bar has the same). **A project is one folder.**
    - First time? **New project…** → choose an empty folder to put the project in. `project.vnproject.json` and `story\` are created inside it.
    - Have a project you received? **Open…** → choose that **project folder** (choose the folder, not a file).
+   - From the launcher (ked-launcher), pressing a story's “Write” button opens this tool with that story's project already loaded — nothing to choose.
 5. From then on, starting the tool automatically reopens the project you had open last.
 
 ## 2. The order of writing (the basic loop)

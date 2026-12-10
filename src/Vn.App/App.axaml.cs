@@ -48,7 +48,8 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = CreateMainWindow();
+            // 켤 때 받은 경로가 있으면 그 프로젝트를 연 채 뜬다(런처가 이야기를 골라 열 때). 없으면 마지막에 연 것.
+            desktop.MainWindow = CreateMainWindow(StartPath(desktop.Args));
         }
 
         if (SlowLog.Enabled)
@@ -60,15 +61,22 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// 명령줄에서 열 것을 고른다 — 이름 없는 첫 인자(<c>StoryDirector.exe &lt;경로&gt;</c>). 프로젝트 파일(<c>.vnproject.json</c>)이나
+    /// 그것이 든 폴더다. 없으면 null. <c>--</c>로 시작하는 것은 건너뛴다(뒤에 옵션이 생길 자리).
+    /// </summary>
+    internal static string? StartPath(IReadOnlyList<string>? arguments)
+        => arguments?.FirstOrDefault(argument => !string.IsNullOrWhiteSpace(argument) && !argument.StartsWith("--", StringComparison.Ordinal));
+
+    /// <summary>
     /// 주 창을 만들지 못해도 아무 말 없이 사라지지 않는다.
     /// 창이 하나도 없으면 프로세스가 그대로 끝나 작가는 원인을 알 수 없다.
     /// 그래서 실패는 파일로 남기고, 무슨 일이 있었는지 보여주는 창을 대신 띄운다.
     /// </summary>
-    private static Window CreateMainWindow()
+    private static Window CreateMainWindow(string? startPath)
     {
         try
         {
-            return new MainWindow();
+            return new MainWindow(startPath);
         }
         catch (Exception exception)
         {

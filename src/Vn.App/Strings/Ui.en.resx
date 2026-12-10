@@ -85,6 +85,9 @@
   <data name="Main_CouldnTOpenProjectYou" xml:space="preserve">
     <value>Couldn't open the project you had open last time. Try again with “Open…”. ({0})</value>
   </data>
+  <data name="Main_CouldnTOpenGivenPath" xml:space="preserve">
+    <value>Couldn't open the project this app was asked to open. Try again with “Open…”. ({0})</value>
+  </data>
   <data name="Main_CouldnTCreateChapter" xml:space="preserve">
     <value>Couldn't create the chapter.</value>
   </data>
@@ -2946,6 +2949,9 @@ Chapters · scenes · episodes are added, deleted and edited in the [Script] tab
   </data>
   <data name="App_LogRestoreRecentProject" xml:space="preserve">
     <value>Restoring the recent project</value>
+  </data>
+  <data name="App_LogOpenStartPath" xml:space="preserve">
+    <value>Opening the project given at startup</value>
   </data>
   <data name="App_LogStart" xml:space="preserve">
     <value>{0} startup</value>

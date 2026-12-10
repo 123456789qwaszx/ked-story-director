@@ -75,11 +75,20 @@ public partial class MainWindow : Window
 
     private readonly DispatcherTimer _autoSaveTimer;
     private bool _restoredRecent;
+
+    // 켤 때 받은 열 것(명령줄의 경로) — 있으면 마지막에 연 프로젝트 대신 이것을 연다(OnOpened).
+    private readonly string? _startPath;
     /// <summary>하이어아키의 챕터 데이터. 원천은 [구성] 판(ChapterGraphView)의 다시 읽기 하나다.</summary>
     private IReadOnlyList<ChapterEntry> _chapters = Array.Empty<ChapterEntry>();
 
-    public MainWindow()
+    public MainWindow() : this(null)
     {
+    }
+
+    /// <param name="startPath">켤 때 받은 열 것 — 프로젝트 파일(<c>.vnproject.json</c>)이나 그것이 든 폴더. 런처가 이야기를 골라 열 때 준다.</param>
+    internal MainWindow(string? startPath)
+    {
+        _startPath = string.IsNullOrWhiteSpace(startPath) ? null : startPath;
         InitializeComponent();
 
         // 탭 줄은 머리만 — 고른 탭의 판만 보인다. 두 판은 늘 화면 나무에 붙어 있다(usability UX14).
@@ -328,7 +337,21 @@ public partial class MainWindow : Window
     /// </summary>
     private void OnOpened(object? sender, EventArgs e)
     {
-        if (_restoredRecent || !RestoreRecentProjectOnOpen)
+        if (_restoredRecent)
+        {
+            return;
+        }
+
+        // 켤 때 받은 것이 먼저다 — 받았으면 마지막에 연 프로젝트는 열지 않는다(못 열어도 그것으로 넘어가지 않는다:
+        // 다른 것을 보고 있다고 믿게 하지 않는다).
+        if (_startPath is { } start)
+        {
+            _restoredRecent = true;
+            OpenStartPath(start);
+            return;
+        }
+
+        if (!RestoreRecentProjectOnOpen)
         {
             return;
         }
@@ -347,6 +370,30 @@ public partial class MainWindow : Window
             StartupLog.TryWrite(Ui.App_LogRestoreRecentProject, exception);
             _session.SetStatus(
                 string.Format(Ui.Main_CouldnTOpenProjectYou, exception.Message));
+        }
+    }
+
+    /// <summary>
+    /// 켤 때 받은 경로를 연다 — 프로젝트 파일이면 그것을, 폴더면 「열기…」처럼 그 안의 프로젝트를(없거나 둘이면 까닭을 말한다).
+    /// 못 열어도 빈 창은 그대로 쓸 수 있어야 한다.
+    /// </summary>
+    private void OpenStartPath(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                _session.Open(Path.GetFullPath(path));
+            }
+            else
+            {
+                OpenFolder(path);
+            }
+        }
+        catch (Exception exception)
+        {
+            StartupLog.TryWrite(Ui.App_LogOpenStartPath, exception);
+            _session.SetStatus(string.Format(Ui.Main_CouldnTOpenGivenPath, exception.Message));
         }
     }
 
