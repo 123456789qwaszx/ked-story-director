@@ -158,6 +158,7 @@ runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exp
 | `ProjectFolder.cs` | 프로젝트는 폴더다 — 폴더 안의 유일한 `*.vnproject.json`을 찾고, 새 프로젝트는 `project.vnproject.json`으로 깐다 |
 | `ExportDestinations.cs` | 보낼 곳(`runtime.target.json`) — 형식마다 폴더, 모르는 칸은 지킨다. 실제로 갈 곳은 `PlaceOf` — 「적혀 있으면 적힌 것, 비었으면 ked 프로젝트의 자리」 |
 | `KedProject.cs` · `AtomicFile.cs` | ked 프로젝트(뿌리에 `ked-project.json` — 그 안의 `stories/<이야기>`가 이 툴의 프로젝트 폴더다)와 그 이야기의 게임 폴더 · 연출 층의 자리 / 플레이어가 읽는 자리에 한 번에 바꿔 쓰기(`<이름>.tmp` → 이름 바꾸기) |
+| `Composing/StComposer.cs` · `StOutside.cs` | 저장한 뒤 합치기를 부른다 — ked 프로젝트 안의 연출 층이 있는 이야기는 `st compose <연출 층> --json --utf8`(ked-story-tools의 명령줄)을 돌려 종료 코드와 JSON의 `errors` · `files`를 읽는다. `st`의 자리는 `st.txt`(`Playing/ProgramLocation`)에서. 못 찾거나 · 거절되거나 · 15초를 넘기면 검증 보고가 알린다. 바깥 둘은 `IStOutside` 뒤(시험은 가짜) |
 | `Playing/PlayerLink.cs` · `PlayerOutside.cs` | 「재생」의 차례 — 잠금(`player.lock`)을 보고, 켜져 있으면 요청 파일(`player-request.json`), 꺼져 있으면 자리(`player.txt`)를 읽어 켠다. 바깥 셋은 `IPlayerOutside` 뒤(시험은 가짜). 약속은 런타임 `docs/PLAN_player.md` §5 — ked-story-tools에 같은 이름의 짝이 있다 |
 | `ProjectManifestJson.cs` · `ChapterDocumentJson.cs` | 매니페스트 · 챕터 |
 | `StoryFileJson.cs` · `StoryNodeJson.cs` · `EdgeShapeJson.cs` · `DetourJson.cs` | 판 · **노드 직렬화는 여기 하나뿐** · 선 모양 · 분기 표식(`detour` — 하나면 글, 여럿이면 배열) |

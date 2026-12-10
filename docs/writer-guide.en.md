@@ -169,7 +169,9 @@ This one document takes you from getting started to handing over your work.
    - If you see "Couldn't find the player", run the player (KedPlayer.exe) yourself once — after that its location is remembered.
    - Jumping to a line is a **preview** — the story wasn't played from the start, so stats are at their initial values. A line inside a branch card
      with a condition is still shown, but later conditions and locked choices may differ from a real playthrough.
-   - If the status bar adds "This story has a staging layer", edited dialogue reaches the player after the staging tool (Story Tools) composes it.
+   - If the status bar adds "the player shows the old version", something wasn't exported — the reason is at the top of the validation report in the
+     [Structure] tab. If it says "Story Tools wasn't found", the story has staging, so dialogue must be composed with it, and that tool isn't on this
+     PC (tell your admin — running Story Tools once is enough).
    If the cursor is in another text box (a name box · the Inspector's line table, etc.), Ctrl+Z undoes that box's typing.
 
 > **You can change names later.** Renaming a speaker in the "Speakers" tab updates the speaker of lines already written, and renaming a condition

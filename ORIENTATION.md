@@ -34,7 +34,8 @@
         └─ exported/yarn/{챕터}_{장면}.yarn  대사만 있는 Yarn(게임 폴더로는 보내지 않는다 — 보낼 곳을 따로 정할 수 있다)
 
   ked 프로젝트(뿌리에 ked-project.json) 안의 이야기는 저장할 때 game/story/{이야기}/로도 간다 — 플레이어 KedPlayer가 읽는 곳.
-  연출 층(staging/)이 없으면 대사 Yarn도 거기로, 있으면 게임 Yarn은 ked-story-tools의 합치기가 쓴다. 「▶ 재생」(F6)이 그 줄을 튼다.
+  연출 층(staging/)이 없으면 대사 Yarn도 거기로, 있으면 게임 Yarn은 ked-story-tools의 합치기가 쓴다(저장할 때마다 이 툴이 부른다 — st compose).
+  「▶ 재생」(F6)이 그 줄을 튼다.
 ```
 
 런타임 저장소는 **읽어서 맞추되 고치지 않는다.** 진행 코어(`Ked.Progression`)는 런타임 저장소가 정본이고 이 레포는 사본을 들어 낸 JSON을
@@ -64,7 +65,8 @@
 | `Rendering/` | 대사 노드를 평평한 글로 펴기 — 카드 글 칸(`WorkingDialoguePreview.ScenarioText`) |
 | `Results/` | 대사 노드를 펼친 불변 결과(`DialoguePublisher.Draft`) — 합성기 · 검증이 읽는다 |
 | `Serialization/` | 저장 형식 · 프로젝트 폴더(`ProjectFolder`) · 보낼 곳(`ExportDestinations`) · ked 프로젝트(`KedProject`) |
-| `Playing/` | 「재생」 — 플레이어(KedPlayer)에 고른 줄을 알리는 차례(`PlayerLink`) |
+| `Playing/` | 「재생」 — 플레이어(KedPlayer)에 고른 줄을 알리는 차례(`PlayerLink`) · 프로그램의 자리 읽기(`ProgramLocation` — `player.txt` · `st.txt`) |
+| `Composing/` | 저장한 뒤 합치기 부르기 — 연출 층이 있는 이야기의 게임 Yarn은 ked-story-tools의 `st compose`가 쓴다(`StComposer`) |
 | `Strings/` | 문구 표(`Msg.resx` · `Msg.en.resx` — 검증 보고 · 거절 사유 · 파일 읽기 오류)와 영어 단수 · 복수(`Plural`) |
 | `Text/` | 한국어 조사(`Josa`) · 초성(`Hangul`) |
 
