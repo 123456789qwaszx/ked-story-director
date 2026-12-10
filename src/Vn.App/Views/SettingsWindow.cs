@@ -738,9 +738,9 @@ internal sealed class SettingsWindow : Window
             {
                 ExportDestinations.SaveBeside(projectPath, _destinations);
                 _session.ReloadDestinations();
-                _session.SetStatus(_destinations.IsEmpty
-                    ? Ui.Settings_TurnedOffAllMirrorFolders
-                    : Ui.Settings_ChangedMirrorFoldersCopiesGo);
+                _session.SetStatus(_session.Places.Any(place => place.Folder is not null)
+                    ? Ui.Settings_ChangedMirrorFoldersCopiesGo
+                    : Ui.Settings_TurnedOffAllMirrorFolders);
             }
         });
         Close(true);
@@ -844,9 +844,7 @@ internal sealed class SettingsWindow : Window
             {
                 FontSize = Skin.Font(11),
                 VerticalAlignment = VerticalAlignment.Center,
-                PlaceholderText = format == ExportFormat.Progression
-                    ? Ui.Settings_NotCopiedBrowseToGame
-                    : Ui.Settings_NotCopiedBrowseToMirror,
+                PlaceholderText = EmptyMeans(format),
                 Tag = $"export-path:{format}"
             };
             box.Classes.Add("clearButton");
@@ -890,6 +888,19 @@ internal sealed class SettingsWindow : Window
         }
 
         panel.Children.Add(grid);
+
+        // ked 프로젝트 안의 이야기 — 칸을 비워 두어도 게임 폴더로 간다고 먼저 말한다(2026-12-10 · KedProject).
+        if (_session.ProjectPath is { } inProject && KedProject.StoryOf(inProject) is { } story)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = string.Format(Ui.Settings_InKedProjectNote, story.GameLabel),
+                FontSize = Skin.Font(11),
+                TextWrapping = TextWrapping.Wrap,
+                Tag = "export-in-ked-project"
+            });
+        }
+
         panel.Children.Add(new TextBlock
         {
             Text = Ui.Settings_MirrorFolderForProgressionJSON,
@@ -918,9 +929,31 @@ internal sealed class SettingsWindow : Window
         }
     }
 
-    /// <summary>대사 Yarn이 게임 폴더와 같은 곳인가 — 둘 다 정했을 때만.</summary>
+    /// <summary>
+    /// 빈 경로 칸의 흐린 글 — 비워 두면 어떻게 되는가. 보통은 「복제하지 않음」이고, ked 프로젝트 안의 이야기는 정해진 게임 폴더로 간다
+    /// (대사 Yarn은 연출 층이 없을 때만 — <see cref="ExportDestinations.PlaceOf"/>).
+    /// </summary>
+    private string EmptyMeans(ExportFormat format)
+    {
+        if (_session.ProjectPath is { } projectPath &&
+            ExportDestinations.None.PlaceOf(projectPath, format) is { Story: not null } place)
+        {
+            return place.HeldForStaging
+                ? Ui.Settings_EmptyHeldForStaging
+                : string.Format(Ui.Settings_EmptyGoesToGameFolder, place.Label);
+        }
+
+        return format == ExportFormat.Progression
+            ? Ui.Settings_NotCopiedBrowseToGame
+            : Ui.Settings_NotCopiedBrowseToMirror;
+    }
+
+    /// <summary>
+    /// 대사 Yarn의 보낼 곳을 게임 폴더(진행 JSON이 가는 곳 — 적힌 것, 없으면 ked 프로젝트의 자리)와 같게 적었는가. 적지 않은 대사 Yarn은
+    /// 묻지 않는다.
+    /// </summary>
     private static bool SameFolder(ExportDestinations destinations, string projectPath) =>
-        destinations.Resolve(projectPath, ExportFormat.Progression) is { } game &&
+        destinations.PlaceOf(projectPath, ExportFormat.Progression).Folder is { } game &&
         destinations.Resolve(projectPath, ExportFormat.DialogueYarn) is { } yarn &&
         string.Equals(
             game.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),

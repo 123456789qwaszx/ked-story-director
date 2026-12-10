@@ -311,6 +311,51 @@ public sealed class SettingsWindowTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public void ked_프로젝트_안의_이야기는_빈_칸이_게임_폴더로_간다고_말한다() => HeadlessUi.Run(() =>
+    {
+        // 2026-12-10 — ked 프로젝트(ked-project.json)의 stories/<이야기>는 보낼 곳을 적지 않아도 game/story/<이야기>로 간다(KedProject).
+        // 대사 Yarn은 연출 층(staging 폴더)이 없을 때만. 대사 Yarn을 그 게임 폴더로 「적는」 것은 받지 않는다.
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, KedProject.FileName), "{}");
+        string story = Path.Combine(_directory, "stories", "tale");
+        string game = Path.Combine(_directory, "game", "story", "tale");
+
+        (MainWindow window, _) = Open(story);
+        SettingsWindow settings = window.OpenSettings();
+
+        Assert.Equal(string.Empty, settings.DestinationBox(ExportFormat.Progression).Text);
+        Assert.Contains("비워 두면 game/story/tale", settings.DestinationBox(ExportFormat.Progression).PlaceholderText, StringComparison.Ordinal);
+        Assert.Contains("비워 두면 game/story/tale", settings.DestinationBox(ExportFormat.DialogueYarn).PlaceholderText, StringComparison.Ordinal);
+        Assert.Contains(settings.GetLogicalDescendants().OfType<TextBlock>(),
+            note => (note.Tag as string) == "export-in-ked-project" && note.Text!.Contains("game/story/tale", StringComparison.Ordinal));
+
+        Assert.Contains("같은 곳으로 복제하지 않습니다", settings.SetDestination(ExportFormat.DialogueYarn, game));
+        settings.Close();
+
+        // 연출 층이 서면 — 대사 Yarn의 빈 칸은 「복제하지 않습니다」.
+        Directory.CreateDirectory(Path.Combine(story, "staging"));
+        settings = window.OpenSettings();
+        Assert.Contains("연출 층이 있어", settings.DestinationBox(ExportFormat.DialogueYarn).PlaceholderText, StringComparison.Ordinal);
+        Assert.Contains("비워 두면 game/story/tale", settings.DestinationBox(ExportFormat.Progression).PlaceholderText, StringComparison.Ordinal);
+        settings.Close();
+
+        window.Close();
+    });
+
+    [Fact]
+    public void ked_프로젝트_밖에서는_그_안내가_없다() => HeadlessUi.Run(() =>
+    {
+        (MainWindow window, _) = Open();
+        SettingsWindow settings = window.OpenSettings();
+
+        Assert.Contains("복제하지 않음", settings.DestinationBox(ExportFormat.DialogueYarn).PlaceholderText, StringComparison.Ordinal);
+        Assert.DoesNotContain(settings.GetLogicalDescendants().OfType<TextBlock>(), note => (note.Tag as string) == "export-in-ked-project");
+
+        settings.Close();
+        window.Close();
+    });
+
     /// <summary>창 안에서 고친(아직 [확인] 전) 보낼 곳 — 칸의 글로 읽는다.</summary>
     private ExportDestinations ExportDestinationsOf(SettingsWindow settings) =>
         ExportDestinations.Formats.Aggregate(ExportDestinations.None, (all, format) =>
@@ -700,9 +745,11 @@ public sealed class SettingsWindowTests : IDisposable
             $"{control.GetType().Name} {top.Y:0.#} ~ {top.Y + control.Bounds.Height:0.#} · 창 {window.Bounds.Height:0.#}");
     }
 
-    private (MainWindow Window, AuthoringSession Session) Open()
+    private (MainWindow Window, AuthoringSession Session) Open() => Open(_directory);
+
+    private static (MainWindow Window, AuthoringSession Session) Open(string directory)
     {
-        Directory.CreateDirectory(_directory);
+        Directory.CreateDirectory(directory);
 
         var editor = new Vn.Authoring.Editing.ProjectEditor(new StoryProject { Title = "설정" });
         editor.EnsureChapter("ch01");
@@ -715,7 +762,7 @@ public sealed class SettingsWindowTests : IDisposable
             editor.MoveNode(EpisodeNaming.CardFor(editor.Project, "ch01", id)!.Id, x, 100);
         }
 
-        string manifest = Path.Combine(_directory, "p" + ProjectManifestJson.FileExtension);
+        string manifest = Path.Combine(directory, "p" + ProjectManifestJson.FileExtension);
         ProjectStore.Save(manifest, editor.Project);
 
         var window = new MainWindow { Width = 1400, Height = 900 };

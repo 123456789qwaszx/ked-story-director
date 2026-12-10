@@ -392,7 +392,7 @@ The two climb the hill without a word.</value>
     <value>No {0} has been written to the work folder yet — it's written automatically once a chapter passes validation.</value>
   </data>
   <data name="Settings_OnePerChapterGameProgression" xml:space="preserve">
-    <value>One per chapter — the game progression file with episodes · choices · conditions ({{chapter}}{0}). The game (runtime) loads it. Its mirror folder is the game's ChapterProgression folder. Click to show the current chapter's file in the work folder.</value>
+    <value>One per chapter — the game progression file with episodes · choices · conditions ({{chapter}}{0}). The game (runtime) loads it. Its mirror folder is the folder the game reads progression JSON from (game/story/&lt;story&gt; inside a ked project). Click to show the current chapter's file in the work folder.</value>
   </data>
   <data name="Settings_OnePerSceneYarnWith" xml:space="preserve">
     <value>One per scene — Yarn with only dialogue · conditions · branches, no staging ({0}/{{chapter}}_{{scene}}.yarn). Use it to check that the dialogue runs on its own. Click to open the {0}/ folder in the work folder.</value>
@@ -404,7 +404,7 @@ The two climb the hill without a word.</value>
     <value>Show in work folder</value>
   </data>
   <data name="Settings_NotCopiedBrowseToGame" xml:space="preserve">
-    <value>Not copied — pick the ChapterProgression folder</value>
+    <value>Not copied — pick the folder the game reads progression JSON from</value>
   </data>
   <data name="Settings_NotCopiedBrowseToMirror" xml:space="preserve">
     <value>Not copied — browse to a folder or paste a path</value>
@@ -416,10 +416,19 @@ The two climb the hill without a word.</value>
     <value>Mirror folder — {0}</value>
   </data>
   <data name="Settings_MirrorFolderForProgressionJSON" xml:space="preserve">
-    <value>The mirror folder for progression JSON is the runtime's ChapterProgression folder (the game folder). Yarn dialogue isn't copied to the same place as the game folder (its node names would clash with the staged Yarn). Folders that don't exist aren't created.</value>
+    <value>The mirror folder for progression JSON is the folder the game reads progression JSON from (the game folder). Yarn dialogue isn't copied to the same place as the game folder (its node names would clash with the staged Yarn). Folders that don't exist aren't created.</value>
   </data>
   <data name="Settings_ThisFolderDoesnTExist" xml:space="preserve">
     <value>⚠ This folder doesn't exist — it won't be created. Create the folder, then browse again.</value>
+  </data>
+  <data name="Settings_EmptyGoesToGameFolder" xml:space="preserve">
+    <value>Empty — copied to {0}, the ked project's game folder</value>
+  </data>
+  <data name="Settings_EmptyHeldForStaging" xml:space="preserve">
+    <value>Empty — not copied: this story has a staging layer, so composing writes the game Yarn</value>
+  </data>
+  <data name="Settings_InKedProjectNote" xml:space="preserve">
+    <value>This project is a story inside a ked project (a folder with ked-project.json) — even with the fields empty, saving copies to {0} (the folder is created for you). Yarn dialogue goes there only while the story has no staging layer (a staging folder). To send elsewhere, fill in a field.</value>
   </data>
   <data name="Settings_Width" xml:space="preserve">
     <value>Width</value>
