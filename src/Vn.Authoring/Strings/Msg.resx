@@ -1373,6 +1373,58 @@
     <value>복제할 폴더에 쓰거나 걷지 못했습니다: {0} — 파일이 다른 프로그램에 잡혀 있는지 확인하세요.</value>
     <comment>ExportDelivery.cs</comment>
   </data>
+  <data name="Play_NotInProject" xml:space="preserve">
+    <value>ked 프로젝트(ked-project.json이 있는 폴더)의 stories/&lt;이야기&gt; 안에 있는 프로젝트에서만 재생합니다.</value>
+    <comment>PlayerLink.cs</comment>
+  </data>
+  <data name="Play_CouldNotSend" xml:space="preserve">
+    <value>플레이어에 보내지 못했습니다 — {0}</value>
+    <comment>PlayerLink.cs — {0} = 쓰지 못한 까닭</comment>
+  </data>
+  <data name="Play_Sent" xml:space="preserve">
+    <value>플레이어에 보냈습니다 — {0}</value>
+    <comment>PlayerLink.cs — {0} = 줄 ID(line:…) 또는 「이야기 …의 처음」</comment>
+  </data>
+  <data name="Play_Starting" xml:space="preserve">
+    <value>플레이어가 켜지는 중입니다 — 잠시 뒤에 다시 누르세요(계속 이러면 플레이어 창의 알림을 보세요).</value>
+    <comment>PlayerLink.cs</comment>
+  </data>
+  <data name="Play_NoPlayer" xml:space="preserve">
+    <value>플레이어를 찾지 못했습니다 — 플레이어(KedPlayer.exe)를 한 번 켜면 자리를 압니다({0}).</value>
+    <comment>PlayerLink.cs — {0} = 찾지 못한 까닭</comment>
+  </data>
+  <data name="Play_CouldNotStart" xml:space="preserve">
+    <value>플레이어를 켜지 못했습니다 — {0}: {1}</value>
+    <comment>PlayerLink.cs — {0} = 실행 파일 · {1} = 까닭</comment>
+  </data>
+  <data name="Play_Started" xml:space="preserve">
+    <value>플레이어를 켰습니다 — {0}</value>
+    <comment>PlayerLink.cs — {0} = 줄 ID 또는 「이야기 …의 처음」</comment>
+  </data>
+  <data name="Play_StoryStart" xml:space="preserve">
+    <value>이야기 {0}의 처음</value>
+    <comment>PlayerLink.cs — {0} = 이야기 폴더 이름</comment>
+  </data>
+  <data name="Play_NoLocationFile" xml:space="preserve">
+    <value>{0} 파일이 없습니다</value>
+    <comment>PlayerOutside.cs — {0} = player.txt의 경로</comment>
+  </data>
+  <data name="Play_CouldNotReadLocation" xml:space="preserve">
+    <value>{0} 파일을 읽지 못했습니다: {1}</value>
+    <comment>PlayerOutside.cs</comment>
+  </data>
+  <data name="Play_EmptyLocation" xml:space="preserve">
+    <value>{0} 파일이 비어 있습니다</value>
+    <comment>PlayerOutside.cs</comment>
+  </data>
+  <data name="Play_NoExecutable" xml:space="preserve">
+    <value>적힌 자리에 실행 파일이 없습니다: {0}</value>
+    <comment>PlayerOutside.cs</comment>
+  </data>
+  <data name="Play_ProcessDidNotStart" xml:space="preserve">
+    <value>프로세스가 시작되지 않았습니다</value>
+    <comment>PlayerOutside.cs</comment>
+  </data>
   <data name="Export_HeldForStaging" xml:space="preserve">
     <value>{0} — 연출 층이 있어 게임 폴더로 보내지 않았습니다(게임 Yarn은 합치기가 씁니다)</value>
     <comment>ExportDelivery.cs — ked 프로젝트 안에서 staging/이 있는 이야기. {0} = 형식 이름(대사 Yarn)</comment>

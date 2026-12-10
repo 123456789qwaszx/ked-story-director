@@ -23,6 +23,7 @@ internal static class Shortcuts
         new(Ui.Keys_AnywhereInWindow,
         [
             new("Ctrl+S", Ui.Main_Save),
+            new("F6", Ui.Keys_PlaySaveAndShowInPlayer),
             new("Ctrl+Z", Ui.Keys_UndoAlsoInFileMenu),
             new("Ctrl+Y", Ui.Keys_RedoAlsoInFileMenu),
             new("Esc", Ui.Keys_CloseDeleteConfirmationClickingOutside),

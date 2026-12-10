@@ -1373,6 +1373,11 @@ public partial class ChapterGraphView : UserControl
     /// <summary>검증 보고 맨 위에 세울 내보내기 결론 — 못 나갔을 때만 있다.</summary>
     private string? ExportNotice() => _exportRun.Notice;
 
+    /// <summary>
+    /// 마지막 내보내기 · 보내기에서 못 나간 것이 있는가 — 「재생」이 「플레이어는 옛 것을 튼다」를 덧붙일지 본다(MainWindow.Play.cs).
+    /// </summary>
+    internal bool ExportHasProblem => _exportRun.Notice is not null;
+
     // ── 그리기 ──────────────────────────────────────────────────────────────
 
     /// <summary>다시 그리기 직전의 판 크기 — 끄는 동안은 판을 이 크기로 둔다(usability UX22).</summary>

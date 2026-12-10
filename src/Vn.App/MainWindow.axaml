@@ -16,7 +16,7 @@
                 Background="{DynamicResource TopBarBackground}"
                 BorderBrush="{DynamicResource Divider}"
                 BorderThickness="0,0,0,1">
-            <Grid x:Name="TopBar" ColumnDefinitions="Auto,12,Auto,16,Auto,Auto,*,Auto">
+            <Grid x:Name="TopBar" ColumnDefinitions="Auto,12,Auto,16,Auto,Auto,Auto,*,Auto">
                 <!-- File 메뉴 (2026-11-17 소유자 — 유니티처럼 눌러 목록에서 고른다). 되돌리기 · 다시 실행도 여기 있다(2026-11-18 소유자 —
                      「키보드를 안 쓰는 사람들을 위해서기도 하고, 중요한 기능이니만큼 단축키를 몰라도 사용할 수 있도록」 · finishing FX7) — 메뉴 글
                      옆에 단축키를 적고, 누르면 그 키와 같은 일을 한다. ⛔ 2026-11-17에 위 띠의 [실행 취소] · [다시 실행] 단추를 걷으며 키로만 남겼다.
@@ -98,7 +98,11 @@
                 <Button Grid.Column="5" x:Name="SettingsButton" Classes="chunky" Content="{x:Static s:Ui.Main_Settings2}" Margin="6,0,0,0" VerticalAlignment="Stretch"
                         ToolTip.Tip="{x:Static s:Ui.Main_SettingsScriptBoardSizeMirror}" />
 
-                <StackPanel Grid.Column="6" VerticalAlignment="Center" Margin="8,0">
+                <!-- 「재생」 — 저장하고, 고른 줄을 플레이어(KedPlayer)에서 튼다(2026-12-10 · MainWindow.Play.cs). ked 프로젝트 밖에서는 꺼져 있고
+                     풍선 글이 까닭을 말한다. -->
+                <Button Grid.Column="6" x:Name="PlayButton" Classes="chunky" Content="{x:Static s:Ui.Main_Play}" Margin="6,0,0,0" VerticalAlignment="Stretch" />
+
+                <StackPanel Grid.Column="7" VerticalAlignment="Center" Margin="8,0">
                     <TextBlock x:Name="ProjectNameText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="ProjectPathText" FontSize="{DynamicResource TextSm}" Opacity="{DynamicResource Dim60}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
@@ -107,7 +111,7 @@
                      더하면 열이 늘고, 그때 <c>*</c>(프로젝트 이름)와 이 칸이 <b>함께</b>
                      밀려야 한다. 이름 칸만 옮기면 이 글이 <b>이름 위에 겹쳐</b> 선다.
                      열 번호는 둘이 한 쌍이다. -->
-                <TextBlock Grid.Column="7"
+                <TextBlock Grid.Column="8"
                            x:Name="DirtyText"
                            VerticalAlignment="Center"
                            FontWeight="SemiBold" />

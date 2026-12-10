@@ -167,6 +167,7 @@ public partial class MainWindow : Window
         SettingsButton.Click += (_, _) => UiGuard.Run(_session, Ui.Main_Settings, () => OpenSettings());
         WorkFolderButton.Click += (_, _) =>
             UiGuard.Run(_session, Ui.Main_OpenWorkFolder, OpenWorkFolder);
+        PlayButton.Click += (_, _) => UiGuard.Run(_session, Ui.Main_PlayAction, Play);
 
         Opened += OnOpened;
 
@@ -184,6 +185,14 @@ public partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, (_, args) =>
         {
+            // F6 = 「재생」 — 어디에 초점이 있어도(글 칸에서 쓰는 중이어도) 저장하고 고른 줄을 플레이어에서 튼다(MainWindow.Play.cs).
+            if (args.Key == Avalonia.Input.Key.F6 && args.KeyModifiers == Avalonia.Input.KeyModifiers.None)
+            {
+                args.Handled = true;
+                UiGuard.Run(_session, Ui.Main_PlayAction, Play);
+                return;
+            }
+
             // Delete = [대본] 탭에서 고른 카드(에피소드 · 분기 카드)를 지운다(2026-11-18 소유자) — 묻지 않는다(되돌리기 한 칸). 글 칸에서는
             //    가로채지 않는다 — 거기서 Delete는 글자 지우기다.
             if (PlatformKeys.IsDelete(args.Key) && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
@@ -683,7 +692,10 @@ public partial class MainWindow : Window
         return folders.Count == 0 ? null : folders[0].Path.LocalPath;
     }
 
-    private void OnSaveClick(object? sender, RoutedEventArgs e)
+    private void OnSaveClick(object? sender, RoutedEventArgs e) => SaveNow();
+
+    /// <summary>저장한다(Ctrl+S의 일 그대로) — 저장했으면 참. 못 했으면 상태줄 · 위 띠가 까닭을 말한다. 「재생」도 이것을 지난다.</summary>
+    private bool SaveNow()
     {
         try
         {
@@ -696,7 +708,7 @@ public partial class MainWindow : Window
             if (_session.ProjectPath is null)
             {
                 _session.SetStatus(Ui.Main_ThereIsNoProjectFolder);
-                return;
+                return false;
             }
 
             _session.Save();
@@ -707,15 +719,19 @@ public partial class MainWindow : Window
             {
                 _session.SetStatus(Plural.Format(Ui.Main_SavedButTextNotApplied, unsaved));
             }
+
+            return true;
         }
         catch (ProjectChangedOutsideException refused)
         {
             ShowOutsideChangeBar();
             _session.SetStatus(refused.Message);
+            return false;
         }
         catch (Exception exception)
         {
             Report(Ui.Main_Save, exception);
+            return false;
         }
     }
 
@@ -895,6 +911,8 @@ public partial class MainWindow : Window
 
         // 저장된 프로젝트가 생기거나(새 프로젝트 · 열기) 없어지면 [대본] 빈 판의 첫걸음이 바뀐다(usability UX35).
         Graph.RefreshEmptyBoard();
+
+        RefreshPlayButton();   // ked 프로젝트 안의 이야기일 때만 켜진다
     }
 
     private static string ProjectDisplayName(string path)

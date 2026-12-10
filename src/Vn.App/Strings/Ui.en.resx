@@ -196,6 +196,27 @@
   <data name="Main_Settings2" xml:space="preserve">
     <value>⚙ Settings</value>
   </data>
+  <data name="Main_Play" xml:space="preserve">
+    <value>▶ Play</value>
+  </data>
+  <data name="Main_PlayAction" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Main_PlayTip" xml:space="preserve">
+    <value>Saves, then plays the selected line in the player (F6) — the dialogue line picked in the inspector, otherwise the first line of the selected card, otherwise the story from the start.</value>
+  </data>
+  <data name="Main_PlayOutsideTip" xml:space="preserve">
+    <value>Playing works only for a project inside stories/&lt;story&gt; of a ked project (a folder with ked-project.json).</value>
+  </data>
+  <data name="Main_PlayOldGameNote" xml:space="preserve">
+    <value> · Something wasn't exported — the player shows the old version (see the validation report in the [Structure] tab).</value>
+  </data>
+  <data name="Main_PlayStagingNote" xml:space="preserve">
+    <value> · This story has a staging layer — edited dialogue reaches the player only after Story Tools composes it.</value>
+  </data>
+  <data name="Keys_PlaySaveAndShowInPlayer" xml:space="preserve">
+    <value>Save and play the selected line in the player (“▶ Play” in the top bar — only inside a ked project)</value>
+  </data>
   <data name="Main_SettingsScriptBoardSizeMirror" xml:space="preserve">
     <value>Settings — [Script] board size · mirror folders (game folder etc.) · shortcuts · minimap · fewer hints</value>
   </data>

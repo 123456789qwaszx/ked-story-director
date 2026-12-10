@@ -142,8 +142,9 @@ public sealed class MainChromeTests
                 Assert.Null(window.FindControl<Button>(gone));
             }
 
+            // 「▶ 재생」이 더해졌다(2026-12-10 소유자 — 저장하고 고른 줄을 플레이어에서 튼다 · PlayTests).
             Assert.Equal(
-                ["WorkFolderButton", "SettingsButton"],
+                ["WorkFolderButton", "SettingsButton", "PlayButton"],
                 window.FindControl<Grid>("TopBar")!.Children.OfType<Button>().Select(button => button.Name));
 
             // 메뉴의 [저장]이 저장한다.

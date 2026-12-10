@@ -1034,6 +1034,45 @@
   <data name="Export_CouldnTWriteToOr" xml:space="preserve">
     <value>Couldn't write to or clean the mirror folder: {0} — check whether another program has the files open.</value>
   </data>
+  <data name="Play_NotInProject" xml:space="preserve">
+    <value>Playing works only for a project inside stories/&lt;story&gt; of a ked project (a folder with ked-project.json).</value>
+  </data>
+  <data name="Play_CouldNotSend" xml:space="preserve">
+    <value>Couldn't send to the player — {0}</value>
+  </data>
+  <data name="Play_Sent" xml:space="preserve">
+    <value>Sent to the player — {0}</value>
+  </data>
+  <data name="Play_Starting" xml:space="preserve">
+    <value>The player is starting — press again in a moment (if this keeps happening, check the notice in the player window).</value>
+  </data>
+  <data name="Play_NoPlayer" xml:space="preserve">
+    <value>Couldn't find the player — run the player (KedPlayer.exe) once so its location is known ({0}).</value>
+  </data>
+  <data name="Play_CouldNotStart" xml:space="preserve">
+    <value>Couldn't start the player — {0}: {1}</value>
+  </data>
+  <data name="Play_Started" xml:space="preserve">
+    <value>Started the player — {0}</value>
+  </data>
+  <data name="Play_StoryStart" xml:space="preserve">
+    <value>the start of story {0}</value>
+  </data>
+  <data name="Play_NoLocationFile" xml:space="preserve">
+    <value>{0} doesn't exist</value>
+  </data>
+  <data name="Play_CouldNotReadLocation" xml:space="preserve">
+    <value>couldn't read {0}: {1}</value>
+  </data>
+  <data name="Play_EmptyLocation" xml:space="preserve">
+    <value>{0} is empty</value>
+  </data>
+  <data name="Play_NoExecutable" xml:space="preserve">
+    <value>no executable at the written location: {0}</value>
+  </data>
+  <data name="Play_ProcessDidNotStart" xml:space="preserve">
+    <value>The process didn't start</value>
+  </data>
   <data name="Export_HeldForStaging" xml:space="preserve">
     <value>{0} — not sent to the game folder because this story has a staging layer (composing writes the game Yarn)</value>
   </data>
