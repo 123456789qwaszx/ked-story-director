@@ -12,7 +12,7 @@
 |---|---|
 | **읽는 것** | 프로젝트 하나(`*.vnproject.json` · `story/`). 옛 프로젝트에 남은 `game.definition.json`은 읽지도 쓰지도 않는다 |
 | **쓰는 것** | 같은 프로젝트(원고), 그리고 `exported/{챕터}.progression.json`(유니티 런타임 수입물 — 검증을 통과하면 저절로)과 함께 나가는 **대사만 있는 Yarn**(`exported/yarn/`) |
-| **읽어 가는 쪽** | 유니티 런타임(`ked-presentation-runtime`)이 진행 JSON을 먹는다. 대사 Yarn은 작가가 보는 것이라 게임 폴더로 보내지 않는다(보낼 곳을 따로 정할 수 있다) |
+| **읽어 가는 쪽** | 유니티 런타임(`ked-presentation-runtime`)이 진행 JSON을 먹는다. 대사 Yarn은 작가가 보는 것이라 게임 폴더로 보내지 않는다(보낼 곳을 따로 정할 수 있다). **ked 프로젝트(뿌리에 `ked-project.json`) 안의 이야기**는 보낼 곳을 적지 않아도 `game/story/<이야기>/`로 간다 — 플레이어(`KedPlayer`)가 읽는 곳이고, 연출 층이 없는 이야기는 대사 Yarn도 거기로 간다(이 툴의 대사 Yarn이 곧 게임 Yarn이다 · `KedProject` · `ExportDestinations.PlaceOf`) |
 
 두 화면이 같은 프로젝트를 고친다.
 
@@ -96,7 +96,7 @@ runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exp
 | `ChapterReachabilityProver.cs` | (에피소드, 스탯 벡터) 상태공간을 끝까지 걸어 "닿을 수 있는가"를 증명. 도착 스탯 폭도 걷는 김에 적는다. 걸음도 적어 두고 끝으로 갈 길이 없는 상태가 도는 고리를 경고한다(나갈 길이 없는 고리 · 자동 길만의 고리 — `LoopWithoutExit`) |
 | `ChapterProgressionExporter.cs` | 진행 JSON. 낸 것을 `Ked.Progression.ProgressionLoader`에 다시 실어 보고 거부 사유를 에피소드 · 간선으로 옮긴다(`CoreRefusals`) |
 | `ChapterExportService.cs` | 검증 캐시(지문 = 챕터 모델 + 판의 노드 이름) · 전 챕터 자동 내보내기(`exported/`만) · 거부 장부 |
-| `ExportDelivery.cs` | 저장할 때 `exported/`를 형식마다 보낼 곳으로 비춘다 — 보낸 기록으로 이 툴이 보낸 그대로인 지난 파일만 걷는다 |
+| `ExportDelivery.cs` | 저장할 때 `exported/`를 형식마다 보낼 곳으로 비춘다 — 보낸 기록으로 이 툴이 보낸 그대로인 지난 파일만 걷는다. ked 프로젝트 안에서는 적지 않아도 게임 폴더로(연출 층이 있으면 대사 Yarn은 보내지 않고, 보낸 것은 걷지 않는다). 보낼 곳의 파일은 한 번에 바꿔 쓴다(`AtomicFile`) |
 | `ChapterExportBytes.cs` · `ChapterReleaseBaseline.cs` | 바이트 계약(서버가 SHA-256으로 버전을 식별) · 출시 기준선과 선택지 배열 비교 |
 | `ChapterBoard.cs` · `EpisodeNaming.cs` · `ChapterSpine.cs` | 에피소드 ↔ 판의 카드를 잇는 규약(그 챕터의 판에서만 찾는다) · 착지 카드 판정 |
 | `ConditionYarnTranslator.cs` | 챕터 조건의 식을 Yarn 식으로 옮긴다 — 대사 카드의 `<<if>>`와 대사 Yarn이 이 식을 쓴다 |
@@ -156,7 +156,9 @@ runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exp
 |---|---|
 | `ProjectStore.cs` | 파일 배치 · 원자적 저장 · 목차에서 빠진 판 파일 걷기 |
 | `ProjectFolder.cs` | 프로젝트는 폴더다 — 폴더 안의 유일한 `*.vnproject.json`을 찾고, 새 프로젝트는 `project.vnproject.json`으로 깐다 |
-| `ExportDestinations.cs` | 보낼 곳(`runtime.target.json`) — 형식마다 폴더, 모르는 칸은 지킨다 |
+| `ExportDestinations.cs` | 보낼 곳(`runtime.target.json`) — 형식마다 폴더, 모르는 칸은 지킨다. 실제로 갈 곳은 `PlaceOf` — 「적혀 있으면 적힌 것, 비었으면 ked 프로젝트의 자리」 |
+| `KedProject.cs` · `AtomicFile.cs` | ked 프로젝트(뿌리에 `ked-project.json` — 그 안의 `stories/<이야기>`가 이 툴의 프로젝트 폴더다)와 그 이야기의 게임 폴더 · 연출 층의 자리 / 플레이어가 읽는 자리에 한 번에 바꿔 쓰기(`<이름>.tmp` → 이름 바꾸기) |
+| `Playing/PlayerLink.cs` · `PlayerOutside.cs` | 「재생」의 차례 — 잠금(`player.lock`)을 보고, 켜져 있으면 요청 파일(`player-request.json`), 꺼져 있으면 자리(`player.txt`)를 읽어 켠다. 바깥 셋은 `IPlayerOutside` 뒤(시험은 가짜). 약속은 런타임 `docs/PLAN_player.md` §5 — ked-story-tools에 같은 이름의 짝이 있다 |
 | `ProjectManifestJson.cs` · `ChapterDocumentJson.cs` | 매니페스트 · 챕터 |
 | `StoryFileJson.cs` · `StoryNodeJson.cs` · `EdgeShapeJson.cs` · `DetourJson.cs` | 판 · **노드 직렬화는 여기 하나뿐** · 선 모양 · 분기 표식(`detour` — 하나면 글, 여럿이면 배열) |
 | `ScriptDocumentJson.cs` | 대본 |
@@ -179,6 +181,7 @@ runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exp
 | `MainWindow.Conditions.cs` | [대본] 「조건 및 스탯」 탭의 조건 이름 — 더하기 · 고치기 · 지우기(식은 [구성]) |
 | `MainWindow.SceneNotes.cs` | [대본] 장면 메모 공간 — 장면 메모 · 에피소드 지시 카드, 챕터의 주인 없는 메모 |
 | `MainWindow.LineInspector.cs` | [대본] 인스펙터의 선 설명 — 선택지 문구(자동 길 ↔ 선택지)는 여기서, 조건 · 스탯변화는 [구성]으로 데려간다 |
+| `MainWindow.Play.cs` | 위 띠의 「▶ 재생」 · F6 — 저장하고 보낸 뒤 고른 줄(인스펙터의 줄 → 카드의 첫 줄 → 이야기의 처음)을 플레이어에 알린다. ked 프로젝트 밖에서는 꺼져 있다 |
 | `Views/ChapterGraphView.axaml{,.cs}` | [구성] — 챕터 그래프 판 · 툴바(챕터 콤보 · [자동 정렬] · [화면 맞춤] · 「빈 선택지 숨기기」 · 「ID로 보기」) · 오른쪽 탭 셋(인스펙터의 ID 칸 · 간선 조건/스탯변화, 「화자」의 캐릭터 키, 「조건 및 스탯」의 식 · 스탯) · 검증 보고 |
 | `Views/GraphEditorView.axaml{,.cs}` | [대본] — 연출 그래프 판(카드 · 글 칸 · 포트 · 선택지 줄 · 선 고치기 · 판 우클릭 · 챕터 · 장면 이름표 · 미니맵) · 툴바(챕터 콤보 · [＋ 에피소드] · [삭제]) · 챕터가 없을 때의 [＋ 첫 챕터 만들기] |
 | `Views/DialogueNodeEditor.axaml{,.cs}` | [대본] 인스펙터의 대사 편집기(줄 표 · 조건 · 분기) |

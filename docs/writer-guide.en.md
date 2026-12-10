@@ -160,6 +160,16 @@ This one document takes you from getting started to handing over your work.
 5. **Save** — [Save] in the **File** menu at the far left of the top bar, or **Ctrl+S**. If anything has changed, it also saves automatically every 10 minutes.
    If you make a mistake, **Ctrl+Z** (undo); to redo, **Ctrl+Y** — both are in the **File** menu too (they're grayed out when there's nothing to undo).
    Inside a card's writing box, Ctrl+Z · Ctrl+Y are also project undo · redo (text not yet applied is discarded first).
+6. **Play — see what you wrote right away** — **"▶ Play"** in the top bar, or **F6** (it works while you're typing in a field too). It saves, then
+   plays the selected line in the player (KedPlayer). If the player is off it starts at that line; if it's on it jumps to that line.
+   - The line played is the **dialogue line picked in the Inspector**. With no line picked it's the first line of the selected card; with no card
+     selected, the story from the start.
+   - If the button is grayed out, this project isn't inside a ked project (the folder your admin gave you — `stories\story name\` in a folder that
+     has `ked-project.json`). Hover over the button to see why.
+   - If you see "Couldn't find the player", run the player (KedPlayer.exe) yourself once — after that its location is remembered.
+   - Jumping to a line is a **preview** — the story wasn't played from the start, so stats are at their initial values. A line inside a branch card
+     with a condition is still shown, but later conditions and locked choices may differ from a real playthrough.
+   - If the status bar adds "This story has a staging layer", edited dialogue reaches the player after the staging tool (Story Tools) composes it.
    If the cursor is in another text box (a name box · the Inspector's line table, etc.), Ctrl+Z undoes that box's typing.
 
 > **You can change names later.** Renaming a speaker in the "Speakers" tab updates the speaker of lines already written, and renaming a condition
@@ -186,7 +196,8 @@ Click a **scene row** in the [Script] tab's explorer and a note area appears on 
 
 Once validation passes, **one `.yarn` file per scene** is written automatically to the work folder's `yarn/` (`{chapter}_{scene}.yarn`). Each episode is one
 node, with dialogue · conditions · branches and no staging. It isn't copied to the game folder (you can choose another folder in [⚙ Settings] → "Export (choose mirror folders)"
-— it's copied when you save).
+— it's copied when you save). Stories inside a ked project are the exception — while a story has no staging layer yet, saving also copies this Yarn to
+the folder the player reads (`game\story\story name\`), so "▶ Play" shows the dialogue right away.
 
 - **Some characters can't be used in dialogue** — `{` `}` · `\` · `#` · `<<` · `>>` · `//`. The game can't read them yet, so the whole
   episode would be dropped. The card writing box and the inspector line table (translation fields too) refuse a line containing them and say why;

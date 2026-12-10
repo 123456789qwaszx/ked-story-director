@@ -236,6 +236,12 @@ DialogueEntryId = title = SanitizeNodeName(EpisodeId)
 대사 Yarn은 **게임 폴더(진행 JSON의 보낼 곳)로 보내지 않는다** — 게임의 Yarn 프로젝트가 연출 든 Yarn과 같은 노드 이름을 둘 읽어 컴파일이
 깨진다. 따로 정한 보낼 곳(`runtime.target.json`의 `dialogueYarnFolder`)이 있으면 저장할 때 그리로 비춘다(`ExportDelivery`).
 
+**ked 프로젝트 안에서는 다르다(2026-12-10 · 런타임 `docs/PLAN_player.md` §6 · D8).** 뿌리에 `ked-project.json`이 있는 폴더의
+`stories/<이야기>`에 든 프로젝트는 보낼 곳을 적지 않아도 `game/story/<이야기>`(플레이어가 읽는 곳)로 간다. **연출 층
+(`stories/<이야기>/staging`)이 없는 이야기는 대사 Yarn도 거기로 간다** — 연출 든 Yarn이 없으니 노드 이름이 겹치지 않고, 이 툴의 대사 Yarn이
+곧 게임 Yarn이다. 연출 층이 있으면 대사 Yarn은 보내지 않는다(게임 Yarn의 주인은 ked-story-tools의 합치기다). 대사 Yarn의 보낼 곳을 게임
+폴더와 같게 적은 것은 어디서든 받지 않는다.
+
 ---
 
 ## 6. 런타임 쪽에서 이 툴이 기대는 것

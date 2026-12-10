@@ -98,7 +98,8 @@ desktop.ini
 - 작가가 올린 것을 받는다(GitHub Desktop [Fetch origin] → [Pull origin]). 스토리 디렉터를 켜 둔 채 받아도 된다 — 저장하지 않은 것이 없으면
   다시 읽고, 있으면 위에 노란 띠가 떠서 고르게 한다.
 - **게임 폴더로 내보내기는 개발자의 PC에서 저장할 때 일어난다** — `runtime.target.json`(보낼 곳)은 올리지 않으므로 각자의 것이다. 받은 뒤
-  스토리 디렉터로 열고 저장(Ctrl+S)하면 진행 JSON이 게임 폴더로 간다.
+  스토리 디렉터로 열고 저장(Ctrl+S)하면 진행 JSON이 게임 폴더로 간다. **ked 프로젝트(뿌리에 `ked-project.json`) 안의 이야기**는
+  `runtime.target.json` 없이도 저장할 때 `game/story/<이야기>/`로 간다 — 작가의 PC에서도 같다(자리가 프로젝트 안이라 PC마다 다르지 않다).
 - **느린 일 기록** — 툴은 화면이 0.5초 넘게 멈춘 때(`UI stalled`), 0.2초 넘게 걸린 화면 동작(그 동작의 이름), 프로젝트 파일을 다시 찍는 데
   걸린 시간(파일 수 · 바이트 · 폴더)과 다른 곳에서 바뀐 파일을 `%LOCALAPPDATA%\VnTool\logs\slow.log`(맥은 `~/Library/Application Support/VnTool/logs`)에
   한 줄씩 적는다. 작가가 「멈춘다」고 하면 이 파일을 받아 본다 — `UI stalled` 줄 바로 앞에 같은 시각의 동작 줄이 있으면 그것이 붙잡은 것이고, 없으면 툴의
