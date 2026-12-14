@@ -330,7 +330,8 @@ public sealed class ChapterExportServiceTests : IDisposable
         editor.AddDialogueNode(fileId, "ep1", name: "ep1");
         DialogueNode second = editor.AddDialogueNode(fileId, "ep2", name: "ep2");
         string line = second.Script.ActiveLines.Single().Id;
-        editor.SetScriptLineText(second.Id, line, string.Empty, "{ 막힌 글자");   // 검열 문구가 든 대사 — 거부한다(⛔ 2026-12-14 전에는 줄 없는 카드 — 이제 경고다)
+        // 검열 문구가 든 대사 — 거부한다(⛔ 2026-12-14 전에는 줄 없는 카드 — 이제 경고다). 편집기는 그 글자를 받지 않으므로 옛 파일의 모습을 손으로 짓는다.
+        second.Script.RequireLocale(second.Script.PrimaryLocale).Entries[line] = new global::Vn.Authoring.Script.LocalizedLine(string.Empty, "{ 막힌 글자");
 
         var service = new ChapterExportService();
         ChapterEntry entry = Entry("ch01", Sound);
