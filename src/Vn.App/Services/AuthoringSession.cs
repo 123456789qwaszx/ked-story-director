@@ -44,7 +44,6 @@ internal sealed class AuthoringSession
             NewLineShape = () => Views.BoardLines.Kind
         };
         WriterBaseFill.Fill(Editor.Project, Views.ScriptFont.CardBase);
-        EmptyCardFill.Fill(Editor.Project);
         ResetFileGraphState(Editor.Project);
         _savedSnapshot = ProjectSnapshotCodec.Encode(Editor.Project);
         Editor.Changed += OnEditorChanged;
