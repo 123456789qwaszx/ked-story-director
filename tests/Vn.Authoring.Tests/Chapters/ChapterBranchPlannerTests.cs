@@ -65,6 +65,45 @@ public sealed class ChapterBranchPlannerTests
     }
 
     [Fact]
+    public void 세로로_촘촘히_쌓은_카드는_오른쪽으로_밀리지_않고_한_열로_선다()
+    {
+        // 2026-12-14 소유자 — 「대본탭 기준으로 수직이 되도록 에피소드들을 맞춰뒀는데, 이상하게 우측으로 쏠려서 정렬」. [대본]에서 한 줄(400)보다
+        // 촘촘히(260) 쌓고 왼쪽 끝이 조금씩 어긋났다(0 · 30 · 5 · 60 · 20). ⛔ 전에는 줄인 세로 거리(110)가 부딪침 띠(120)보다 짧아 아래 카드마다
+        // 오른쪽으로 한 칸씩 밀려 사선 · 지그재그가 됐다.
+        ChapterGraphModel model = Model(
+            [Episode("armature", 0, 0), Episode("action", 0, 0), Episode("slot", 0, 0), Episode("blink", 0, 0), Episode("curve", 0, 0)],
+            [Edge("armature", "action"), Edge("action", "slot"), Edge("slot", "blink"), Edge("blink", "curve")]);
+
+        IReadOnlyDictionary<string, (double X, double Y)> placed = ChapterBranchPlanner.LayoutLikeBoard(model, new Dictionary<string, (double X, double Y)>
+        {
+            ["armature"] = (0, 0), ["action"] = (30, 260), ["slot"] = (5, 520), ["blink"] = (60, 780), ["curve"] = (20, 1040)
+        });
+
+        string[] order = ["armature", "action", "slot", "blink", "curve"];
+        Assert.All(order, id => Assert.Equal(0, placed[id].X));   // 한 열 — 맨 왼쪽 카드의 X
+        for (int index = 1; index < order.Length; index++)
+        {
+            Assert.True(placed[order[index]].Y >= placed[order[index - 1]].Y + 120, order[index]);   // 위에서 아래로, 겹치지 않게
+        }
+    }
+
+    [Fact]
+    public void 넉넉히_쌓은_카드는_줄인_거리_그대로다()
+    {
+        // 한 줄(400)씩 쌓았으면 세로는 깊이 한 칸(170)씩 — 비킬 일이 없다.
+        ChapterGraphModel model = Model([Episode("a", 0, 0), Episode("b", 0, 0), Episode("c", 0, 0)], []);
+
+        IReadOnlyDictionary<string, (double X, double Y)> placed = ChapterBranchPlanner.LayoutLikeBoard(model, new Dictionary<string, (double X, double Y)>
+        {
+            ["a"] = (0, 0), ["b"] = (40, 400), ["c"] = (0, 800)
+        });
+
+        Assert.Equal((0, 0), placed["a"]);
+        Assert.Equal((0, 170), placed["b"]);
+        Assert.Equal((0, 340), placed["c"]);
+    }
+
+    [Fact]
     public async Task 소수점_자리에서_비켜도_끝난다()
     {
         // 비킨 자리(이웃 X + 간격)를 다시 재면 소수점 오차로 간격이 아주 조금 모자라게 나와 같은 이웃에 다시 부딪쳤다 — 같은 자리로

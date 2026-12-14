@@ -130,6 +130,12 @@ public static class ChapterBranchPlanner
     /// → <see cref="DepthSpacing"/>). 왼위가 (0,0)이다. 줄인 자리에서 앞서 앉은 카드와 부딪치면(연출 그래프에서 카드를 바짝
     /// 붙여 놓았을 때) 오른쪽으로 비킨다 — 왼쪽에서 오른쪽 차례로 앉히므로 비켜도 좌우 순서는 연출 그래프 그대로다.
     ///
+    /// <b>세로로 쌓은 카드는 세로로 선다</b>(2026-12-14 소유자 — 「대본탭 기준으로 수직이 되도록 에피소드들을 맞춰뒀는데, 이상하게 우측으로 쏠려서 정렬」).
+    /// 연출 그래프에서 카드를 한 줄(400)보다 촘촘히 쌓으면 줄인 세로 거리가 부딪침 띠(<see cref="CollisionBand"/>)보다 짧아져, ⛔ 전에는 아래 카드가
+    /// 위 카드와 「같은 줄」로 읽혀 오른쪽으로 비켰다 — 쌓은 카드마다 한 칸씩 밀려 사선이 됐다(카드 X가 조금씩 다르면 X 차례로 앉혀 지그재그까지).
+    /// 이제 판의 왼쪽 끝이 <see cref="ColumnSnap"/> 안인 카드들은 한 <b>열</b>이다 — 열의 X는 열의 맨 왼쪽 카드의 것으로 맞추고, 열 안에서 위 카드보다
+    /// 분명히 아래(<see cref="StackStep"/>)인 카드는 오른쪽이 아니라 <b>아래로</b> 비킨다. 열 차례로, 열 안은 위에서 아래로 앉힌다.
+    ///
     /// 연출 그래프에 카드가 없는 에피소드는 맨 아래 줄에 따로 선다(<see cref="Layout"/>의 고아 줄과 같은 모양). 카드가 하나도
     /// 없으면 흐름 순서 배치(<see cref="Layout"/>)다.
     /// </summary>
@@ -154,20 +160,50 @@ public static class ChapterBranchPlanner
         double top = onBoard.Min(episode => boardPositions[episode.EpisodeId].Y);
         var positions = new Dictionary<string, (double X, double Y)>(StringComparer.Ordinal);
 
+        // 열 나누기 — 왼쪽부터, 열의 맨 왼쪽 카드에서 ColumnSnap 안이면 같은 열이다.
+        var columns = new List<List<ChapterEpisode>>();
+        double columnLeft = double.NegativeInfinity;
+
         foreach (ChapterEpisode episode in onBoard
                      .OrderBy(item => boardPositions[item.EpisodeId].X)
                      .ThenBy(item => boardPositions[item.EpisodeId].Y))
         {
-            (double boardX, double boardY) = boardPositions[episode.EpisodeId];
-            double x = (boardX - left) * BoardScaleX;
-            double y = (boardY - top) * BoardScaleY;
+            double boardX = boardPositions[episode.EpisodeId].X;
 
-            while (CollisionAt(positions.Values, x, y) is { } hit)
+            if (columns.Count == 0 || boardX - columnLeft > ColumnSnap)
             {
-                x = hit + SiblingSpacing;
+                columns.Add([]);
+                columnLeft = boardX;
             }
 
-            positions[episode.EpisodeId] = (x, y);
+            columns[^1].Add(episode);
+        }
+
+        foreach (List<ChapterEpisode> column in columns)
+        {
+            double columnX = (boardPositions[column[0].EpisodeId].X - left) * BoardScaleX;
+            (double BoardY, double Y)? above = null;
+
+            foreach (ChapterEpisode episode in column.OrderBy(item => boardPositions[item.EpisodeId].Y))
+            {
+                double boardY = boardPositions[episode.EpisodeId].Y;
+                double x = columnX;
+                double y = (boardY - top) * BoardScaleY;
+
+                // 판에서 위 카드보다 분명히 아래다 — 줄인 거리가 모자라면 아래로 비킨다(세로 순서와 열을 지킨다).
+                if (above is { } over && boardY - over.BoardY >= StackStep && y < over.Y + CollisionBand)
+                {
+                    y = over.Y + CollisionBand;
+                }
+
+                while (CollisionAt(positions.Values, x, y) is { } hit)
+                {
+                    x = hit + SiblingSpacing;
+                }
+
+                positions[episode.EpisodeId] = (x, y);
+                above = (boardY, y);
+            }
         }
 
         // 연출 그래프에 카드가 없는 에피소드 — 그래프 아래에 한 줄로.
@@ -209,6 +245,16 @@ public static class ChapterBranchPlanner
         double y = anchorEpisode.Y + ((card.Y - anchorCard.Y) * BoardScaleY);
         List<(double X, double Y)> taken = neighbors.Select(neighbor => neighbor.Episode).ToList();
 
+        // 판에서 기준 카드의 바로 아래 · 위에 쌓았다 — 같은 열에 세우고 모자란 세로 거리는 위아래로 비킨다(자동 정렬과 같은 열 규칙 · 2026-12-14).
+        // ⛔ 전에는 촘촘히 쌓은 카드가 기준 에피소드와 「같은 줄」로 읽혀 오른쪽으로 비켰다.
+        if (Math.Abs(card.X - anchorCard.X) <= ColumnSnap && Math.Abs(card.Y - anchorCard.Y) >= StackStep)
+        {
+            x = anchorEpisode.X;
+            y = card.Y > anchorCard.Y
+                ? Math.Max(y, anchorEpisode.Y + CollisionBand)
+                : Math.Min(y, anchorEpisode.Y - CollisionBand);
+        }
+
         while (CollisionAt(taken, x, y) is { } hit)
         {
             x = hit + SiblingSpacing;
@@ -223,8 +269,17 @@ public static class ChapterBranchPlanner
     /// <summary>연출 그래프의 줄 간격을 챕터 그래프의 깊이 한 칸으로.</summary>
     private const double BoardScaleY = DepthSpacing / Graph.NodePlacement.Row;
 
-    /// <summary>세로로 이만큼 안이면 같은 줄로 보고 가로로 비킨다 — 카드 높이(74)에 틈을 둔 값.</summary>
+    /// <summary>세로로 이만큼 안이면 같은 줄로 보고 가로로 비킨다 — 카드 높이(74)에 틈을 둔 값. 한 열에 쌓은 카드의 세로 간격도 이만큼이다.</summary>
     private const double CollisionBand = 120;
+
+    /// <summary>
+    /// 연출 그래프에서 카드 왼쪽 끝이 이만큼 안이면 한 열이다 — 판 카드의 가장 작은 폭(<see cref="Graph.NodePlacement.CardWidth"/>). 세로로 쌓으며 조금씩
+    /// 어긋난 카드도 한 열로 곧게 선다.
+    /// </summary>
+    private const double ColumnSnap = Graph.NodePlacement.CardWidth;
+
+    /// <summary>한 열 안에서 위 카드보다 이만큼 아래면 「쌓은」 카드다 — 그보다 가까우면 나란히 놓은 것으로 보고 예전처럼 오른쪽으로 비킨다.</summary>
+    private const double StackStep = 100;
 
     /// <summary>
     /// 간격이 이만큼 모자란 것까지는 부딪친 것으로 치지 않는다. 비킨 자리(이웃 X + 간격)를 다시 재면 소수점 오차로 간격이 아주 조금

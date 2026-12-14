@@ -26,6 +26,16 @@ public sealed class PlaceLikeBoardTests
     }
 
     [Fact]
+    public void 기준_카드_바로_아래에_쌓은_카드는_오른쪽이_아니라_아래에_선다()
+    {
+        // 2026-12-14 — [대본]에서 기준 카드 아래에 촘촘히(260) 쌓았다. ⛔ 전에는 줄인 거리(110)가 부딪침 띠보다 짧아 오른쪽으로 비켰다.
+        ((double, double), (double, double))[] neighbors = [((1000, 1000), (40, 170))];
+
+        Assert.Equal((40, 290), ChapterBranchPlanner.PlaceLikeBoard((1030, 1260), neighbors));
+        Assert.Equal((40, 50), ChapterBranchPlanner.PlaceLikeBoard((990, 740), neighbors));   // 위에 쌓으면 위로
+    }
+
+    [Fact]
     public void 기준_에피소드와_부딪치면_오른쪽으로_비킨다()
     {
         ((double, double), (double, double))[] neighbors = [((1000, 1000), (0, 0))];
