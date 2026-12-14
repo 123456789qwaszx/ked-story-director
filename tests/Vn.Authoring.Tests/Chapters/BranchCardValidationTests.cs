@@ -105,9 +105,10 @@ public sealed class BranchCardValidationTests
         (ProjectEditor editor, DialogueNode root) = World();
         DialogueNode made = editor.AddBranchMarker(root.Id, root.Script.ActiveLines.First().Id);
 
+        // 편집기 길로는 줄 없는 카드를 만들 수 없다(마지막 줄을 지우면 빈 줄이 남는다 · 2026-12-14) — 옛 파일의 모습을 손으로 짓는다.
         foreach (ScriptLine line in made.Script.ActiveLines.ToList())
         {
-            editor.RetireScriptLine(made.Id, line.Id);
+            line.IsRetired = true;
         }
 
         ChapterDiagnostic error = Assert.Single(Branch(Validate(editor)));

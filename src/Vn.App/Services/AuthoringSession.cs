@@ -211,6 +211,9 @@ internal sealed class AuthoringSession
         StoryProject project = NewProjectInstance();
         WriterBaseFill.Fill(project, Views.ScriptFont.CardBase);
 
+        // 줄이 하나도 없는 카드(줄을 다 지울 수 있던 때의 것)는 빈 줄 하나를 든다 — 「재생할 줄이 하나도 없습니다」가 나지 않는다(2026-12-14).
+        EmptyCardFill.Fill(project);
+
         ProjectPath = null;
         _diskStamp = null;
         Destinations = ExportDestinations.None;
@@ -235,6 +238,9 @@ internal sealed class AuthoringSession
         // 처음 글꼴 · 크기가 안 적힌 카드(그 값이 생기기 전에 만든 카드)는 지금 이 PC의 설정으로 굳힌다 — 저장 기준(아래 스냅샷)을 뜨기 전에 적어
         // 「저장 안 한 변경」이 되지 않는다. 다음 저장에 파일로 간다(writer-formatting WF-D13).
         WriterBaseFill.Fill(project, Views.ScriptFont.CardBase);
+
+        // 줄이 하나도 없는 카드(줄을 다 지울 수 있던 때의 것)는 빈 줄 하나를 든다 — 「재생할 줄이 하나도 없습니다」가 나지 않는다(2026-12-14).
+        EmptyCardFill.Fill(project);
 
         ProjectPath = loaded.ManifestPath;
         _diskStamp = ProjectDiskStamp.Read(loaded.ManifestPath);

@@ -58,8 +58,44 @@ public class EditingTests
 
         Assert.Empty(sample.Dialogue.LineExtensions);
         DialogueFlow flow = ConditionFlowResolver.Resolve(sample.Dialogue, sample.Project);
-        Assert.Empty(flow.Lines);
+        Assert.DoesNotContain(flow.Lines, line => line.Line.LineId == opener);   // 마지막 줄이라 빈 줄 하나가 대신 선다(2026-12-14)
         Assert.DoesNotContain(flow.Problems, problem => problem.Kind == FlowProblemKind.OrphanedLineExtension);
+    }
+
+    [Fact]
+    public void 카드의_마지막_줄을_지우면_빈_줄_하나가_남고_되돌리기_한_칸이다()
+    {
+        // 2026-12-14 소유자 — 「빈 글도 허용을 하는 게 맞지 않을까」. 줄이 하나도 없는 노드는 Yarn이 싣지 않아 챕터째 재생이 막힌다 — 카드는 늘 줄을 든다.
+        var sample = new Sample();
+        string only = sample.Line("마지막 줄");
+        string second = sample.Line("둘째 줄");
+
+        sample.Editor.RetireScriptLine(sample.Dialogue.Id, second);
+        Assert.Equal(new[] { only }, sample.Project.FindDialogue(sample.Dialogue.Id)!.Script.ActiveLines.Select(line => line.Id));   // 남은 줄이 있으면 그대로
+
+        sample.Editor.RetireScriptLine(sample.Dialogue.Id, only);
+        DialogueNode node = sample.Project.FindDialogue(sample.Dialogue.Id)!;
+        ScriptLine blank = Assert.Single(node.Script.ActiveLines);
+        Assert.NotEqual(only, blank.Id);                                 // 새 신원 — 지운 줄의 연출이 옮겨 붙지 않는다
+        Assert.True(string.IsNullOrEmpty(node.Script.Text(blank.Id).Text));
+        Assert.True(node.Script.FindLine(only)!.IsRetired);
+
+        sample.Editor.Undo();
+        Assert.Equal(new[] { only }, sample.Project.FindDialogue(sample.Dialogue.Id)!.Script.ActiveLines.Select(line => line.Id));
+    }
+
+    [Fact]
+    public void 줄이_하나도_없는_옛_카드는_열_때_빈_줄_하나를_든다()
+    {
+        var sample = new Sample();
+        foreach (ScriptLine line in sample.Dialogue.Script.Lines)
+        {
+            line.IsRetired = true;   // 마지막 줄을 지울 수 있던 때의 카드
+        }
+
+        Assert.Equal(1, EmptyCardFill.Fill(sample.Project));
+        Assert.Single(sample.Dialogue.Script.ActiveLines);
+        Assert.Equal(0, EmptyCardFill.Fill(sample.Project));   // 두 번 불러도 하나다
     }
 
     [Fact]

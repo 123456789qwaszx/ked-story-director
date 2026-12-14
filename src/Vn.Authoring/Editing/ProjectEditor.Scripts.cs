@@ -612,6 +612,10 @@ public sealed partial class ProjectEditor
     /// <summary>
     /// 대본에서 줄을 은퇴시킨다. 물리적으로 지우지 않는다.
     /// 지우면 그 LineId를 가리키던 연출이 왜 고아가 되었는지 물을 수조차 없게 된다.
+    ///
+    /// <b>카드의 마지막 줄이면 빈 줄 하나를 새로 세운다</b>(2026-12-14 소유자 — 「빈 글도 허용을 하는 게 맞지 않을까」) — 카드는 늘 줄을 하나 이상 든다.
+    /// 줄이 하나도 없는 노드는 Yarn 컴파일러가 YarnProject에 넣지 않아 유니티가 챕터째 재생을 막는다(<c>ChapterValidator.VerifyScenesFilled</c>). 빈 줄은
+    /// 보이지 않는 한 글자로 나가 노드가 살아남는다 — 새 카드의 빈 첫 줄과 같은 모습이다. 지운 줄의 연출은 새 줄에 옮겨 붙지 않는다(새 신원이다).
     /// </summary>
     public void RetireScriptLine(string dialogueNodeId, string lineId)
     {
@@ -623,10 +627,19 @@ public sealed partial class ProjectEditor
             return;
         }
 
+        bool last = script.ActiveLines.Take(2).Count() == 1;
+        var blank = last ? new ScriptLine(_newLineId()) : null;
+
         Mutate(() =>
         {
             line.IsRetired = true;
             PruneRetiredLineLogic(node, id => string.Equals(id, lineId, StringComparison.Ordinal));
+
+            if (blank is not null)
+            {
+                script.Lines.Add(blank);
+                script.RequireLocale(script.PrimaryLocale).Entries[blank.Id] = LocalizedLine.Empty;
+            }
         });
     }
 
