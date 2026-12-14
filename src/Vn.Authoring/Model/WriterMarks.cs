@@ -176,34 +176,6 @@ public static class WriterBaseFill
 }
 
 /// <summary>
-/// <b>줄이 하나도 없는 카드에 빈 줄 하나를 세운다</b>(2026-12-14 소유자 — 「빈 글도 허용을 하는 게 맞지 않을까」 · 「재생할 줄이 하나도 없습니다」 오류) — 카드는
-/// 늘 줄을 하나 이상 든다(새 카드는 빈 줄 하나로 태어나고, 마지막 줄을 지우면 빈 줄이 남고, 글 칸을 다 비우면 빈 줄 하나가 된다). 그 규칙이 생기기 전에 줄을
-/// 다 지운 카드를 앱이 파일을 열 때 고친다 — <see cref="WriterBaseFill"/>처럼 되돌리기 기록 없이, 프로젝트를 편집기에 넘기기 전에. 다음 저장에 파일로 간다.
-/// </summary>
-public static class EmptyCardFill
-{
-    /// <summary>빈 줄을 세운 카드 수.</summary>
-    public static int Fill(StoryProject project, Func<string>? newLineId = null)
-    {
-        newLineId ??= Identifier.Line;
-        int filled = 0;
-
-        foreach (DialogueNode node in project.EnumerateNodes().OfType<DialogueNode>())
-        {
-            if (!node.Script.ActiveLines.Any())
-            {
-                var blank = new Script.ScriptLine(newLineId());
-                node.Script.Lines.Add(blank);
-                node.Script.RequireLocale(node.Script.PrimaryLocale).Entries[blank.Id] = Script.LocalizedLine.Empty;
-                filled++;
-            }
-        }
-
-        return filled;
-    }
-}
-
-/// <summary>
 /// <b>서식 구간 셈</b> — 화면을 모르는 순수 함수들. 구간 목록은 늘 <b>정규형</b>이다: 겹치지 않고 자리 차례이며, 모양 없는 구간이 없고,
 /// 이웃한 같은 모양은 하나로 합친다. 셈은 글자마다의 모양 배열로 펴서 하고 다시 접는다(대사 한 줄은 짧다).
 /// </summary>

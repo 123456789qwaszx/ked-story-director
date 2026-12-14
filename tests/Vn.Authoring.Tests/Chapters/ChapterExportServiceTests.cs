@@ -329,7 +329,7 @@ public sealed class ChapterExportServiceTests : IDisposable
         string fileId = editor.EnsureChapterBoard("ch01");
         editor.AddDialogueNode(fileId, "ep1", name: "ep1");
         DialogueNode second = editor.AddDialogueNode(fileId, "ep2", name: "ep2");
-        second.Script.ActiveLines.Single().IsRetired = true;   // 줄 없는 카드(옛 파일의 모습 — 편집기 길로는 못 만든다 · 2026-12-14) — 빈 에피소드라 거부한다
+        editor.RetireScriptLine(second.Id, second.Script.ActiveLines.Single().Id);   // 줄 없는 카드 — 빈 에피소드라 거부한다
 
         var service = new ChapterExportService();
         ChapterEntry entry = Entry("ch01", Sound);
