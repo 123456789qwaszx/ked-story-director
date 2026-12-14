@@ -42,8 +42,8 @@ public sealed class BoardWorkAmountTests : IDisposable
     [Fact]
     public void 글을_넣어도_대본_판의_철도는_다시_긋지_않는다() => HeadlessUi.Run(() =>
     {
-        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 가장 작은 크기)으로 돈다.
-        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, CardDefaults.MinWritingHeight, fitKeepsSize: false);
+        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 210 × 88, 글 맞춤도 거기서 멈춘다)으로 돈다. 가장 작은 높이(28 · 2026-12-14)는 따로 시험한다.
+        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, Vn.Authoring.Model.BoardSize.CardWritingHeight, fitKeepsSize: true);
         (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
         GraphEditorView graph = window.FindControl<GraphEditorView>("Graph")!;
         string cardId = EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id;

@@ -97,6 +97,9 @@ public partial class GraphEditorView : UserControl
     // 대사 카드 안의 글 칸 (D4) — 다섯 줄 남짓. 넘치면 칸이 스크롤한다(카드 높이가 글에 따라 출렁이면
     // 아래 레일과 선택지 칸이 쓰는 동안 들썩인다).
     private const double WritingBoxHeight = BoardSize.CardWritingHeight;
+
+    /// <summary>글 칸의 가장 작은 높이 — 손잡이 · 글 맞춤이 줄이는 끝(2026-12-14 · ⛔ 그 전에는 기본 높이 <see cref="WritingBoxHeight"/>가 곧 끝이었다).</summary>
+    private const double MinWritingBoxHeight = BoardSize.MinCardWritingHeight;
     private const double WritingBoxGap = 6;
 
     internal const string WritingTag = "writing:";
@@ -692,7 +695,7 @@ public partial class GraphEditorView : UserControl
     /// 「[대본] 카드 기본 크기」 설정이 바뀌었다 — 글 맞춤이 지키는 크기가 바뀌었을 수 있으니 판의 카드 가운데 글 맞춤이 켜진 것을 다시 맞춘다(기본 크기로 고정한 카드는 쉰다).
     /// 맞춘 크기는 글을 넣을 때처럼 적는다(<see cref="Vn.Authoring.Editing.ProjectEditor.FitNodeSize"/>).
     /// </summary>
-    /// <summary>고정 방식(설정 「가로만」)이 바뀌었다 — 풀려 있는 카드의 고정 단추 풍선이 누르면 할 일을 말한다.</summary>
+    /// <summary>고정할 쪽(설정 「가로 고정」 · 「세로 고정」)이 바뀌었다 — 풀려 있는 카드의 고정 단추 풍선이 누르면 할 일을 말한다.</summary>
     private void ShowAllFitToggles()
     {
         foreach (NodeCard card in _cards)
@@ -3765,7 +3768,7 @@ public partial class GraphEditorView : UserControl
     /// <summary>그 노드의 글 칸 높이 — 사람이 늘린 높이가 있으면 그것, 없으면 기본 높이다.</summary>
     private double WritingHeightFor(string nodeId) =>
         _session?.Project.FindNode(nodeId)?.Layout.WritingHeight is { } height
-            ? Math.Clamp(height, WritingBoxHeight, MaxWritingHeight)
+            ? Math.Clamp(height, MinWritingBoxHeight, MaxWritingHeight)
             : WritingBoxHeight;
 
     /// <summary>
@@ -3982,22 +3985,30 @@ public partial class GraphEditorView : UserControl
     {
         NodeLayout? layout = _session?.Project.FindNode(card.NodeId)?.Layout;
         bool basePinned = layout?.PinnedToBase == true;
-        bool widthOnly = basePinned && layout!.PinnedWidthOnly;
+        bool pinsWidth = layout?.PinsWidth == true;
+        bool pinsHeight = layout?.PinsHeight == true;
         ShowFitToggle(card.FitWidthToggle, card.Style.Accent, layout?.FitWidth == true, width: true);
         ShowFitToggle(card.FitHeightToggle, card.Style.Accent, layout?.FitHeight == true, width: false);
         ShowToggleLook(card.BasePinToggle, card.Style.Accent, basePinned);
 
         if (card.BasePinToggle is { } toggle)
         {
-            // 풀려 있으면 누르면 할 일(그 PC의 고정 방식), 고정했으면 이 카드가 고정한 방식이다.
+            // 풀려 있으면 누르면 할 일(그 PC의 고정할 쪽), 고정했으면 이 카드가 고정한 쪽이다.
             string tip = basePinned
-                ? (widthOnly ? Ui.Board_BasePinnedWidthClickToUnpin : Ui.Board_BasePinnedClickToUnpin)
-                : (CardDefaults.PinsWidthOnly ? Ui.Board_BasePinWidthTip : Ui.Board_BasePinTip);
+                ? (pinsWidth && pinsHeight ? Ui.Board_BasePinnedClickToUnpin
+                    : pinsWidth ? Ui.Board_BasePinnedWidthClickToUnpin
+                    : Ui.Board_BasePinnedHeightClickToUnpin)
+                : CardDefaults.ButtonPin switch
+                {
+                    (true, false) => Ui.Board_BasePinWidthTip,
+                    (false, true) => Ui.Board_BasePinHeightTip,
+                    _ => Ui.Board_BasePinTip
+                };
             ToolTip.SetTip(toggle, string.Format(tip, CardDefaults.Width, CardDefaults.WritingHeight));
         }
 
-        // 기본 크기로 고정한 동안 글 맞춤은 쉰다 — 단추는 켜진 것을 비추되 누를 수 없다(풀면 다시 맞춘다). 가로만 고정했으면 가로 단추만 쉰다.
-        foreach ((Button? fit, bool rests) in new[] { (card.FitWidthToggle, basePinned), (card.FitHeightToggle, basePinned && !widthOnly) })
+        // 기본 크기로 고정한 동안 글 맞춤은 쉰다 — 단추는 켜진 것을 비추되 누를 수 없다(풀면 다시 맞춘다). 한쪽만 고정했으면 그쪽 단추만 쉰다.
+        foreach ((Button? fit, bool rests) in new[] { (card.FitWidthToggle, pinsWidth), (card.FitHeightToggle, pinsHeight) })
         {
             if (fit is not null)
             {
@@ -4028,9 +4039,11 @@ public partial class GraphEditorView : UserControl
     /// <summary>기본 크기의 폭을 카드에 적는 값 — 가장 작은 폭과 같으면 적지 않는다(null).</summary>
     private static double? DefaultWidthValue => CardDefaults.Width > CardWidth ? CardDefaults.Width : null;
 
-    /// <summary>기본 크기의 글 칸 높이를 카드에 적는 값 — 가장 작은 높이와 같으면 적지 않는다(null).</summary>
-    private static double? DefaultWritingHeightValue =>
-        CardDefaults.WritingHeight > WritingBoxHeight ? CardDefaults.WritingHeight : null;
+    /// <summary>기본 크기의 글 칸 높이를 카드에 적는 값 — 판의 기본 높이(88)와 같으면 적지 않는다(null). 그보다 낮아도 적는다(2026-12-14).</summary>
+    private static double? DefaultWritingHeightValue => WritingHeightValue(CardDefaults.WritingHeight);
+
+    /// <summary>글 칸 높이를 카드에 적는 값 — 판의 기본 높이(88)와 같으면 적지 않는다(null). ⛔ 2026-12-14 전에는 기본 높이가 가장 작은 높이라 「그 이하면 null」이었다.</summary>
+    private static double? WritingHeightValue(double height) => Math.Abs(height - WritingBoxHeight) < 0.5 ? null : height;
 
     /// <summary>
     /// 카드 머리의 단추(기본 크기로 고정 · 가로 · 세로 글 맞춤)가 입힐 카드들 — 누른 카드가 무리(<see cref="_multiSelected"/> · 범위로 긋거나 Ctrl+누름으로 모은
@@ -4133,18 +4146,23 @@ public partial class GraphEditorView : UserControl
 
         bool basePin = !layout.PinnedToBase;
 
-        // 가로만 — 고정할 때는 그 PC의 설정, 풀 때는 이 카드가 고정한 방식(2026-11-26). 높이는 건드리지 않는다(세로 글 맞춤이 맡는다).
-        bool widthOnly = basePin ? CardDefaults.PinsWidthOnly : layout.PinnedWidthOnly;
+        // 어느 쪽을 — 고정할 때는 그 PC의 설정(가로 고정 · 세로 고정 · 2026-12-14), 풀 때는 이 카드가 고정한 쪽. 고정하지 않는 쪽은 건드리지 않는다(그쪽 글 맞춤이 맡는다).
+        (bool pinsWidth, bool pinsHeight) = basePin ? CardDefaults.ButtonPin : (layout.PinsWidth, layout.PinsHeight);
+        bool widthOnly = pinsWidth && !pinsHeight;
+        bool heightOnly = pinsHeight && !pinsWidth;
         double? width = basePin ? DefaultWidthValue : layout.UnpinnedWidth;
         double? writingHeight = basePin ? DefaultWritingHeightValue : layout.UnpinnedWritingHeight;
 
         if (FindCard(nodeId) is { } card && _cards.Contains(card))
         {
-            card.Visual.Width = Math.Clamp(width ?? CardWidth, CardWidth, MaxCardWidth);
-
-            if (card.WritingBox is { } box && !widthOnly)
+            if (pinsWidth)
             {
-                box.Height = Math.Clamp(writingHeight ?? WritingBoxHeight, WritingBoxHeight, MaxWritingHeight);
+                card.Visual.Width = Math.Clamp(width ?? CardWidth, CardWidth, MaxCardWidth);
+            }
+
+            if (card.WritingBox is { } box && pinsHeight)
+            {
+                box.Height = Math.Clamp(writingHeight ?? WritingBoxHeight, MinWritingBoxHeight, MaxWritingHeight);
             }
 
             PlaceLineKnobs(card);
@@ -4157,7 +4175,7 @@ public partial class GraphEditorView : UserControl
         {
             if (basePin)
             {
-                _session.Editor.PinToBaseSize(nodeId, width, writingHeight, widthOnly);
+                _session.Editor.PinToBaseSize(nodeId, width, writingHeight, widthOnly, heightOnly);
             }
             else
             {
@@ -4174,15 +4192,15 @@ public partial class GraphEditorView : UserControl
             ShowFitToggles(shown);
         }
 
-        // 풀었으면 켜진 맞춤이 다시 맞춘다. 가로만 고정했으면 세로 글 맞춤이 새 폭에 다시 맞춘다(같은 칸).
-        if (!basePin || widthOnly)
+        // 풀었으면 켜진 맞춤이 다시 맞춘다. 한쪽만 고정했으면 다른 쪽 글 맞춤이 새 크기에 다시 맞춘다(같은 칸).
+        if (!basePin || widthOnly || heightOnly)
         {
             AutoFit(nodeId);
         }
 
         _session.SetStatus(basePin
-            ? (widthOnly
-                ? string.Format(Ui.Board_BasePinnedWidthCard, CardDefaults.Width)
+            ? (widthOnly ? string.Format(Ui.Board_BasePinnedWidthCard, CardDefaults.Width)
+                : heightOnly ? string.Format(Ui.Board_BasePinnedHeightCard, CardDefaults.WritingHeight)
                 : string.Format(Ui.Board_BasePinnedCard, CardDefaults.Width, CardDefaults.WritingHeight))
             : Ui.Board_UnpinnedCard);
     }
@@ -4257,12 +4275,11 @@ public partial class GraphEditorView : UserControl
         Dispatcher.UIThread.Post(() => UiGuard.Run(_session, Ui.Board_FitToText, () => AutoFit(nodeId)), DispatcherPriority.Background);
 
     /// <summary>
-    /// 지금 맞추는 쪽 — 켠 글 맞춤 가운데 쉬지 않는 쪽. 기본 크기로 고정한 카드는 쉰다 — 가로만 고정했으면 가로만 쉬고 세로는 맞춘다(2026-11-26).
+    /// 지금 맞추는 쪽 — 켠 글 맞춤 가운데 쉬지 않는 쪽. 기본 크기로 고정한 쪽은 쉰다 — 가로만 고정했으면 가로만 쉬고 세로는 맞추고(2026-11-26), 세로만
+    /// 고정했으면 세로만 쉬고 가로는 맞춘다(2026-12-14).
     /// </summary>
     private static (bool Width, bool Height) EffectiveFit(NodeLayout layout) =>
-        layout.PinnedToBase
-            ? (false, layout.PinnedWidthOnly && layout.FitHeight)
-            : (layout.FitWidth, layout.FitHeight);
+        (layout.FitWidth && !layout.PinsWidth, layout.FitHeight && !layout.PinsHeight);
 
     /// <summary>쓰는 동안의 맞춤을 기다리는 카드 — 칠 때마다 쌓지 않고 배치가 끝난 뒤 한 번 잰다.</summary>
     private string? _liveFitNodeId;
@@ -4356,7 +4373,7 @@ public partial class GraphEditorView : UserControl
             _session.Editor.FitNodeSize(
                 nodeId,
                 fit.Width <= CardWidth ? null : fit.Width,
-                fit.Height <= WritingBoxHeight ? null : fit.Height);
+                WritingHeightValue(fit.Height));
         }
         finally
         {
@@ -4509,7 +4526,7 @@ public partial class GraphEditorView : UserControl
         UiGuard.Run(_session, Ui.Board_CardSize, () => WriteSize(
             card,
             width <= CardWidth ? null : width,
-            card.WritingBox is null || height <= WritingBoxHeight ? null : height,
+            card.WritingBox is null ? null : WritingHeightValue(height),
             fitWidth: widthMoved ? false : null,
             fitHeight: heightMoved ? false : null));
         ShowFitToggles(card);
@@ -8976,7 +8993,7 @@ public partial class GraphEditorView : UserControl
             if (_resizeEdges.HasFlag(ResizeEdges.Bottom) && _resizingCard.WritingBox is { } writing)
             {
                 writing.Height = Math.Clamp(
-                    _resizeStartHeight + (position.Y - _resizeStart.Y), WritingBoxHeight, MaxWritingHeight);
+                    _resizeStartHeight + (position.Y - _resizeStart.Y), MinWritingBoxHeight, MaxWritingHeight);
             }
 
             PlaceLineKnobs(_resizingCard);

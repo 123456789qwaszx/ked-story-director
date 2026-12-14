@@ -61,8 +61,8 @@ public sealed class CardResizeTests : IDisposable
     [Fact]
     public void 기본_폭보다_좁히지_않고_두_번_누르면_기본_폭으로_돌아온다() => HeadlessUi.Run(() =>
     {
-        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 가장 작은 크기)으로 돈다.
-        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, CardDefaults.MinWritingHeight, fitKeepsSize: false);
+        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 210 × 88, 글 맞춤도 거기서 멈춘다)으로 돈다. 가장 작은 높이(28 · 2026-12-14)는 따로 시험한다.
+        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, Vn.Authoring.Model.BoardSize.CardWritingHeight, fitKeepsSize: true);
         (GraphEditorView graph, AuthoringSession session) = Show();
         string root = CardId(session, "root");
 
@@ -123,10 +123,35 @@ public sealed class CardResizeTests : IDisposable
     });
 
     [Fact]
+    public void 아래_가장자리로_글_칸을_기본_높이_밑_28까지_줄인다() => HeadlessUi.Run(() =>
+    {
+        // 2026-12-14 소유자 — 「글 칸 높이가 현재 88이 최소크기인데, 쓰다보니 한 28까지도 줄여졌으면」. 더 끌어도 28에서 멈춘다.
+        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, Vn.Authoring.Model.BoardSize.CardWritingHeight, fitKeepsSize: true);
+        (GraphEditorView graph, AuthoringSession session) = Show();
+        string root = CardId(session, "root");
+
+        DragGrip(graph, root, GraphEditorView.ResizeHeightGripTag, dx: 0, dy: -40);
+
+        Assert.Equal(DefaultHeight - 40, WritingBox(graph, root).Height);
+        Assert.Equal(DefaultHeight - 40, session.Project.FindNode(root)!.Layout.WritingHeight);
+
+        DragGrip(graph, root, GraphEditorView.ResizeHeightGripTag, dx: 0, dy: -200);
+
+        Assert.Equal(28, WritingBox(graph, root).Height);
+        Assert.Equal(28, session.Project.FindNode(root)!.Layout.WritingHeight);
+
+        // 두 번 누르면 기본 높이(88)로 돌아간다 — 적지 않는다.
+        Press(Grip(graph, root, GraphEditorView.ResizeHeightGripTag), clickCount: 2);
+
+        Assert.Null(session.Project.FindNode(root)!.Layout.WritingHeight);
+        Assert.Equal(DefaultHeight, WritingBox(graph, root).Height);
+    });
+
+    [Fact]
     public void 모서리는_폭과_높이를_함께_바꾸고_두_번_누르면_둘_다_기본이며_가장자리는_제_것만_돌린다() => HeadlessUi.Run(() =>
     {
-        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 가장 작은 크기)으로 돈다.
-        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, CardDefaults.MinWritingHeight, fitKeepsSize: false);
+        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 210 × 88, 글 맞춤도 거기서 멈춘다)으로 돈다. 가장 작은 높이(28 · 2026-12-14)는 따로 시험한다.
+        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, Vn.Authoring.Model.BoardSize.CardWritingHeight, fitKeepsSize: true);
         (GraphEditorView graph, AuthoringSession session) = Show();
         string root = CardId(session, "root");
 
@@ -236,8 +261,8 @@ public sealed class CardResizeTests : IDisposable
     [Fact]
     public void 세로_글_맞춤이_켜져_있으면_폭을_바꿀_때_높이도_다시_맞고_한_칸이다() => HeadlessUi.Run(() =>
     {
-        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 가장 작은 크기)으로 돈다.
-        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, CardDefaults.MinWritingHeight, fitKeepsSize: false);
+        // 새 카드 크기와 상관없는 시험 — 옛 판의 모양(새 카드 = 210 × 88, 글 맞춤도 거기서 멈춘다)으로 돈다. 가장 작은 높이(28 · 2026-12-14)는 따로 시험한다.
+        using IDisposable pinned = CardDefaults.Pin(CardDefaults.MinWidth, Vn.Authoring.Model.BoardSize.CardWritingHeight, fitKeepsSize: true);
         // 2026-11-25 소유자 — 「세로 줄을 활성화 해둔 상태이더라도, 가로 영역을 줄이는 경우에는 세로 영역 맞춤이 되지 않고 스크롤에 의존해야하는 게
         // 불편 … 자동으로 노드의 높이도 조절되도록」.
         (GraphEditorView graph, AuthoringSession session) = Show();

@@ -69,6 +69,12 @@ public sealed partial class ProjectEditor
     public Func<(double Width, double WritingHeight)>? NewCardSize { get; set; }
 
     /// <summary>
+    /// 새 카드를 기본 크기로 고정한 채 세울 쪽(가로 · 세로)을 대는 곳(2026-12-14 소유자) — 앱이 그 PC의 설정 「[대본] 카드 기본 크기」의 가로 고정 · 세로 고정을 댄다.
+    /// 둘 다 거짓이거나 없으면 고정하지 않고 선다(그 전과 같다).
+    /// </summary>
+    public Func<(bool Width, bool Height)>? NewCardPin { get; set; }
+
+    /// <summary>
     /// 새로 잇는 선의 꼴을 대는 곳 — 앱이 그 PC의 설정 「선택지 선」(직각 · 곡선 · 직선)을 댄다(2026-11-23 소유자 — 「대본탭의 간선의 형태도, 설정에서 직선,
     /// 곡선, 직각 중에 기본 생성을 선택할 수 있게」). 선택지 길(<see cref="AddEdge"/>)과 분기 선(분기 추가 · 분기점 잇기)이 <b>생길 때</b> 그 꼴을 적는다 —
     /// 이미 있는 선은 그대로다. 직각(기본 · <see cref="EdgeShape.IsDefault"/>)이면 적지 않는다. 없으면 직각이다.
@@ -598,8 +604,10 @@ public sealed partial class ProjectEditor
             return;
         }
 
-        // 가로만 고정한 카드의 높이만 바꿨다 — 고정한 폭은 그대로라 고정도 그대로다(2026-11-26).
-        bool keepsPin = node.Layout is { PinnedToBase: true, PinnedWidthOnly: true } && node.Layout.Width == width;
+        // 한쪽만 고정한 카드의 고정하지 않은 쪽만 바꿨다 — 고정한 쪽은 그대로라 고정도 그대로다(가로만 2026-11-26 · 세로만 2026-12-14).
+        bool keepsPin = node.Layout.PinnedToBase && (node.Layout.PinnedWidthOnly || node.Layout.PinnedHeightOnly) &&
+                        (!node.Layout.PinsWidth || node.Layout.Width == width) &&
+                        (!node.Layout.PinsHeight || node.Layout.WritingHeight == writingHeight);
 
         if (node.Layout.Width == width && node.Layout.WritingHeight == writingHeight &&
             (fitWidth ?? node.Layout.FitWidth) == node.Layout.FitWidth &&
@@ -628,11 +636,17 @@ public sealed partial class ProjectEditor
     /// <b>카드를 기본 크기로 고정한다</b>(<see cref="NodeLayout.PinnedToBase"/> · 2026-11-25 소유자) — 지금 크기를 풀면 돌아갈 크기로 적어 두고 카드를
     /// <paramref name="width"/> · <paramref name="writingHeight"/>(앱이 대는 그 PC의 기본 크기 · <c>null</c>이면 가장 작은 크기)로 둔다. 글 맞춤은 켜진 채 쉰다.
     /// <paramref name="widthOnly"/>면 폭만 고정한다(<see cref="NodeLayout.PinnedWidthOnly"/> · 2026-11-26) — 높이는 그대로 두고(<paramref name="writingHeight"/>는
-    /// 읽지 않는다) 세로 글 맞춤은 쉬지 않는다.
+    /// 읽지 않는다) 세로 글 맞춤은 쉬지 않는다. <paramref name="heightOnly"/>면 그 반대로 높이만 고정한다(<see cref="NodeLayout.PinnedHeightOnly"/> · 2026-12-14 —
+    /// <paramref name="width"/>는 읽지 않고 가로 글 맞춤은 쉬지 않는다). 둘을 함께 줄 수는 없다.
     /// 되돌리기 한 칸. 없는 노드거나 이미 기본 크기로 고정했으면 아무것도 적지 않는다.
     /// </summary>
-    public void PinToBaseSize(string nodeId, double? width, double? writingHeight, bool widthOnly = false)
+    public void PinToBaseSize(string nodeId, double? width, double? writingHeight, bool widthOnly = false, bool heightOnly = false)
     {
+        if (widthOnly && heightOnly)
+        {
+            throw new ArgumentException(Msg.Edit_PinWidthOnlyAndHeightOnly, nameof(heightOnly));
+        }
+
         if (Project.FindNode(nodeId) is not { } node || node.Layout.PinnedToBase)
         {
             return;
@@ -640,8 +654,11 @@ public sealed partial class ProjectEditor
 
         Mutate(ProjectChangeKind.Layout, () =>
         {
-            node.Layout.UnpinnedWidth = node.Layout.Width;
-            node.Layout.Width = width;
+            if (!heightOnly)
+            {
+                node.Layout.UnpinnedWidth = node.Layout.Width;
+                node.Layout.Width = width;
+            }
 
             if (!widthOnly)
             {
@@ -651,6 +668,7 @@ public sealed partial class ProjectEditor
 
             node.Layout.PinnedToBase = true;
             node.Layout.PinnedWidthOnly = widthOnly;
+            node.Layout.PinnedHeightOnly = heightOnly;
         }, nodeId);
     }
 
@@ -667,7 +685,10 @@ public sealed partial class ProjectEditor
 
         Mutate(ProjectChangeKind.Layout, () =>
         {
-            node.Layout.Width = node.Layout.UnpinnedWidth;
+            if (!node.Layout.PinnedHeightOnly)
+            {
+                node.Layout.Width = node.Layout.UnpinnedWidth;   // 세로만 고정했으면 폭은 고정한 적이 없다 — 그대로
+            }
 
             if (!node.Layout.PinnedWidthOnly)
             {
@@ -682,11 +703,15 @@ public sealed partial class ProjectEditor
     {
         layout.PinnedToBase = false;
         layout.PinnedWidthOnly = false;
+        layout.PinnedHeightOnly = false;
         layout.UnpinnedWidth = null;
         layout.UnpinnedWritingHeight = null;
     }
 
-    /// <summary>새 카드의 자리와 크기 — 세로 글 맞춤만 켜고, 크기는 <see cref="NewCardSize"/>(가장 작은 크기와 같은 쪽은 적지 않는다).</summary>
+    /// <summary>
+    /// 새 카드의 자리와 크기 — 세로 글 맞춤만 켜고, 크기는 <see cref="NewCardSize"/>(판의 기본과 같은 쪽은 적지 않는다). <see cref="NewCardPin"/>이 고르는 쪽은
+    /// 기본 크기로 고정한 채로 선다(2026-12-14) — 풀면 돌아갈 크기도 그 크기다(풀면 그 자리에서 켜 둔 맞춤이 맞춘다).
+    /// </summary>
     private NodeLayout NewLayout(double x, double y)
     {
         // 세로 글 맞춤만 켜고 선다(2026-11-25 소유자 — 새 카드는 「세로만 켜짐」) — 쓰는 대로 아래로 늘고, 폭은 처음 폭이다.
@@ -695,7 +720,19 @@ public sealed partial class ProjectEditor
         if (NewCardSize?.Invoke() is { } size)
         {
             layout.Width = size.Width > BoardSize.CardWidth ? size.Width : null;
-            layout.WritingHeight = size.WritingHeight > BoardSize.CardWritingHeight ? size.WritingHeight : null;
+            // 기본 높이(88)와 다르면 적는다 — 그보다 낮은 기본 크기도 있다(가장 작은 높이 28 · 2026-12-14).
+            layout.WritingHeight = Math.Abs(size.WritingHeight - BoardSize.CardWritingHeight) >= 0.5 ? size.WritingHeight : null;
+        }
+
+        // 설정 「[대본] 카드 기본 크기」에서 가로 · 세로 고정을 고른 쪽은 기본 크기로 고정한 채로 선다(2026-12-14 소유자 — 「체크하면 새로운 카드를 만들 때 …
+        // 자동으로 세팅되어 있도록」). 고정한 쪽의 글 맞춤은 켜진 채 쉰다.
+        if (NewCardPin?.Invoke() is { } pin && (pin.Width || pin.Height))
+        {
+            layout.PinnedToBase = true;
+            layout.PinnedWidthOnly = pin.Width && !pin.Height;
+            layout.PinnedHeightOnly = pin.Height && !pin.Width;
+            layout.UnpinnedWidth = pin.Width ? layout.Width : null;
+            layout.UnpinnedWritingHeight = pin.Height ? layout.WritingHeight : null;
         }
 
         return layout;
@@ -727,16 +764,22 @@ public sealed partial class ProjectEditor
     /// </summary>
     public void FitNodeSize(string nodeId, double? width, double? writingHeight)
     {
-        // 기본 크기로 고정한 카드의 맞춤은 쉰다 — 크기는 고정할 때의 기본 크기 그대로다(2026-11-25). 가로만 고정했으면 폭만 그대로 두고 높이는 맞춘다(2026-11-26).
+        // 기본 크기로 고정한 카드의 맞춤은 쉰다 — 크기는 고정할 때의 기본 크기 그대로다(2026-11-25). 가로만 고정했으면 폭만 그대로 두고 높이는 맞추고(2026-11-26),
+        // 세로만 고정했으면 높이만 그대로 두고 폭은 맞춘다(2026-12-14).
         if (Project.FindNode(nodeId) is not { } node ||
-            node.Layout is { PinnedToBase: true, PinnedWidthOnly: false })
+            (node.Layout.PinsWidth && node.Layout.PinsHeight))
         {
             return;
         }
 
-        if (node.Layout.PinnedToBase)
+        if (node.Layout.PinsWidth)
         {
             width = node.Layout.Width;
+        }
+
+        if (node.Layout.PinsHeight)
+        {
+            writingHeight = node.Layout.WritingHeight;
         }
 
         if (node.Layout.Width == width && node.Layout.WritingHeight == writingHeight)

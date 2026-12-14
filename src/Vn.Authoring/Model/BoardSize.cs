@@ -23,8 +23,14 @@ public sealed record BoardSize(double Width, double Height)
     /// </summary>
     public const double CardWidth = 210;
 
-    /// <summary>카드 글 칸의 기본 높이.</summary>
+    /// <summary>카드 글 칸의 기본 높이 — 높이를 적지 않은 카드(<see cref="NodeLayout.WritingHeight"/>가 null)가 이 높이로 선다.</summary>
     public const double CardWritingHeight = 88;
+
+    /// <summary>
+    /// 카드 글 칸의 가장 작은 높이 — 손잡이 · 글 맞춤이 줄일 수 있는 끝(2026-12-14 소유자 — 「글 칸 높이가 현재 88이 최소크기인데 … 28까지도 줄여졌으면」 ·
+    /// ⛔ 그 전에는 기본 높이 88이 곧 가장 작은 높이였다). 기본 높이보다 낮은 카드는 그 높이를 적는다. 판의 자리는 기본 높이만큼은 늘 잡는다(<see cref="CardHeight"/>).
+    /// </summary>
+    public const double MinCardWritingHeight = 28;
 
     /// <summary>카드 하나가 세로로 차지하는 기본 자리(글 칸이 기본 높이일 때 — 머리 · 아래 선택지 칸 포함 · 자리를 넉넉히 잡는 값이다).</summary>
     public const double CardHeight = 240;

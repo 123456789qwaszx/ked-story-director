@@ -942,7 +942,7 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
     <value>Pin to base size</value>
   </data>
   <data name="Board_BasePinTip" xml:space="preserve">
-    <value>Pin to base size — sets the card to the base size ({0} × {1}) and pauses fitting (it keeps that size as you write). Double-clicking the empty part of the header does the same. Set the base size and whether to pin only the width in [⚙ Settings] “[Script] Card base size”.</value>
+    <value>Pin to base size — sets the card to the base size ({0} × {1}) and pauses fitting (it keeps that size as you write). Double-clicking the empty part of the header does the same. Set the base size and which sides (width · height) to pin in [⚙ Settings] “[Script] Card base size”.</value>
   </data>
   <data name="Board_BasePinnedClickToUnpin" xml:space="preserve">
     <value>Pinned to base size — click to unpin: the card returns to its size before pinning and any fit that’s on fits again (or double-click the empty part of the header).</value>
@@ -2973,26 +2973,42 @@ Chapters · scenes · episodes are added, deleted and edited in the [Script] tab
   </data>
   <data name="Settings_BaseSizeGuide" xml:space="preserve">
     <value>The size cards return to. Where it is used:
-• Pin to base size — click the button at the right end of a card’s title row, left of the fit buttons (↔ · ↕), or double-click the empty part of the card’s header: the card returns to this size and fitting pauses (it keeps this size as you write). Click again to unpin: the card returns to its size before pinning and any fit that’s on fits again. With “Pin only the width to base size” below on, only the width goes to this width and only Fit width pauses — Fit height keeps fitting the writing box height.
+• Pin to base size — click the button at the right end of a card’s title row, left of the fit buttons (↔ · ↕), or double-click the empty part of the card’s header: the card returns to this size and fitting pauses (it keeps this size as you write). Click again to unpin: the card returns to its size before pinning and any fit that’s on fits again. Choose width and height separately in “Sides to pin to base size” below — width only sets just the width to this width and pauses only Fit width (Fit height keeps fitting the writing box height); height only is the reverse. With neither chosen, the button pins both.
+• Pinned new cards — new cards start pinned to base size on the sides chosen in “Sides to pin to base size” (the button on). With neither chosen, new cards start unpinned.
 • New cards — new cards are this size.
 • Double-clicking a resize handle — the side that handle controls (width · height) returns to this size.
 • The lower limit of fitting — with the checkbox below on, Fit width · Fit height never shrink a card below this size, even for short text.
 Changing it leaves existing cards as they are (cards with fitting on refit right away). Already pinned cards keep the way they were pinned.</value>
   </data>
-  <data name="Settings_PinWidthOnly" xml:space="preserve">
-    <value>Pin only the width to base size</value>
-  </data>
-  <data name="Settings_PinWidthOnlyTip" xml:space="preserve">
-    <value>When on, pinning a card to base size sets only its width to the base width and pauses only Fit width — on a card with Fit height on, the writing box height keeps fitting the text. When off, both width and height go to the base size and all fitting pauses. Applies to cards you pin from now on — already pinned cards keep the way they were pinned.</value>
-  </data>
   <data name="Board_BasePinWidthTip" xml:space="preserve">
-    <value>Pin to base size (width only) — sets the card’s width to the base width ({0}) and pauses Fit width. Fit height keeps fitting the writing box height. Double-clicking the empty part of the header does the same. Set the base size and whether to pin only the width in [⚙ Settings] “[Script] Card base size”.</value>
+    <value>Pin to base size (width only) — sets the card’s width to the base width ({0}) and pauses Fit width. Fit height keeps fitting the writing box height. Double-clicking the empty part of the header does the same. Set the base size and which sides (width · height) to pin in [⚙ Settings] “[Script] Card base size”.</value>
   </data>
   <data name="Board_BasePinnedWidthClickToUnpin" xml:space="preserve">
     <value>Width pinned to the base width — click to unpin: the card returns to its width before pinning and Fit width, if on, fits again (or double-click the empty part of the header).</value>
   </data>
   <data name="Board_BasePinnedWidthCard" xml:space="preserve">
     <value>Pinned the card’s width to the base width ({0}) — Fit width is paused; Fit height keeps working. Undo (Ctrl+Z) brings it back.</value>
+  </data>
+  <data name="Settings_PinBaseAxes" xml:space="preserve">
+    <value>Sides to pin to base size</value>
+  </data>
+  <data name="Settings_PinBaseWidth" xml:space="preserve">
+    <value>Pin width</value>
+  </data>
+  <data name="Settings_PinBaseHeight" xml:space="preserve">
+    <value>Pin height</value>
+  </data>
+  <data name="Settings_PinBaseAxesTip" xml:space="preserve">
+    <value>Pins the chosen sides to base size — a card’s [Pin to base size] button pins only those sides (pausing only their fit), and new cards start pinned on those sides. Width only pins just the width, height only just the writing box height, both pins both. With neither chosen, new cards start unpinned and the button pins both. Applies to cards you pin or create from now on — already pinned cards keep the way they were pinned.</value>
+  </data>
+  <data name="Board_BasePinHeightTip" xml:space="preserve">
+    <value>Pin to base size (height only) — sets the card’s writing box height to the base height ({1}) and pauses Fit height. Fit width keeps fitting the width. Double-clicking the empty part of the header does the same. Set the base size and which sides (width · height) to pin in [⚙ Settings] “[Script] Card base size”.</value>
+  </data>
+  <data name="Board_BasePinnedHeightClickToUnpin" xml:space="preserve">
+    <value>Height pinned to the base height — click to unpin: the card returns to its height before pinning and Fit height, if on, fits again (or double-click the empty part of the header).</value>
+  </data>
+  <data name="Board_BasePinnedHeightCard" xml:space="preserve">
+    <value>Pinned the card’s writing box height to the base height ({0}) — Fit height is paused; Fit width keeps working. Undo (Ctrl+Z) brings it back.</value>
   </data>
   <data name="Board_DragNowWriteLaterTip" xml:space="preserve">
     <value>Drag onto an episode card in the same chapter to connect a choice without text — you can write the text afterwards. Click to write it now.</value>

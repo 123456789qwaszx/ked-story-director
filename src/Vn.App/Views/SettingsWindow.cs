@@ -302,10 +302,13 @@ internal sealed class SettingsWindow : Window
         FitKeepsSizeCheck = new CheckBox { Content = Ui.Settings_FitKeepsBaseSize, FontSize = Skin.Font(12) };
         ToolTip.SetTip(FitKeepsSizeCheck, string.Format(Ui.Settings_FitKeepsBaseSizeTip, CardDefaults.MinWidth, CardDefaults.MinWritingHeight));
 
-        // 기본 크기로 고정할 때 가로만(2026-11-26 소유자 — 「가로만 활성으로 … 가로영역은 기본크기로 두되, 세로는 세로글 맞춤을 둘 수 있도록」). 누르는 즉시 —
-        // 다음에 고정하는 카드부터 따른다.
-        PinWidthOnlyCheck = new CheckBox { Content = Ui.Settings_PinWidthOnly, FontSize = Skin.Font(12) };
-        ToolTip.SetTip(PinWidthOnlyCheck, Ui.Settings_PinWidthOnlyTip);
+        // 기본 크기로 고정할 쪽 — 가로 · 세로를 따로(2026-12-14 소유자 — 「가로만 고정한다가 … 진짜 헷갈리고 … 가로, 세로 개별로 체크박스를 둔 뒤에 그걸 체크하면 새로운
+        // 카드를 만들 때 … 자동으로 세팅되어 있도록」 · ⛔ 그 전에는 「기본 크기로 고정할 때 가로만 고정한다」 하나). 고른 쪽은 고정 단추가 묶고 새 카드도 그쪽을 고정한
+        // 채로 선다. 누르는 즉시 — 다음에 고정하는 · 만드는 카드부터 따른다.
+        PinWidthCheck = new CheckBox { Content = Ui.Settings_PinBaseWidth, FontSize = Skin.Font(12) };
+        PinHeightCheck = new CheckBox { Content = Ui.Settings_PinBaseHeight, FontSize = Skin.Font(12) };
+        ToolTip.SetTip(PinWidthCheck, Ui.Settings_PinBaseAxesTip);
+        ToolTip.SetTip(PinHeightCheck, Ui.Settings_PinBaseAxesTip);
         BaseSizeDefaultButton = new Button
         {
             Content = string.Format(Ui.Settings_ResetBaseSize, CardDefaults.DefaultWidth, CardDefaults.DefaultWritingHeight),
@@ -315,13 +318,8 @@ internal sealed class SettingsWindow : Window
         BaseWidthBox.ValueChanged += (_, _) => OnBaseSizeEdited();
         BaseHeightBox.ValueChanged += (_, _) => OnBaseSizeEdited();
         FitKeepsSizeCheck.IsCheckedChanged += (_, _) => OnBaseSizeEdited();
-        PinWidthOnlyCheck.IsCheckedChanged += (_, _) =>
-        {
-            if (!_fillingBaseSize)
-            {
-                UiGuard.Run(_session, Ui.Settings_PinWidthOnly, () => CardDefaults.SetPinsWidthOnly(PinWidthOnlyCheck.IsChecked == true));
-            }
-        };
+        PinWidthCheck.IsCheckedChanged += (_, _) => OnPinAxesEdited();
+        PinHeightCheck.IsCheckedChanged += (_, _) => OnPinAxesEdited();
         BaseSizeDefaultButton.Click += (_, _) => UiGuard.Run(_session, Ui.Settings_CardBaseSize, () =>
         {
             CardDefaults.Reset();
@@ -530,8 +528,11 @@ internal sealed class SettingsWindow : Window
     /// <summary>「[대본] 카드 기본 크기」의 「글 맞춤이 이 크기보다 작게 줄이지 않는다」.</summary>
     internal CheckBox FitKeepsSizeCheck { get; }
 
-    /// <summary>「[대본] 카드 기본 크기」의 「기본 크기로 고정할 때 가로만 고정한다」(<see cref="CardDefaults.PinsWidthOnly"/>).</summary>
-    internal CheckBox PinWidthOnlyCheck { get; }
+    /// <summary>「[대본] 카드 기본 크기」의 「가로 고정」(<see cref="CardDefaults.PinsWidth"/>).</summary>
+    internal CheckBox PinWidthCheck { get; }
+
+    /// <summary>「[대본] 카드 기본 크기」의 「세로 고정」(<see cref="CardDefaults.PinsHeight"/>).</summary>
+    internal CheckBox PinHeightCheck { get; }
 
     internal Button BaseSizeDefaultButton { get; }
 
@@ -1128,7 +1129,17 @@ internal sealed class SettingsWindow : Window
             {
                 BaseSizeGuide,
                 grid,
-                PinWidthOnlyCheck,
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 12,
+                    Children =
+                    {
+                        new TextBlock { Text = Ui.Settings_PinBaseAxes, FontSize = Skin.Font(12), VerticalAlignment = VerticalAlignment.Center },
+                        PinWidthCheck,
+                        PinHeightCheck
+                    }
+                },
                 FitKeepsSizeCheck,
                 BaseSizeDefaultButton
             }
@@ -1160,7 +1171,8 @@ internal sealed class SettingsWindow : Window
             BaseWidthBox.Value = (decimal)CardDefaults.Width;
             BaseHeightBox.Value = (decimal)CardDefaults.WritingHeight;
             FitKeepsSizeCheck.IsChecked = CardDefaults.FitKeepsSize;
-            PinWidthOnlyCheck.IsChecked = CardDefaults.PinsWidthOnly;
+            PinWidthCheck.IsChecked = CardDefaults.PinsWidth;
+            PinHeightCheck.IsChecked = CardDefaults.PinsHeight;
         }
         finally
         {
@@ -1169,6 +1181,18 @@ internal sealed class SettingsWindow : Window
     }
 
     private bool _fillingBaseSize;
+
+    /// <summary>「가로 고정」 · 「세로 고정」을 고쳤다 — 둘을 함께 넣는다.</summary>
+    private void OnPinAxesEdited()
+    {
+        if (_fillingBaseSize)
+        {
+            return;
+        }
+
+        UiGuard.Run(_session, Ui.Settings_PinBaseAxes, () =>
+            CardDefaults.SetPinAxes(PinWidthCheck.IsChecked == true, PinHeightCheck.IsChecked == true));
+    }
 
     /// <summary>「[대본] 카드 기본 크기」의 칸 하나를 고쳤다 — 셋을 함께 넣는다(범위 밖은 끝으로 당겨진다). 비운 숫자 칸은 기본값이다.</summary>
     private void OnBaseSizeEdited()

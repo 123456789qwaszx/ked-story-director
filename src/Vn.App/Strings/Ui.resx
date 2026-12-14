@@ -1249,7 +1249,7 @@
     <comment>GraphEditorView.axaml.cs</comment>
   </data>
   <data name="Board_BasePinTip" xml:space="preserve">
-    <value>기본 크기로 고정 — 카드를 기본 크기({0} × {1})로 두고 글 맞춤을 쉽니다(글을 더 써도 크기가 그대로입니다). 머리의 빈 곳을 두 번 눌러도 됩니다. 기본 크기와 가로만 고정할지는 [⚙ 설정] 「[대본] 카드 기본 크기」에서 정합니다.</value>
+    <value>기본 크기로 고정 — 카드를 기본 크기({0} × {1})로 두고 글 맞춤을 쉽니다(글을 더 써도 크기가 그대로입니다). 머리의 빈 곳을 두 번 눌러도 됩니다. 기본 크기와 어느 쪽(가로 · 세로)을 고정할지는 [⚙ 설정] 「[대본] 카드 기본 크기」에서 정합니다.</value>
     <comment>GraphEditorView.axaml.cs</comment>
   </data>
   <data name="Board_BasePinnedClickToUnpin" xml:space="preserve">
@@ -3952,23 +3952,16 @@
   </data>
   <data name="Settings_BaseSizeGuide" xml:space="preserve">
     <value>카드가 돌아가 서는 크기입니다. 이 크기가 쓰이는 곳:
-• 기본 크기로 고정 — 카드 제목 줄 오른쪽 끝, 글 맞춤 단추(↔ · ↕) 왼쪽의 단추를 누르거나 카드 머리의 빈 곳을 두 번 누르면, 카드가 이 크기로 돌아가고 글 맞춤을 쉽니다(글을 더 써도 크기가 그대로입니다). 한 번 더 누르면 고정을 풀고, 고정하기 전 크기로 돌아가 켜 둔 글 맞춤이 다시 맞춥니다. 아래 「기본 크기로 고정할 때 가로만 고정한다」를 켜면 폭만 이 폭으로 두고 가로 글 맞춤만 쉽니다 — 세로 글 맞춤은 계속 글 칸 높이를 맞춥니다.
+• 기본 크기로 고정 — 카드 제목 줄 오른쪽 끝, 글 맞춤 단추(↔ · ↕) 왼쪽의 단추를 누르거나 카드 머리의 빈 곳을 두 번 누르면, 카드가 이 크기로 돌아가고 글 맞춤을 쉽니다(글을 더 써도 크기가 그대로입니다). 한 번 더 누르면 고정을 풀고, 고정하기 전 크기로 돌아가 켜 둔 글 맞춤이 다시 맞춥니다. 아래 「기본 크기로 고정할 쪽」에서 가로 · 세로를 따로 고릅니다 — 가로만 고르면 폭만 이 폭으로 두고 가로 글 맞춤만 쉬며(세로 글 맞춤은 계속 글 칸 높이를 맞춥니다), 세로만 고르면 그 반대입니다. 둘 다 고르지 않으면 단추는 가로 · 세로 모두 고정합니다.
+• 새 카드 고정 — 「기본 크기로 고정할 쪽」에서 고른 쪽은 새 카드가 기본 크기로 고정한 채로 섭니다(단추가 켜진 채). 둘 다 고르지 않으면 새 카드는 풀린 채로 섭니다.
 • 새 카드 — 새로 만드는 카드가 이 크기로 섭니다.
 • 크기 손잡이 두 번 누르기 — 그 손잡이가 맡은 쪽(폭 · 높이)이 이 크기로 돌아갑니다.
 • 글 맞춤의 아래 끝 — 아래 체크가 켜져 있으면 가로 · 세로 글 맞춤이 글이 짧아도 카드를 이 크기보다 작게 줄이지 않습니다.
 바꿔도 서 있는 카드의 크기는 그대로입니다(글 맞춤이 켜진 카드는 곧바로 다시 맞춥니다). 이미 고정한 카드는 고정할 때의 방식 그대로입니다.</value>
     <comment>SettingsWindow.cs</comment>
   </data>
-  <data name="Settings_PinWidthOnly" xml:space="preserve">
-    <value>기본 크기로 고정할 때 가로만 고정한다</value>
-    <comment>SettingsWindow.cs</comment>
-  </data>
-  <data name="Settings_PinWidthOnlyTip" xml:space="preserve">
-    <value>켜면 카드를 기본 크기로 고정할 때 폭만 기본 폭으로 두고 가로 글 맞춤만 쉽니다 — 세로 글 맞춤이 켜진 카드는 글 칸 높이가 계속 글에 맞습니다. 끄면 가로 · 세로 모두 기본 크기로 두고 글 맞춤을 모두 쉽니다. 다음에 고정하는 카드부터 따릅니다 — 이미 고정한 카드는 고정할 때의 방식 그대로입니다.</value>
-    <comment>SettingsWindow.cs</comment>
-  </data>
   <data name="Board_BasePinWidthTip" xml:space="preserve">
-    <value>기본 크기로 고정(가로만) — 카드의 폭을 기본 폭({0})으로 두고 가로 글 맞춤을 쉽니다. 세로 글 맞춤은 그대로 글 칸 높이를 맞춥니다. 머리의 빈 곳을 두 번 눌러도 됩니다. 기본 크기와 가로만 고정할지는 [⚙ 설정] 「[대본] 카드 기본 크기」에서 정합니다.</value>
+    <value>기본 크기로 고정(가로만) — 카드의 폭을 기본 폭({0})으로 두고 가로 글 맞춤을 쉽니다. 세로 글 맞춤은 그대로 글 칸 높이를 맞춥니다. 머리의 빈 곳을 두 번 눌러도 됩니다. 기본 크기와 어느 쪽(가로 · 세로)을 고정할지는 [⚙ 설정] 「[대본] 카드 기본 크기」에서 정합니다.</value>
     <comment>SettingsWindow.cs</comment>
   </data>
   <data name="Board_BasePinnedWidthClickToUnpin" xml:space="preserve">
@@ -3978,6 +3971,34 @@
   <data name="Board_BasePinnedWidthCard" xml:space="preserve">
     <value>카드의 폭을 기본 폭({0})으로 고정했습니다 — 가로 글 맞춤은 쉬고 세로 글 맞춤은 그대로입니다. 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
     <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Settings_PinBaseAxes" xml:space="preserve">
+    <value>기본 크기로 고정할 쪽</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Settings_PinBaseWidth" xml:space="preserve">
+    <value>가로 고정</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Settings_PinBaseHeight" xml:space="preserve">
+    <value>세로 고정</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Settings_PinBaseAxesTip" xml:space="preserve">
+    <value>고른 쪽을 기본 크기로 고정합니다 — 카드의 [기본 크기로 고정] 단추가 그쪽만 묶고(그쪽 글 맞춤만 쉽니다), 새 카드도 그쪽을 고정한 채로 섭니다. 가로만 고르면 폭만, 세로만 고르면 글 칸 높이만, 둘 다 고르면 둘 다입니다. 둘 다 고르지 않으면 새 카드는 풀린 채로 서고 단추는 둘 다 고정합니다. 다음에 고정하는 · 만드는 카드부터 따릅니다 — 이미 고정한 카드는 고정할 때의 방식 그대로입니다.</value>
+    <comment>SettingsWindow.cs</comment>
+  </data>
+  <data name="Board_BasePinHeightTip" xml:space="preserve">
+    <value>기본 크기로 고정(세로만) — 카드의 글 칸 높이를 기본 높이({1})로 두고 세로 글 맞춤을 쉽니다. 가로 글 맞춤은 그대로 폭을 맞춥니다. 머리의 빈 곳을 두 번 눌러도 됩니다. 기본 크기와 어느 쪽(가로 · 세로)을 고정할지는 [⚙ 설정] 「[대본] 카드 기본 크기」에서 정합니다.</value>
+    <comment>GraphEditorView.axaml.cs</comment>
+  </data>
+  <data name="Board_BasePinnedHeightClickToUnpin" xml:space="preserve">
+    <value>세로를 기본 높이로 고정했습니다 — 누르면 고정을 풀고, 고정하기 전 높이로 돌아가 켜 둔 세로 글 맞춤이 다시 맞춥니다(머리의 빈 곳을 두 번 눌러도 됩니다).</value>
+    <comment>GraphEditorView.axaml.cs</comment>
+  </data>
+  <data name="Board_BasePinnedHeightCard" xml:space="preserve">
+    <value>카드의 글 칸 높이를 기본 높이({0})로 고정했습니다 — 세로 글 맞춤은 쉬고 가로 글 맞춤은 그대로입니다. 되돌리기(Ctrl+Z)로 돌아옵니다.</value>
+    <comment>GraphEditorView.axaml.cs</comment>
   </data>
   <data name="Board_DragNowWriteLaterTip" xml:space="preserve">
     <value>끌어서 같은 챕터의 에피소드 카드에 놓으면 문구가 빈 선택지로 잇습니다 — 문구는 이은 뒤에 적어도 됩니다. 누르면 문구 칸이 열립니다.</value>

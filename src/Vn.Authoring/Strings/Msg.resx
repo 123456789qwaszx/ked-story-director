@@ -1847,6 +1847,18 @@
   <data name="File_PinnedWidthOnlyWithoutPinnedToBase" xml:space="preserve">
     <value>노드 '{0}'은 기본 크기로 고정하지 않았는데 가로만 고정했다(layout.pinnedWidthOnly)고 적혀 있습니다.</value>
   </data>
+  <data name="File_LayoutPinnedHeightOnlyOfNode" xml:space="preserve">
+    <value>노드 '{0}'의 layout.pinnedHeightOnly</value>
+  </data>
+  <data name="File_PinnedHeightOnlyWithoutPinnedToBase" xml:space="preserve">
+    <value>노드 '{0}'은 기본 크기로 고정하지 않았는데 세로만 고정했다(layout.pinnedHeightOnly)고 적혀 있습니다.</value>
+  </data>
+  <data name="File_PinnedWidthOnlyAndHeightOnly" xml:space="preserve">
+    <value>노드 '{0}'에 가로만 고정(layout.pinnedWidthOnly)과 세로만 고정(layout.pinnedHeightOnly)이 함께 적혀 있습니다 — 둘 다 고정한 카드는 둘 다 적지 않습니다.</value>
+  </data>
+  <data name="Edit_PinWidthOnlyAndHeightOnly" xml:space="preserve">
+    <value>가로만 · 세로만을 함께 고정할 수는 없습니다 — 둘 다 고정하려면 둘 다 거짓으로 줍니다.</value>
+  </data>
   <data name="Edit_ChapterStartIsAlwaysEntrance" xml:space="preserve">
     <value> 챕터 시작 에피소드는 늘 그 장면의 입구라서, 이미 시작점이 있는 장면으로는 옮길 수 없습니다(장면은 한 자리에서만 시작해야 합니다 — 롤백이 되돌아가고 이어하기가 재개하는 자리).</value>
     <comment>SceneMoveGuard.cs</comment>

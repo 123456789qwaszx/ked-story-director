@@ -50,6 +50,19 @@ public sealed class NodeLayout
     /// </summary>
     public bool PinnedWidthOnly { get; set; }
 
+    /// <summary>
+    /// <b>세로만 고정했다</b>(2026-12-14 소유자 — 「가로, 세로 개별로 체크박스를 둔 뒤에」) — <see cref="PinnedWidthOnly"/>의 짝. 기본 크기로 고정한 동안만 뜻이 있다.
+    /// 글 칸 높이만 기본 높이로 두고 세로 글 맞춤만 쉰다 — 폭은 고정하지 않아 가로 글 맞춤이 그대로 맞춘다(풀어도 폭은 그대로다). 둘 다 꺼져 있으면 가로 · 세로
+    /// 모두 고정한 것이고, 둘 다 켜져 있을 수는 없다.
+    /// </summary>
+    public bool PinnedHeightOnly { get; set; }
+
+    /// <summary>폭을 기본 폭으로 고정했는가 — 가로 · 세로 모두 또는 가로만.</summary>
+    public bool PinsWidth => PinnedToBase && !PinnedHeightOnly;
+
+    /// <summary>글 칸 높이를 기본 높이로 고정했는가 — 가로 · 세로 모두 또는 세로만.</summary>
+    public bool PinsHeight => PinnedToBase && !PinnedWidthOnly;
+
     /// <summary>기본 크기 고정을 풀면 돌아갈 카드 폭 — 기본 크기로 고정한 동안만 뜻이 있다(<c>null</c>이면 판의 가장 작은 폭).</summary>
     public double? UnpinnedWidth { get; set; }
 

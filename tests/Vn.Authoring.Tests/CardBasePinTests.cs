@@ -149,6 +149,120 @@ public sealed class CardBasePinTests
     }
 
     [Fact]
+    public void 세로만_고정하면_높이만_기본_높이로_두고_폭은_가로_맞춤이_맡는다()
+    {
+        // 2026-12-14 소유자 — 「가로, 세로 개별로 체크박스를 둔 뒤에」. 가로만 고정의 짝이다.
+        var sample = new Sample();
+        string id = sample.Dialogue.Id;
+        sample.Editor.SetNodeFit(id, fitWidth: true, fitHeight: true);
+        sample.Editor.ResizeNode(id, 480, 300);
+        sample.Editor.PinToBaseSize(id, 320, 160, heightOnly: true);
+
+        NodeLayout layout = sample.Project.FindNode(id)!.Layout;
+        Assert.True(layout.PinnedToBase);
+        Assert.True(layout.PinnedHeightOnly);
+        Assert.False(layout.PinnedWidthOnly);
+        Assert.Equal((false, true), (layout.PinsWidth, layout.PinsHeight));
+        Assert.Equal((480, 160), (layout.Width, layout.WritingHeight));   // 폭은 그대로
+        Assert.Null(layout.UnpinnedWidth);
+        Assert.Equal(300, layout.UnpinnedWritingHeight);
+
+        // 글 맞춤은 폭만 적는다 — 높이는 고정한 그대로.
+        sample.Editor.FitNodeSize(id, 900, 420);
+        Assert.Equal((900, 160), (layout.Width, layout.WritingHeight));
+
+        // 손잡이로 폭만 정해도 고정은 그대로다(높이를 건드리지 않았다).
+        sample.Editor.ResizeNode(id, 700, 160, fitWidth: false);
+        Assert.True(layout.PinnedToBase);
+        Assert.Equal((700, 160), (layout.Width, layout.WritingHeight));
+
+        // 풀면 높이만 돌아간다 — 폭은 고정한 적이 없다.
+        sample.Editor.UnpinBaseSize(id);
+        Assert.False(layout.PinnedToBase);
+        Assert.False(layout.PinnedHeightOnly);
+        Assert.Equal((700, 300), (layout.Width, layout.WritingHeight));
+
+        // 높이를 손으로 정하면 풀린다.
+        sample.Editor.PinToBaseSize(id, 320, 160, heightOnly: true);
+        sample.Editor.ResizeNode(id, 700, 250, fitHeight: false);
+        Assert.False(layout.PinnedToBase);
+        Assert.False(layout.PinnedHeightOnly);
+
+        // 가로만 · 세로만을 함께 줄 수는 없다.
+        Assert.Throws<ArgumentException>(() => sample.Editor.PinToBaseSize(id, 320, 160, widthOnly: true, heightOnly: true));
+    }
+
+    [Fact]
+    public void 세로만_고정은_파일에_적고_다시_읽으며_가로만과_함께_있으면_깨진_파일이다()
+    {
+        var sample = new Sample();
+        string id = sample.Dialogue.Id;
+        sample.Editor.ResizeNode(id, 480, 300);
+        sample.Editor.PinToBaseSize(id, 320, 160, heightOnly: true);
+
+        string json = ProjectSnapshotCodec.Encode(sample.Project);
+        Assert.Matches("\"pinnedHeightOnly\":\\s*true", json);
+        Assert.DoesNotContain("pinnedWidthOnly", json, StringComparison.Ordinal);
+        NodeLayout reloaded = ProjectSnapshotCodec.Decode(json).FindNode(id)!.Layout;
+        Assert.True(reloaded.PinnedToBase);
+        Assert.True(reloaded.PinnedHeightOnly);
+        Assert.Equal((480, 160), (reloaded.Width, reloaded.WritingHeight));
+
+        string both = System.Text.RegularExpressions.Regex.Replace(
+            json, "\"pinnedHeightOnly\":\\s*true", "\"pinnedHeightOnly\": true, \"pinnedWidthOnly\": true");
+        Assert.NotEqual(json, both);
+        Assert.ThrowsAny<Exception>(() => ProjectSnapshotCodec.Decode(both));
+
+        string unpinned = System.Text.RegularExpressions.Regex.Replace(json, "\"pinnedToBase\":\\s*true,?", string.Empty);
+        unpinned = System.Text.RegularExpressions.Regex.Replace(unpinned, "\"unpinnedWritingHeight\":\\s*300,?", string.Empty);
+        Assert.ThrowsAny<Exception>(() => ProjectSnapshotCodec.Decode(unpinned));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void 새_카드는_앱이_고른_쪽을_기본_크기로_고정한_채로_선다(bool width, bool height)
+    {
+        // 2026-12-14 소유자 — 「그걸 체크하면 새로운 카드를 만들 때 … 자동으로 세팅되어 있도록」. 풀면 돌아갈 크기는 그 처음 크기다.
+        var sample = new Sample();
+        sample.Editor.NewCardSize = () => (320, 160);
+        sample.Editor.NewCardPin = () => (width, height);
+
+        DialogueNode card = sample.Editor.AddDialogueNode(sample.File.Id, "본문", name: "새 카드");
+        NodeLayout made = card.Layout;
+
+        Assert.True(made.PinnedToBase);
+        Assert.Equal((width, height), (made.PinsWidth, made.PinsHeight));
+        Assert.Equal((320, 160), (made.Width, made.WritingHeight));
+        Assert.Equal(width ? 320d : (double?)null, made.UnpinnedWidth);
+        Assert.Equal(height ? 160d : (double?)null, made.UnpinnedWritingHeight);
+        Assert.True(made.FitHeight);   // 맞춤은 켜진 채(고정한 쪽은 쉰다)
+
+        // 파일로 오가도 같다.
+        NodeLayout reloaded = ProjectSnapshotCodec.Decode(ProjectSnapshotCodec.Encode(sample.Project)).FindNode(card.Id)!.Layout;
+        Assert.Equal((width, height), (reloaded.PinsWidth, reloaded.PinsHeight));
+
+        // 풀면 그 크기 그대로다.
+        sample.Editor.UnpinBaseSize(card.Id);
+        NodeLayout opened = sample.Project.FindNode(card.Id)!.Layout;
+        Assert.False(opened.PinnedToBase);
+        Assert.Equal((320, 160), (opened.Width, opened.WritingHeight));
+    }
+
+    [Fact]
+    public void 새_카드를_고정할_쪽이_없으면_풀린_채로_선다()
+    {
+        var sample = new Sample();
+        sample.Editor.NewCardPin = () => (false, false);
+
+        NodeLayout made = sample.Editor.AddDialogueNode(sample.File.Id, "본문", name: "새 카드").Layout;
+
+        Assert.False(made.PinnedToBase);
+        Assert.Null(made.UnpinnedWidth);
+    }
+
+    [Fact]
     public void 가로만_고정은_파일에_적고_다시_읽으며_고정하지_않은_카드에_있으면_깨진_파일이다()
     {
         var sample = new Sample();

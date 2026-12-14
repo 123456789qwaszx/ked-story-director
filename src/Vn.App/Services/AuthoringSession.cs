@@ -37,10 +37,14 @@ internal sealed class AuthoringSession
             NewCardWriterBase = () => Views.ScriptFont.CardBase,
             NewCardSize = () => (Views.CardDefaults.Width, Views.CardDefaults.WritingHeight),
 
+            // 설정 「[대본] 카드 기본 크기」에서 고른 쪽(가로 고정 · 세로 고정)은 새 카드가 기본 크기로 고정한 채로 선다(2026-12-14 소유자).
+            NewCardPin = () => Views.CardDefaults.NewCardPin,
+
             // 새로 잇는 선의 꼴은 그때의 설정 「기타」의 「선택지 선」(2026-11-23 소유자).
             NewLineShape = () => Views.BoardLines.Kind
         };
         WriterBaseFill.Fill(Editor.Project, Views.ScriptFont.CardBase);
+        EmptyCardFill.Fill(Editor.Project);
         ResetFileGraphState(Editor.Project);
         _savedSnapshot = ProjectSnapshotCodec.Encode(Editor.Project);
         Editor.Changed += OnEditorChanged;

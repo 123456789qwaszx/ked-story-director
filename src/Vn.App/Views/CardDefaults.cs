@@ -27,7 +27,7 @@ internal static class CardDefaults
     internal const double MinWidth = BoardSize.CardWidth;
 
     /// <summary>글 칸 높이의 가장 작은 값 — 판이 정한다(설정이 아니다).</summary>
-    internal const double MinWritingHeight = BoardSize.CardWritingHeight;
+    internal const double MinWritingHeight = BoardSize.MinCardWritingHeight;
 
     /// <summary>설정 창에서 고를 수 있는 기본 크기의 끝.</summary>
     internal const double MaxWidth = 1600;
@@ -56,28 +56,43 @@ internal static class CardDefaults
     /// <summary>바뀌었다 — 판이 켜진 글 맞춤을 다시 맞춘다.</summary>
     internal static event Action? Changed;
 
-    private static bool? _pinsWidthOnly;
+    private static (bool Width, bool Height)? _pinAxes;
+
+    private static (bool Width, bool Height) PinAxes => _pinAxes ??= AppSettingsService.LoadPinAxes();
 
     /// <summary>
-    /// <b>기본 크기로 고정할 때 가로만 고정한다</b>(2026-11-26 소유자 — 「가로만 활성으로 할 수 있도록 … 가로영역은 기본크기로 두되, 세로는 세로글 맞춤을 둘 수
-    /// 있도록」). 다음에 고정하는 카드부터 따른다 — 이미 고정한 카드는 고정할 때의 방식 그대로다(카드에 적힌다 · <see cref="Vn.Authoring.Model.NodeLayout.PinnedWidthOnly"/>).
-    /// 처음에는 켜져 있다(2026-12-04 · ⛔ 그 전에는 꺼져 가로 · 세로 모두).
+    /// <b>기본 크기로 가로를 고정한다</b>(설정 「[대본] 카드 기본 크기」의 「가로 고정」 · 2026-12-14 소유자 — 「가로, 세로 개별로 체크박스를 둔 뒤에 그걸 체크하면 새로운
+    /// 카드를 만들 때 … 자동으로 세팅되어 있도록」 · ⛔ 그 전에는 「기본 크기로 고정할 때 가로만 고정한다」 하나였다). 고른 쪽은 카드의 [기본 크기로 고정] 단추가
+    /// 묶고(<see cref="ButtonPin"/>), 새 카드도 그쪽을 고정한 채로 선다. 다음에 고정하는 · 만드는 카드부터 따른다 — 이미 고정한 카드는 고정할 때의 방식
+    /// 그대로다(카드에 적힌다 · <see cref="NodeLayout.PinnedWidthOnly"/> · <see cref="NodeLayout.PinnedHeightOnly"/>).
     /// </summary>
-    internal static bool PinsWidthOnly => _pinsWidthOnly ??= AppSettingsService.LoadPinWidthOnly();
+    internal static bool PinsWidth => PinAxes.Width;
+
+    /// <summary>기본 크기로 세로(글 칸 높이)를 고정한다 — <see cref="PinsWidth"/>의 짝(「세로 고정」).</summary>
+    internal static bool PinsHeight => PinAxes.Height;
+
+    /// <summary>
+    /// [기본 크기로 고정] 단추가 묶을 쪽 — 고른 쪽. 둘 다 고르지 않았으면 가로 · 세로 모두다(단추는 늘 무언가를 고정한다 — 고르지 않은 것은 「새 카드를 고정한 채
+    /// 세우지 않는다」는 뜻일 뿐이다).
+    /// </summary>
+    internal static (bool Width, bool Height) ButtonPin => PinsWidth || PinsHeight ? PinAxes : (true, true);
+
+    /// <summary>새 카드를 고정한 채 세울 쪽 — 고른 쪽 그대로(둘 다 아니면 고정하지 않는다).</summary>
+    internal static (bool Width, bool Height) NewCardPin => PinAxes;
 
     /// <summary>고정 방식이 바뀌었다 — 판이 고정 단추의 풍선을 다시 단다.</summary>
     internal static event Action? PinModeChanged;
 
     /// <summary>바꾸고 기억한다. 같으면 아무것도 하지 않는다.</summary>
-    internal static void SetPinsWidthOnly(bool widthOnly)
+    internal static void SetPinAxes(bool width, bool height)
     {
-        if (widthOnly == PinsWidthOnly)
+        if ((width, height) == PinAxes)
         {
             return;
         }
 
-        _pinsWidthOnly = widthOnly;
-        AppSettingsService.SavePinWidthOnly(widthOnly);
+        _pinAxes = (width, height);
+        AppSettingsService.SavePinAxes(width, height);
         PinModeChanged?.Invoke();
     }
 
@@ -112,19 +127,19 @@ internal static class CardDefaults
         public void Dispose() => undo();
     }
 
-    /// <summary>처음 값으로 — 480 × 160 · 글 맞춤이 기본 크기를 지킨다 · 가로만 고정한다.</summary>
+    /// <summary>처음 값으로 — 480 × 160 · 글 맞춤이 기본 크기를 지킨다 · 가로 · 세로 고정은 고르지 않는다(새 카드는 풀린 채로 서고, 단추는 둘 다 고정한다).</summary>
     internal static void Reset()
     {
         Set(DefaultWidth, DefaultWritingHeight, fitKeepsSize: true);
-        SetPinsWidthOnly(true);
+        SetPinAxes(width: false, height: false);
     }
 
-    /// <summary>시험의 손잡이 — 앱 설정에 적지 않고 그 동안만 고정 방식을 바꾼다.</summary>
-    internal static IDisposable PinWidthOnlyForTest(bool widthOnly)
+    /// <summary>시험의 손잡이 — 앱 설정에 적지 않고 그 동안만 고정할 쪽(가로 · 세로)을 바꾼다.</summary>
+    internal static IDisposable PinAxesForTest(bool width, bool height)
     {
-        bool before = PinsWidthOnly;
-        _pinsWidthOnly = widthOnly;
-        return new Unpin(() => _pinsWidthOnly = before);
+        (bool Width, bool Height) before = PinAxes;
+        _pinAxes = (width, height);
+        return new Unpin(() => _pinAxes = before);
     }
 
     private static (double Width, double WritingHeight, bool FitKeeps) Clamp((double Width, double WritingHeight, bool FitKeeps) value) => (

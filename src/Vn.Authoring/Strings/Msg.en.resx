@@ -1391,6 +1391,18 @@
   <data name="File_PinnedWidthOnlyWithoutPinnedToBase" xml:space="preserve">
     <value>Node '{0}' isn't pinned to base size, but it says only the width is pinned (layout.pinnedWidthOnly).</value>
   </data>
+  <data name="File_LayoutPinnedHeightOnlyOfNode" xml:space="preserve">
+    <value>layout.pinnedHeightOnly of node '{0}'</value>
+  </data>
+  <data name="File_PinnedHeightOnlyWithoutPinnedToBase" xml:space="preserve">
+    <value>Node '{0}' isn't pinned to base size, but it says only the height is pinned (layout.pinnedHeightOnly).</value>
+  </data>
+  <data name="File_PinnedWidthOnlyAndHeightOnly" xml:space="preserve">
+    <value>Node '{0}' says both width-only (layout.pinnedWidthOnly) and height-only (layout.pinnedHeightOnly) pinning — a card pinned on both sides has neither flag.</value>
+  </data>
+  <data name="Edit_PinWidthOnlyAndHeightOnly" xml:space="preserve">
+    <value>Width-only and height-only can't be pinned together — to pin both, pass neither.</value>
+  </data>
   <data name="Edit_ChapterStartIsAlwaysEntrance" xml:space="preserve">
     <value> The chapter's start episode is always its scene's entrance, so it can't move to a scene that already has a start (a scene must start in one place — where rollback returns and Continue resumes).</value>
   </data>

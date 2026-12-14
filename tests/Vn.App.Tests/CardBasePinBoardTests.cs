@@ -44,7 +44,7 @@ public sealed class CardBasePinBoardTests : IDisposable
     public void 새_카드는_설정의_크기로_서고_손잡이를_두_번_누르면_그_크기로_돌아간다() => HeadlessUi.Run(() =>
     {
         Assert.Equal((480d, 160d), (CardDefaults.DefaultWidth, CardDefaults.DefaultWritingHeight));
-        Assert.Equal((210d, 88d), (CardDefaults.MinWidth, CardDefaults.MinWritingHeight));
+        Assert.Equal((210d, 28d), (CardDefaults.MinWidth, CardDefaults.MinWritingHeight));   // 가장 작은 높이 28(2026-12-14 · ⛔ 그 전에는 88)
         (GraphEditorView graph, AuthoringSession session) = Show();
 
         session.Editor.AddEpisode("ch01", "fresh", title: "fresh", 0, 600, sceneId: "opening");
@@ -84,16 +84,20 @@ public sealed class CardBasePinBoardTests : IDisposable
             Type(graph, root, "윌로: 응!");
             NodeLayout shrunk = session.Project.FindNode(root)!.Layout;
             Assert.Null(shrunk.Width);
-            Assert.Null(shrunk.WritingHeight);
-            Assert.Equal((CardDefaults.MinWidth, CardDefaults.MinWritingHeight), (Card(graph, root).Width, WritingBox(graph, root).Height));
+            Assert.Equal(CardDefaults.MinWidth, Card(graph, root).Width);
+
+            // 높이는 판의 기본 높이(88) 밑으로도 줄어 글 한 줄에 맞는다 — 가장 작은 높이(28)까지(2026-12-14). 기본 높이와 다르니 카드에 적힌다.
+            Assert.NotNull(shrunk.WritingHeight);
+            Assert.InRange(shrunk.WritingHeight!.Value, CardDefaults.MinWritingHeight, BoardSize.CardWritingHeight - 1);
+            Assert.Equal(shrunk.WritingHeight.Value, WritingBox(graph, root).Height);
         }
     });
 
     [Fact]
     public void 머리의_빈_곳을_두_번_누르면_기본_크기로_고정하고_맞춤은_쉬며_다시_두_번_누르면_돌아와_맞춘다() => HeadlessUi.Run(() =>
     {
-        // 가로 · 세로 모두 고정하는 쪽 — 처음 값은 2026-12-04부터 가로만이다(그쪽은 아래 「가로만_고정하는_설정이면 …」이 본다).
-        using IDisposable both = CardDefaults.PinWidthOnlyForTest(false);
+        // 가로 · 세로 모두 고정하는 쪽(가로만은 아래 「가로만_고정하는_설정이면 …」, 세로만은 「세로만_고정하는_설정이면 …」이 본다).
+        using IDisposable both = CardDefaults.PinAxesForTest(width: true, height: true);
         (GraphEditorView graph, AuthoringSession session) = Show();
         string root = CardId(session, "root");
         ClickFit(graph, root, width: true);
@@ -233,7 +237,7 @@ public sealed class CardBasePinBoardTests : IDisposable
     public void 가로만_고정하는_설정이면_폭만_기본_폭이_되고_세로_글_맞춤은_쓰는_대로_따라온다() => HeadlessUi.Run(() =>
     {
         // 2026-11-26 소유자 — 「가로만 활성으로 … 가로영역은 기본크기로 두되, 세로는 세로글 맞춤을 둘 수 있도록」.
-        using IDisposable widthOnly = CardDefaults.PinWidthOnlyForTest(true);
+        using IDisposable widthOnly = CardDefaults.PinAxesForTest(width: true, height: false);
         (GraphEditorView graph, AuthoringSession session) = Show();
         string root = CardId(session, "root");   // 세로 글 맞춤이 켜져 있다
         ClickFit(graph, root, width: true);
@@ -274,41 +278,131 @@ public sealed class CardBasePinBoardTests : IDisposable
     });
 
     [Fact]
-    public void 설정_창의_가로만_고정은_누르는_즉시_기억하고_처음_값은_켜짐이다() => HeadlessUi.Run(() =>
+    public void 세로만_고정하는_설정이면_높이만_기본_높이가_되고_가로_글_맞춤은_쓰는_대로_따라온다() => HeadlessUi.Run(() =>
     {
-        bool before = CardDefaults.PinsWidthOnly;
+        // 2026-12-14 소유자 — 「가로, 세로 개별로 체크박스를 둔 뒤에」. 가로만의 짝이다.
+        using IDisposable heightOnly = CardDefaults.PinAxesForTest(width: false, height: true);
+        (GraphEditorView graph, AuthoringSession session) = Show();
+        string root = CardId(session, "root");   // 세로 글 맞춤이 켜져 있다
+        ClickFit(graph, root, width: true);
+        Type(graph, root, string.Join('\n', [Wider, .. Enumerable.Range(1, 9).Select(index => $"윌로: {index}번째 대답이다.")]));
+        NodeLayout grown = session.Project.FindNode(root)!.Layout;
+        double tall = grown.WritingHeight!.Value;
+        Assert.True(tall > CardDefaults.WritingHeight);
+        Assert.Contains("세로만", ToolTip.GetTip(BasePinButton(graph, root)) as string, StringComparison.Ordinal);
+
+        PressHeaderBlank(graph, root);
+        NodeLayout pinned = session.Project.FindNode(root)!.Layout;
+        Assert.True(pinned.PinnedToBase);
+        Assert.True(pinned.PinnedHeightOnly);
+        Assert.Equal(CardDefaults.WritingHeight, pinned.WritingHeight);
+        Assert.Equal(CardDefaults.WritingHeight, WritingBox(graph, root).Height);
+        Assert.True(Fit(graph, root, width: true).IsEnabled);      // 세로 글 맞춤만 쉰다
+        Assert.False(Fit(graph, root, width: false).IsEnabled);
+        Assert.Contains("기본 높이", session.StatusMessage, StringComparison.Ordinal);
+
+        // 더 넓게 쓰면 — 높이는 그대로, 폭은 따라온다.
+        double width = Card(graph, root).Width;
+        Type(graph, root, string.Join('\n', [Wider + " 그리고 더 길게 이어진다.", .. Enumerable.Range(1, 9).Select(index => $"윌로: {index}번째 대답이다.")]));
+        Assert.Equal(CardDefaults.WritingHeight, session.Project.FindNode(root)!.Layout.WritingHeight);
+        Assert.True(Card(graph, root).Width > width);
+
+        // 풀면 높이가 돌아가고 켜 둔 세로 맞춤이 다시 맞춘다.
+        PressHeaderBlank(graph, root);
+        Assert.False(session.Project.FindNode(root)!.Layout.PinnedToBase);
+        Assert.True(WritingBox(graph, root).Height > CardDefaults.WritingHeight);
+        Assert.True(Fit(graph, root, width: false).IsEnabled);
+    });
+
+    [Fact]
+    public void 새_카드는_설정에서_고른_쪽을_기본_크기로_고정한_채로_선다() => HeadlessUi.Run(() =>
+    {
+        // 2026-12-14 소유자 — 「그걸 체크하면 새로운 카드를 만들 때 가로 폭 조정이 자동으로 세팅되어 있도록」.
+        (GraphEditorView graph, AuthoringSession session) = Show();
+
+        using (CardDefaults.PinAxesForTest(width: true, height: false))
+        {
+            session.Editor.AddEpisode("ch01", "w", title: "w", 0, 600, sceneId: "opening");
+            Settle(graph);
+            string w = CardId(session, "w");
+            NodeLayout made = session.Project.FindNode(w)!.Layout;
+            Assert.True(made.PinnedToBase && made.PinnedWidthOnly);
+            Assert.Contains(GraphEditorView.FitOnClass, BasePinButton(graph, w).Classes);   // 단추가 켜진 채
+            Assert.False(Fit(graph, w, width: true).IsEnabled);
+            Assert.True(Fit(graph, w, width: false).IsEnabled);
+        }
+
+        // 아무 쪽도 고르지 않으면 풀린 채로 선다(그 전과 같다).
+        using (CardDefaults.PinAxesForTest(width: false, height: false))
+        {
+            session.Editor.AddEpisode("ch01", "n", title: "n", 300, 600, sceneId: "opening");
+            Settle(graph);
+            Assert.False(session.Project.FindNode(CardId(session, "n"))!.Layout.PinnedToBase);
+        }
+    });
+
+    [Fact]
+    public void 설정_창의_가로_고정과_세로_고정은_따로_누르는_즉시_기억하고_처음_값은_둘_다_꺼짐이다() => HeadlessUi.Run(() =>
+    {
+        (bool Width, bool Height) before = (CardDefaults.PinsWidth, CardDefaults.PinsHeight);
 
         try
         {
-            CardDefaults.SetPinsWidthOnly(false);
+            CardDefaults.SetPinAxes(width: false, height: false);
             (MainWindow window, _) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
             SettingsWindow settings = window.OpenSettings();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("기본 크기로 고정할 때 가로만 고정한다", settings.PinWidthOnlyCheck.Content);
-            Assert.False(settings.PinWidthOnlyCheck.IsChecked);
+            Assert.Equal("가로 고정", settings.PinWidthCheck.Content);
+            Assert.Equal("세로 고정", settings.PinHeightCheck.Content);
+            Assert.Equal((false, false), (settings.PinWidthCheck.IsChecked == true, settings.PinHeightCheck.IsChecked == true));
+            Assert.Equal((true, true), CardDefaults.ButtonPin);   // 아무 쪽도 고르지 않으면 단추는 둘 다 고정한다
 
-            settings.PinWidthOnlyCheck.IsChecked = true;
+            settings.PinHeightCheck.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.True(CardDefaults.PinsWidthOnly);
-            Assert.True(AppSettingsService.LoadPinWidthOnly());
+            Assert.Equal((false, true), (CardDefaults.PinsWidth, CardDefaults.PinsHeight));
+            Assert.Equal((false, true), AppSettingsService.LoadPinAxes());
+            Assert.Equal((false, true), CardDefaults.ButtonPin);
 
-            // 처음 값으로 — 가로만 고정으로 돌아간다(2026-12-04 · ⛔ 그 전에는 가로 · 세로 모두).
-            settings.PinWidthOnlyCheck.IsChecked = false;
+            settings.PinWidthCheck.IsChecked = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.False(CardDefaults.PinsWidthOnly);
+            Assert.Equal((true, true), AppSettingsService.LoadPinAxes());
+
+            // 처음 값으로 — 둘 다 꺼짐이다.
             settings.BaseSizeDefaultButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Assert.True(CardDefaults.PinsWidthOnly);
-            Assert.True(settings.PinWidthOnlyCheck.IsChecked);
+            Assert.Equal((false, false), (CardDefaults.PinsWidth, CardDefaults.PinsHeight));
+            Assert.Equal((false, false), (settings.PinWidthCheck.IsChecked == true, settings.PinHeightCheck.IsChecked == true));
 
             settings.Close();
             window.Close();
         }
         finally
         {
-            CardDefaults.SetPinsWidthOnly(before);
+            CardDefaults.SetPinAxes(before.Width, before.Height);
         }
     });
+
+    [Theory]
+    [InlineData("{ \"PinWidthOnly\": true }", true, false)]
+    [InlineData("{ \"PinWidthOnly\": false }", true, true)]
+    [InlineData("{ }", false, false)]
+    [InlineData("{ \"PinWidthOnly\": true, \"PinBaseWidth\": false, \"PinBaseHeight\": true }", false, true)]
+    public void 옛_설정의_가로만_고정은_가로_세로_고정으로_옮겨_읽는다(string json, bool width, bool height)
+    {
+        // ⛔ 2026-12-14 전의 「기본 크기로 고정할 때 가로만 고정한다」 — 켜져 있었으면 가로만, 꺼져 있었으면 둘 다. 새 두 칸이 있으면 그것이 이긴다.
+        string path = Path.Combine(Path.GetTempPath(), "vntool-tests", $"pin-axes-{Guid.NewGuid():N}.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, json);
+
+        try
+        {
+            Assert.Equal((width, height), AppSettingsService.PinAxesOf(AppSettingsService.Load(path)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 
     [Fact]
     public void 설정_창에서_새_카드_크기와_지키기를_바꾸고_기본으로_돌린다() => HeadlessUi.Run(() =>
@@ -320,22 +414,22 @@ public sealed class CardBasePinBoardTests : IDisposable
             SettingsWindow settings = window.OpenSettings();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal((480m, 160m, true), (settings.BaseWidthBox.Value!.Value, settings.BaseHeightBox.Value!.Value, settings.FitKeepsSizeCheck.IsChecked == true));
-            Assert.Equal((210m, 88m), (settings.BaseWidthBox.Minimum, settings.BaseHeightBox.Minimum));
+            Assert.Equal((210m, 28m), (settings.BaseWidthBox.Minimum, settings.BaseHeightBox.Minimum));
 
             settings.BaseWidthBox.Value = 400;
-            settings.BaseHeightBox.Value = 50;   // 가장 작은 높이로 당겨진다
+            settings.BaseHeightBox.Value = 10;   // 가장 작은 높이로 당겨진다
             settings.FitKeepsSizeCheck.IsChecked = false;
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal((400d, 88d, false), (CardDefaults.Width, CardDefaults.WritingHeight, CardDefaults.FitKeepsSize));
-            Assert.Equal((400d, 88d, false), AppSettingsService.LoadNewCardSize());
+            Assert.Equal((400d, 28d, false), (CardDefaults.Width, CardDefaults.WritingHeight, CardDefaults.FitKeepsSize));
+            Assert.Equal((400d, 28d, false), AppSettingsService.LoadNewCardSize());
             Assert.False(session.Editor.CanUndo);   // 프로젝트는 바뀌지 않는다(켜진 맞춤이 없는 카드뿐이면)
 
-            // 새 카드는 그 크기로 선다 — 높이는 가장 작은 높이라 적지 않는다.
+            // 새 카드는 그 크기로 선다 — 높이는 판의 기본 높이(88)와 다르니 적는다(⛔ 2026-12-14 전에는 가장 작은 높이가 88이라 적지 않았다).
             session.Editor.AddEpisode("ch01", "z", title: "z", 0, 600, sceneId: "opening");
             Dispatcher.UIThread.RunJobs();
             NodeLayout made = session.Project.FindNode(CardId(session, "z"))!.Layout;
             Assert.Equal(400, made.Width);
-            Assert.Null(made.WritingHeight);
+            Assert.Equal(28, made.WritingHeight);
 
             settings.BaseSizeDefaultButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();

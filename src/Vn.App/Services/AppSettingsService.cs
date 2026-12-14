@@ -319,13 +319,35 @@ internal static class AppSettingsService
         Save(settings);
     }
 
-    /// <summary>기본 크기로 고정할 때 가로만 고정하는가(설정 「[대본] 카드 기본 크기」 · 2026-11-26). 처음에는 꺼져 있다(가로 · 세로 모두).</summary>
-    public static bool LoadPinWidthOnly() => Load(SettingsPath).PinWidthOnly;
+    /// <summary>
+    /// 기본 크기로 고정할 쪽 — 가로 고정 · 세로 고정(설정 「[대본] 카드 기본 크기」 · 2026-12-14 소유자 — 「가로, 세로 개별로 체크박스를 둔 뒤에」). 고른 쪽은 카드의
+    /// [기본 크기로 고정] 단추가 묶고, 새 카드도 그쪽을 고정한 채로 선다. 처음(두 칸이 없는 설정 파일)에는 옛 칸 「가로만 고정한다」(PinWidthOnly · 2026-11-26)를
+    /// 옮긴다 — 켜져 있었으면 가로만, 꺼져 있었으면 가로 · 세로 모두. 옛 칸도 없으면 둘 다 꺼짐이다.
+    /// </summary>
+    public static (bool Width, bool Height) LoadPinAxes() => PinAxesOf(Load(SettingsPath));
 
-    public static void SavePinWidthOnly(bool widthOnly)
+    /// <summary>설정 한 벌에서 고정할 쪽을 읽는다 — 새 두 칸이 있으면 그것, 없으면 옛 칸을 옮긴다(<see cref="LoadPinAxes"/>).</summary>
+    internal static (bool Width, bool Height) PinAxesOf(AppSettings settings)
+    {
+        if (settings.PinBaseWidth is not null || settings.PinBaseHeight is not null)
+        {
+            return (settings.PinBaseWidth == true, settings.PinBaseHeight == true);
+        }
+
+        return settings.PinWidthOnly switch
+        {
+            true => (true, false),
+            false => (true, true),
+            null => (false, false)
+        };
+    }
+
+    public static void SavePinAxes(bool width, bool height)
     {
         AppSettings settings = Load(SettingsPath);
-        settings.PinWidthOnly = widthOnly;
+        settings.PinBaseWidth = width;
+        settings.PinBaseHeight = height;
+        settings.PinWidthOnly = null;   // 옛 칸은 옮겼다 — 남겨 두면 두 칸을 지운 설정 파일이 옛 뜻으로 돌아간다
         Save(settings);
     }
 
@@ -512,8 +534,18 @@ internal static class AppSettingsService
         /// <summary>글 맞춤이 새 카드 크기보다 작게 줄이지 않는가 — 처음(이 칸이 없는 설정 파일)에는 켜져 있다.</summary>
         public bool FitKeepsNewCardSize { get; set; } = true;
 
-        /// <summary>기본 크기로 고정할 때 가로만 고정하는가 — <see cref="LoadPinWidthOnly"/>. 처음(이 칸이 없는 설정 파일)에는 켜져 있다(2026-12-04 소유자 · ⛔ 그 전에는 꺼짐).</summary>
-        public bool PinWidthOnly { get; set; } = true;
+        /// <summary>
+        /// ⛔ 옛 칸 — 기본 크기로 고정할 때 가로만 고정하는가(2026-11-26 ~ 2026-12-14). <see cref="LoadPinAxes"/>가 새 두 칸이 없을 때만 옮겨 읽고, 새 두 칸을
+        /// 적으면 지운다.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public bool? PinWidthOnly { get; set; }
+
+        /// <summary>기본 크기로 가로를 고정하는가 — <see cref="LoadPinAxes"/>. null이면 아직 적지 않았다.</summary>
+        public bool? PinBaseWidth { get; set; }
+
+        /// <summary>기본 크기로 세로(글 칸 높이)를 고정하는가 — <see cref="LoadPinAxes"/>. null이면 아직 적지 않았다.</summary>
+        public bool? PinBaseHeight { get; set; }
 
         /// <summary>툴 화면의 언어 — <see cref="LoadLanguage"/>. null이면 PC 언어를 따른다.</summary>
         public string? Language { get; set; }
