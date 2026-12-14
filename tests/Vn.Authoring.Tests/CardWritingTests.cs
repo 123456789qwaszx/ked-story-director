@@ -283,12 +283,11 @@ public sealed class CardWritingTests
     }
 
     [Fact]
-    public void 다_지운_글은_비우기를_허락하면_카드를_새_카드처럼_빈_줄_하나로_돌린다()
+    public void 다_지운_글은_비우기를_허락하면_줄을_모두_지워_줄_없는_카드가_된다()
     {
         // 2026-12-14 소유자 — 칸의 대사를 다 지우면 경고 없이 비워져야 한다(⛔ 그 전에는 늘 「빈 글은 넣지 않습니다」로 물렸다).
         (ProjectEditor editor, DialogueNode node) = NewCard();
         Assert.True(editor.ApplyScenarioText(node.Id, "라루: 하나\n윌로: 둘\n셋").Applied);
-        string first = Lines(editor, node)[0].Id;
 
         // 비우기를 허락하지 않는 넣기(쓰는 도중 · 붙여넣기 창)는 예전처럼 물린다.
         Assert.False(editor.ApplyScenarioText(node.Id, "\n  \n", confirmDeletes: true, strict: true).Applied);
@@ -298,10 +297,16 @@ public sealed class CardWritingTests
 
         Assert.True(outcome.Applied);
         Assert.Empty(outcome.Problems);
-        Assert.Equal(new[] { first }, Lines(editor, node).Select(line => line.Id));
-        Assert.True(string.IsNullOrEmpty(Said(editor, node, first).Text));
-        Assert.True(string.IsNullOrEmpty(Said(editor, node, first).Speaker));
+        Assert.Empty(Lines(editor, node));   // 줄 없는 카드 — 게임에서는 지나가고 검증이 노란 경고로 알린다
         Assert.Equal(string.Empty, WorkingDialoguePreview.ScenarioText(editor.Project, node.Id));
+
+        // 이미 줄이 없으면 할 일이 없다.
+        Assert.False(editor.ApplyScenarioText(node.Id, string.Empty, confirmDeletes: true, strict: true, clearWhenEmpty: true).Applied);
+
+        // 다시 쓰면 새 줄로 선다.
+        Assert.True(editor.ApplyScenarioText(node.Id, "라루: 다시", confirmDeletes: true, strict: true, clearWhenEmpty: true).Applied);
+        Assert.Single(Lines(editor, node));
+        editor.Undo();
 
         // 넣기 한 번이 되돌리기 한 칸이다.
         editor.Undo();

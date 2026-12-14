@@ -68,7 +68,7 @@ public sealed partial class ProjectEditor
     /// 사람이 쓴 글에서 조용히 사라진다. 거짓이면 예전처럼 넣을 수 있는 것은 넣고 나머지를 Problems로 보인다.
     /// </param>
     /// <param name="clearWhenEmpty">
-    /// 참이면 <b>대사가 하나도 없는 글</b>(다 지운 칸)을 받아 카드를 새 카드의 모습(빈 줄 하나)으로 돌린다 — 카드의 글 칸이 칸을 나올 때 · 저장할 때 쓴다.
+    /// 참이면 <b>대사가 하나도 없는 글</b>(다 지운 칸)을 받아 카드의 줄을 모두 은퇴시킨다(줄 없는 카드 — 게임에서는 지나간다) — 카드의 글 칸이 칸을 나올 때 · 저장할 때 쓴다.
     /// 거짓이면 예전처럼 빈 글은 넣지 않는다(쓰는 도중 · 붙여넣기 창).
     /// </param>
     public ScenarioPasteOutcome ApplyScenarioText(
@@ -110,19 +110,15 @@ public sealed partial class ProjectEditor
 
         if (parsed.Lines.Count == 0)
         {
-            // 다 지웠다 — 비울 수 있으면 새 카드의 모습(빈 줄 하나)으로 돌린다(2026-12-14 소유자 — 「대사를 지웠는데 … 저장이 안 된다고 자꾸 경고를
-            // 띄우는 게 너무 불편」 · ⛔ 그 전에는 「빈 글은 넣지 않습니다 — 줄을 모두 지우려면 노드를 지우세요」로 늘 물렸다). 빈 줄은 첫 줄의 신원을 잇고
-            // (다 지우고 새로 쓰면 그 줄로 이어진다 — 새 카드의 빈 첫 줄과 같다) 나머지 줄은 은퇴한다. 되돌리기 한 번이면 돌아온다.
-            // 해석 못 한 줄이 있거나(그것만 남은 글은 빈 글이 아니다) 대사 없는 조건 블록(분기 카드의 첫머리 조건 줄)이 남았으면 예전처럼 넣지 않는다.
-            if (!clearWhenEmpty || problems.Count > 0 || parsed.Trailing.Count > 0 ||
-                script.ActiveLines.FirstOrDefault() is not { } first)
+            // 다 지웠다 — 비울 수 있으면 줄을 모두 은퇴시켜 <b>줄 없는 카드</b>로 둔다(2026-12-14 소유자 — 「대사를 지웠는데 … 저장이 안 된다고 자꾸 경고를
+            // 띄우는 게 너무 불편」 · 「빈 글도 허용을 하는 게 맞지 않을까」 · ⛔ 그 전에는 「빈 글은 넣지 않습니다 — 줄을 모두 지우려면 노드를 지우세요」로 늘
+            // 물렸다). 줄 없는 카드는 게임에서 아무것도 보이지 않고 지나가고, 검증이 노란 경고로 알린다(ChapterValidator.VerifyScenesFilled). 되돌리기 한
+            // 번이면 돌아온다. 해석 못 한 줄이 있거나(그것만 남은 글은 빈 글이 아니다) 대사 없는 조건 블록(분기 카드의 첫머리 조건 줄)이 남았거나 이미 줄이
+            // 없으면 예전처럼 넣지 않는다.
+            if (!clearWhenEmpty || problems.Count > 0 || parsed.Trailing.Count > 0 || !script.ActiveLines.Any())
             {
                 return new ScenarioPasteOutcome(parsed, null, Applied: false, NeedsDeleteConfirmation: false, problems);
             }
-
-            parsed = new ScenarioParseResult(
-                [new ScenarioLine(string.Empty, string.Empty, SpeakerUnregistered: false, Transitions: [], LineId: first.Id)],
-                parsed.UnparsedLines);
         }
 
         var parsedScript = new ParsedScript(

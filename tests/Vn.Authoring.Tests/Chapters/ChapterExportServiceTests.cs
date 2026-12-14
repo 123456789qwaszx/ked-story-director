@@ -329,15 +329,16 @@ public sealed class ChapterExportServiceTests : IDisposable
         string fileId = editor.EnsureChapterBoard("ch01");
         editor.AddDialogueNode(fileId, "ep1", name: "ep1");
         DialogueNode second = editor.AddDialogueNode(fileId, "ep2", name: "ep2");
-        editor.RetireScriptLine(second.Id, second.Script.ActiveLines.Single().Id);   // 줄 없는 카드 — 빈 에피소드라 거부한다
+        string line = second.Script.ActiveLines.Single().Id;
+        editor.SetScriptLineText(second.Id, line, string.Empty, "{ 막힌 글자");   // 검열 문구가 든 대사 — 거부한다(⛔ 2026-12-14 전에는 줄 없는 카드 — 이제 경고다)
 
         var service = new ChapterExportService();
         ChapterEntry entry = Entry("ch01", Sound);
 
         Assert.Contains("ch01", service.ExportAll([entry], ProjectPath, editor.Project).Refused);
 
-        // 카드에 줄을 다시 넣는다 — 디스크는 한 글자도 안 바뀌었다.
-        editor.InsertScriptLine(second.Id);
+        // 대사를 고친다 — 디스크는 한 글자도 안 바뀌었다.
+        editor.SetScriptLineText(second.Id, line, string.Empty, "막히지 않는 글");
 
         ChapterExportRun after = service.ExportAll([entry], ProjectPath, editor.Project);
 

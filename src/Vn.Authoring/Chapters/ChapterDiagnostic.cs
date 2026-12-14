@@ -18,8 +18,8 @@ public enum ChapterDiagnosticCode
     EpisodeIdDuplicated,
 
     /// <summary>
-    /// 에피소드의 대사 노드에 재생할 줄이 하나도 없다. 같은 이유로 치명적이다 —
-    /// 그 노드가 YarnProject에서 빠져 재생이 시작되지 않는다.
+    /// 에피소드의 대사 노드에 재생할 줄이 하나도 없다 — 경고다. 게임에서는 아무것도 보이지 않고 지나간다(2026-12-14 · ⛔ 그 전에는 오류 —
+    /// Yarn Spinner가 그 노드를 YarnProject에서 빼 재생이 시작되지 않았다. 런타임이 Yarn Spinner를 걷었다).
     /// </summary>
     EpisodeSceneEmpty,
 
@@ -57,7 +57,7 @@ public enum ChapterDiagnosticCode
     /// <summary>도달할 수 없는 곳만 부르는 분기 카드 — 경고(<see cref="ChapterBranchCards"/>).</summary>
     BranchCardUnreachable,
 
-    /// <summary>줄이 하나도 없는 분기 카드 — 오류(<see cref="ChapterBranchCards"/>).</summary>
+    /// <summary>줄이 하나도 없는 분기 카드 — 경고(<see cref="ChapterBranchCards"/> · 2026-12-14 · ⛔ 그 전에는 오류).</summary>
     BranchCardEmpty,
 
     /// <summary>분기 카드의 Yarn 노드 이름이 에피소드 · 다른 분기 카드와 겹친다 — 오류(<see cref="ChapterBranchCards"/>).</summary>

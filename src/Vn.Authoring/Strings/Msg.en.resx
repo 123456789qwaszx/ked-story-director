@@ -1119,7 +1119,7 @@
     <value>Branch card {0}</value>
   </data>
   <data name="Diag_BranchCardHasNoLines" xml:space="preserve">
-    <value>Branch card {0} has no lines to play. Write at least one line of dialogue in that card in the [Script] tab.</value>
+    <value>Branch card {0} has no dialogue — in the game, visiting it shows nothing and returns. If you didn't mean to leave it empty, write dialogue in that card in the [Script] tab.</value>
   </data>
   <data name="Diag_BranchCardHasBranchInside" xml:space="preserve">
     <value>Branch card {0} has a branch inside — a branch card is visited from an episode and returns, so it doesn't split again. Delete that card's branch on the [Script] board (line ＋ → ✕ Delete branch, or select the line and press Delete).</value>
@@ -1314,7 +1314,7 @@
     <value>The expression of condition '{0}' isn't valid, so it can't be translated.</value>
   </data>
   <data name="Diag_DialogueNodeOfHasNo" xml:space="preserve">
-    <value>Dialogue node '{1}' of '{0}' has no lines to play. Write at least one line of dialogue in that card in the [Script] tab.</value>
+    <value>Dialogue node '{1}' of '{0}' has no dialogue — the game passes through it showing nothing. If you didn't mean to leave it empty, write dialogue in that card in the [Script] tab.</value>
   </data>
   <data name="StatKey_Rule" xml:space="preserve">
     <value>Write it in English — start with a letter and use only letters · digits · _ (e.g. {0}). Hangul · spaces · symbols aren't accepted</value>

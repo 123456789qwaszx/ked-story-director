@@ -392,7 +392,7 @@ public sealed class CardLiveWritingTests
     });
 
     [Fact]
-    public void 칸을_다_비우면_쓰는_동안은_지울_줄로_보이고_칸을_나오면_카드가_빈다() => HeadlessUi.Run(() =>
+    public void 칸을_다_비우면_쓰는_동안은_지울_줄로_보이고_칸을_나오면_줄이_모두_지워진다() => HeadlessUi.Run(() =>
     {
         // 2026-12-14 소유자 — 「대사를 지웠는데, 인스펙터에 대사가 남아서인지 저장이 안 된다고 자꾸 경고를 띄우는」. ⛔ 그 전에는 「빈 글은 넣지 않습니다」로 물렸다.
         (MainWindow window, AuthoringSession session, DialogueNode card, string[] ids) = Stage("첫 줄", "둘째 줄", "셋째 줄");
@@ -408,9 +408,8 @@ public sealed class CardLiveWritingTests
 
         Release(window);
 
-        // 칸을 나왔다 — 카드는 새 카드처럼 빈 줄 하나다(첫 줄의 신원을 잇는다). 경고는 없다.
-        Assert.Equal([string.Empty], Said(Now(session, card)));
-        Assert.Equal(new[] { ids[0] }, Now(session, card).Script.ActiveLines.Select(line => line.Id));
+        // 칸을 나왔다 — 줄 없는 카드다(게임에서는 지나간다 · 검증의 노란 경고). 넣지 못했다는 알림은 없다.
+        Assert.Empty(Said(Now(session, card)));
         Assert.Empty(session.PendingLineRemovalsOf(card.Id));
         Assert.Null(ToolTip.GetTip(Box(window, card.Id)));
         Assert.DoesNotContain("넣지 못했습니다", session.StatusMessage, StringComparison.Ordinal);

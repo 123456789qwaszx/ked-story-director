@@ -125,11 +125,11 @@ public static class ChapterBranchCards
                 taken[title] = string.Format(Msg.Diag_BranchCard, EpisodeNaming.BranchLabelOf(branch));
             }
 
-            // ② 줄이 없는 분기 카드.
+            // ② 줄이 없는 분기 카드 — 경고(2026-12-14 · ⛔ 그 전에는 오류 — 까닭은 ChapterValidator.VerifyScenesFilled). 들러도 아무것도 보이지 않고 돌아온다.
             if (!branch.Script.ActiveLines.Any())
             {
                 diagnostics.Add(new ChapterDiagnostic(
-                    ChapterDiagnosticSeverity.Error,
+                    ChapterDiagnosticSeverity.Warning,
                     ChapterDiagnosticCode.BranchCardEmpty,
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,

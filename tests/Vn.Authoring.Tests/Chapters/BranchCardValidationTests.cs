@@ -100,7 +100,7 @@ public sealed class BranchCardValidationTests
     }
 
     [Fact]
-    public void 줄이_없는_분기_카드는_오류다()
+    public void 줄이_없는_분기_카드는_경고다()
     {
         (ProjectEditor editor, DialogueNode root) = World();
         DialogueNode made = editor.AddBranchMarker(root.Id, root.Script.ActiveLines.First().Id);
@@ -112,7 +112,7 @@ public sealed class BranchCardValidationTests
 
         ChapterDiagnostic error = Assert.Single(Branch(Validate(editor)));
 
-        Assert.Equal((ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.BranchCardEmpty, "root"),
+        Assert.Equal((ChapterDiagnosticSeverity.Warning, ChapterDiagnosticCode.BranchCardEmpty, "root"),   // 들러도 아무것도 안 보이고 돌아온다(2026-12-14 · ⛔ 오류)
             (error.Severity, error.Code, error.EpisodeId));
     }
 

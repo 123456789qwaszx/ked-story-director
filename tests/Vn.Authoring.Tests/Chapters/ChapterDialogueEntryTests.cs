@@ -49,7 +49,7 @@ public sealed class ChapterDialogueEntryTests
             item => item.Code == ChapterDiagnosticCode.EpisodeSceneEmpty &&
                 item.Message.Contains("'시작'의", StringComparison.Ordinal));
 
-        Assert.Equal(ChapterDiagnosticSeverity.Error, problem.Severity);
+        Assert.Equal(ChapterDiagnosticSeverity.Warning, problem.Severity);   // 줄 없는 에피소드는 게임에서 지나간다(2026-12-14 · ⛔ 그 전에는 오류)
         Assert.Equal(ChapterSheetNames.Episodes, problem.Sheet);
         Assert.DoesNotContain("YarnProject", problem.Message);   // 사정은 코드 주석의 것이다
         Assert.Contains("[대본] 탭의 그 카드", problem.Message);   // 고치는 법을 말한다

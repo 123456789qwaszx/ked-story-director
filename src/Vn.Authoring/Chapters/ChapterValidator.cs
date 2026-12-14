@@ -61,11 +61,13 @@ public static class ChapterValidator
     }
 
     /// <summary>
-    /// 재생할 줄이 하나도 없는 노드를 <b>오류로</b> 짚는다 — 에피소드의 카드든, 분기 카드든.
+    /// 재생할 줄이 하나도 없는 노드를 <b>경고로</b> 짚는다 — 에피소드의 카드든, 분기 카드든(분기 카드는 <see cref="ChapterBranchCards"/>).
     ///
-    /// <b>경고가 아니라 오류다.</b> 빈 씬이라도 들어갔다 곧장 나오면 그만일 것 같지만,
-    /// <b>Yarn 컴파일러가 줄 없는 노드를 YarnProject에 아예 넣지 않는다</b>(실측). 그러면 진행 JSON이 부르는 이름이 저쪽에 없어 유니티의 사전 대조가
-    /// <b>재생을 통째로 막는다</b> — 빈 씬 하나가 챕터 전체를 못 돌게 한다.
+    /// <b>오류가 아니라 경고다</b>(2026-12-14 소유자 — 「빈 글도 허용을 하는 게 맞지 않을까 … 빨간색 보다는 노란색으로」). 줄 없는 에피소드는 게임에서
+    /// 아무것도 보이지 않고 지나간다 — 런타임(ked-presentation-runtime)이 <c>.yarn</c>을 스스로 읽어(<c>EpisodeScriptReader</c>) 줄 없는 노드도 빈 에피소드로
+    /// 굽고 돌다 곧장 끝낸다. 비워 둔 것을 알려 주기만 한다.
+    /// ⛔ 그 전에는 오류였다 — Yarn Spinner의 컴파일러가 줄 없는 노드를 YarnProject에 넣지 않아(실측) 진행 JSON이 부르는 이름이 저쪽에 없고 유니티의
+    /// 사전 대조가 챕터째 재생을 막았다. 런타임이 Yarn Spinner 패키지를 걷어(2026-11-30 · runtime-owns-script 4-2b) 그 사정이 사라졌다.
     ///
     /// 커맨드만 있고 <b>대사가 빈 줄</b>은 여기서 세지 않는다 — 그것이 순수 연출 씬의
     /// 정상 모양이고, 이미터가 보이지 않는 글자로 채워 내므로 노드가 살아남는다.
@@ -90,13 +92,12 @@ public static class ChapterValidator
             if (board.EpisodeNodeFor(episode) is { } own && !HasPlayableLine(own))
             {
                 diagnostics.Add(new ChapterDiagnostic(
-                    ChapterDiagnosticSeverity.Error,
+                    ChapterDiagnosticSeverity.Warning,
                     ChapterDiagnosticCode.EpisodeSceneEmpty,
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,
                     episode.EpisodeId,
-                    // Yarn이 줄 없는 노드를 안 싣는다는 사정은 위 주석의 것이다 —
-                    // 기획자에게는 고치는 법 한 문장이면 된다.
+                    // 런타임이 줄 없는 에피소드를 지나간다는 사정은 위 주석의 것이다 — 작가에게는 무슨 일이 나는지와 고치는 법이면 된다.
                     string.Format(Msg.Diag_DialogueNodeOfHasNo, episode.EpisodeId, own.Name)));
             }
 

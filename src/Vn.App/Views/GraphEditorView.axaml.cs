@@ -5292,7 +5292,7 @@ public partial class GraphEditorView : UserControl
             string? before = _writingShown.GetValueOrDefault(nodeId);
 
             // 쓰는 도중에 칸을 다 비웠다 — 아직 넣지 않는다(다 지우고 새로 쓰는 중일 수 있다). 대신 인스펙터가 줄마다 취소선으로 「지울 줄」을 보인다(2026-12-14
-            // 소유자 — 「대사를 지웠는데, 인스펙터에 대사가 남아서」). 칸을 나오거나 저장하면 카드가 비워진다(clearWhenEmpty).
+            // 소유자 — 「대사를 지웠는데, 인스펙터에 대사가 남아서」). 칸을 나오거나 저장하면 줄이 모두 지워진다(clearWhenEmpty — 줄 없는 카드).
             if (live && string.IsNullOrWhiteSpace(text))
             {
                 session.SetPendingLineRemovals(

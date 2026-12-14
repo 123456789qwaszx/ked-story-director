@@ -1486,7 +1486,7 @@
     <comment>ChapterBranchCards.cs</comment>
   </data>
   <data name="Diag_BranchCardHasNoLines" xml:space="preserve">
-    <value>분기 카드 {0}에 재생할 줄이 하나도 없습니다. [대본] 탭의 그 카드에 대사를 한 줄이라도 적어 주세요.</value>
+    <value>분기 카드 {0}에 대사가 없습니다 — 게임에서는 들러도 아무것도 보이지 않고 돌아옵니다. 비워 둔 것이 아니면 [대본] 탭의 그 카드에 대사를 적어 주세요.</value>
     <comment>ChapterBranchCards.cs</comment>
   </data>
   <data name="Diag_BranchCardHasBranchInside" xml:space="preserve">
@@ -1746,7 +1746,7 @@
     <comment>ConditionYarnTranslator.cs</comment>
   </data>
   <data name="Diag_DialogueNodeOfHasNo" xml:space="preserve">
-    <value>'{0}'의 대사 노드 '{1}'에 재생할 줄이 하나도 없습니다. [대본] 탭의 그 카드에 대사를 한 줄이라도 적어 주세요.</value>
+    <value>'{0}'의 대사 노드 '{1}'에 대사가 없습니다 — 게임에서는 아무것도 보이지 않고 지나갑니다. 비워 둔 것이 아니면 [대본] 탭의 그 카드에 대사를 적어 주세요.</value>
     <comment>ChapterValidator.cs</comment>
   </data>
   <data name="StatKey_Rule" xml:space="preserve">
