@@ -5258,8 +5258,9 @@ public partial class GraphEditorView : UserControl
             // 분기로 다녀오는 카드의 첫머리 조건 줄은 [구성] 탭이 정한다 — 글 칸에서 지우거나 고쳤으면 그 줄을 되살리고, 조건
             // 줄 바깥(위 · 아래)에 쓴 줄은 조건 안쪽으로 모은다.
             bool gateRestored = false;
+            (string Head, string Tail)? entryGate = EntryGateOf(nodeId);
 
-            if (EntryGateOf(nodeId) is { } gate && KeepEntryGate(text, gate) is { } kept)
+            if (entryGate is { } gate && KeepEntryGate(text, gate) is { } kept)
             {
                 text = kept;
                 gateRestored = true;
@@ -5272,8 +5273,19 @@ public partial class GraphEditorView : UserControl
                 : text;
 
             string? before = _writingShown.GetValueOrDefault(nodeId);
+
+            // 쓰는 도중에 칸을 다 비웠다 — 아직 넣지 않는다(다 지우고 새로 쓰는 중일 수 있다). 대신 인스펙터가 줄마다 취소선으로 「지울 줄」을 보인다(2026-12-14
+            // 소유자 — 「대사를 지웠는데, 인스펙터에 대사가 남아서」). 칸을 나오거나 저장하면 카드가 비워진다(clearWhenEmpty).
+            if (live && string.IsNullOrWhiteSpace(text))
+            {
+                session.SetPendingLineRemovals(
+                    nodeId, session.Project.FindDialogue(nodeId)!.Script.ActiveLines.Select(line => line.Id).ToList());
+                return;
+            }
+
+            // 다 지운 칸은 칸을 나올 때 카드를 비운다 — 분기 카드는 빼고(첫머리 조건 줄은 [구성] 탭의 것이라, 비우면 그 조건이 함께 지워진다).
             ScenarioPasteOutcome outcome = session.Editor.ApplyScenarioText(
-                nodeId, withIds, confirmDeletes: !live, strict: true);
+                nodeId, withIds, confirmDeletes: !live, strict: true, clearWhenEmpty: !live && entryGate is null);
             IReadOnlyList<string> pendingRemovals = [];
 
             // 쓰는 동안 지운 줄은 대본에 남겨 두고 나머지(고친 글 · 새 줄)는 넣는다(2026-11-26 소유자 — 「쓴 줄을 지운 다음에 인스펙터에 반영이
@@ -5577,9 +5589,25 @@ public partial class GraphEditorView : UserControl
             CommitInspectorName();
         }
 
+        string? flushed = null;
+
         if (CaptureWritingFocus() is { Dirty: true } focus && _writingBoxes.TryGetValue(focus.NodeId, out TextBox? box))
         {
             ApplyWriting(focus.NodeId, box, focus.Text, live: false);
+            flushed = focus.NodeId;
+        }
+
+        // 초점이 없는 칸에 남은 글도 넣는다(2026-12-14 소유자 — 「붙여 넣으면 … 바깥을 클릭했다가 다시 노드 안쪽을 클릭하면 그제서야 Ctrl+S로 저장이 가능」).
+        // 칸이 초점을 잃은 채 글을 받으면(우클릭 차림표의 붙여넣기 · 알림 풍선 · 창 전환 뒤) 쓰다 멈춤 넣기도 초점 이탈 넣기도 오지 않아, ⛔ 전에는 저장이
+        // 초점이 있는 칸만 넣어 그 글이 저장에서 빠지고 지난 까닭(「빈 글은 넣지 않습니다」)이 다시 떴다. 넣기가 판을 다시 그릴 수 있으므로 칸은 그때그때 다시 찾는다.
+        foreach (string nodeId in _writingBoxes.Keys.ToList())
+        {
+            // 방금 넣어 본 칸(초점이 있던 칸)은 다시 넣지 않는다 — 못 넣었으면 알림이 두 번 뜬다.
+            if (!string.Equals(nodeId, flushed, StringComparison.Ordinal) &&
+                _writingBoxes.TryGetValue(nodeId, out TextBox? pending) && PendingWriting(nodeId, pending) is { } text)
+            {
+                ApplyWriting(nodeId, pending, text, live: false);
+            }
         }
     }
 
