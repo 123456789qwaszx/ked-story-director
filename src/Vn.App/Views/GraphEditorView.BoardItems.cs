@@ -239,6 +239,39 @@ public partial class GraphEditorView
         OpenBoardMenu([.. commands]);
     }
 
+    // 장면 레이블과 같은 구성원 목록을 쓴다. 분기 카드는 부른 에피소드의 장면에 속한다.
+    // 위치만으로 그룹의 소속을 추측하면 옆 장면이나 독립 메모까지 화면에 들어온다.
+    private Rect IncludeSceneGroups(Rect focus, StoryFile file, IReadOnlyList<string> sceneCards)
+    {
+        if (_hideBoardItems || !file.BoardItems.Any(item => item.Kind == BoardItemKind.Frame))
+        {
+            return focus;
+        }
+
+        var cards = sceneCards.ToHashSet(StringComparer.Ordinal);
+        var items = file.BoardItems.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        foreach (var frame in file.BoardItems.Where(item => item.Kind == BoardItemKind.Frame))
+        {
+            // 카드가 하나 이상이고 모든 카드가 이 장면에 속한 그룹만 포함한다.
+            if (!frame.Members.Any(cards.Contains) ||
+                frame.Members.Any(id => !cards.Contains(id) && !items.ContainsKey(id)))
+            {
+                continue;
+            }
+
+            focus = focus.Union(ItemBounds(frame));
+            foreach (string id in frame.Members)
+            {
+                if (items.TryGetValue(id, out var member))
+                {
+                    focus = focus.Union(ItemBounds(member));
+                }
+            }
+        }
+
+        return focus;
+    }
+
     private void DrawBoardItems()
     {
         if (_session is null)

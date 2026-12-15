@@ -391,6 +391,64 @@ public sealed class BoardItemInteractionTests : IDisposable
         }
     });
 
+    [Fact]
+    public void SceneFocusIncludesItsGroupsAndTheirMovedNotesButDoesNotChangeSelectionOrHistory() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var file = session.Project.Files[0];
+            session.SetFileExpanded(file.Id, true);
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var scroll = graph.FindControl<ScrollViewer>("GraphScroll")!;
+            double Focus()
+            {
+                Settle();
+                graph.HierarchyView.Fold(StoryHierarchy.ChapterKey("ch01"), collapse: false);
+                var scene = graph.HierarchyView.RowButton(StoryHierarchy.SceneKey("ch01", "opening"))!;
+                scene.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Settle();
+                Assert.True(graph.FocusSelection());
+                Settle();
+                return graph.Zoom;
+            }
+
+            double initial = Focus();
+            var editor = session.Editor;
+            var root = EpisodeNaming.CardFor(session.Project, "ch01", "root")!;
+            var other = EpisodeNaming.CardFor(session.Project, "ch01", "b")!;
+            var note = editor.AddBoardItem(file.Id, BoardItemKind.Note, "복선", "회수", BoardTone.Green, 3200, 200, 300, 100);
+            var frame = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "무대", "", BoardTone.Blue, 0, 0, 2200, 500, [note.Id]);
+            // 메모만 있는 그룹과 서로 다른 장면을 함께 묶은 그룹은 어느 한쪽에도 속하지 않는다.
+            Assert.Equal(initial, Focus(), 4);
+            editor.UpdateBoardItem(file.Id, frame with { Members = [root.Id, other.Id, note.Id] });
+            Assert.Equal(initial, Focus(), 4);
+            editor.UpdateBoardItem(file.Id, frame with { Members = [root.Id, note.Id] });
+            long revision = editor.Revision;
+            double withNote = Focus();
+            Assert.True(withNote < initial);
+            var visual = canvas.Children.OfType<Grid>().Single(v => Equals(v.Tag, note.Id));
+            Point corner = visual.TranslatePoint(new Point(note.Width, note.Height), scroll)!.Value;
+            Assert.InRange(corner.X, 0, scroll.Viewport.Width);
+            Assert.InRange(corner.Y, 0, scroll.Viewport.Height);
+            Assert.Null(session.SelectedNodeId);
+            Assert.Equal(revision, editor.Revision);
+
+            editor.UpdateBoardItem(file.Id, frame with { Members = [root.Id] });
+            double withoutNote = Focus();
+            Assert.InRange(withoutNote, withNote + 0.01, initial - 0.01);
+            RightClick(window, canvas, new Point(4000, 3400));
+            var tools = Items(graph).Single(i => i.Tag as string == "author-tools");
+            Invoke(tools.Items.OfType<MenuItem>().Single(i => (string?)i.Header == Ui.Author_Hide));
+            Assert.Equal(initial, Focus(), 4);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     private static List<MenuItem> Items(GraphEditorView graph) =>
         graph.BoardMenu!.ItemsSource!.OfType<MenuItem>().ToList();
 

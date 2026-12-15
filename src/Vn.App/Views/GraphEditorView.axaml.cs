@@ -193,7 +193,10 @@ public partial class GraphEditorView : UserControl
     /// 받지 않으므로(카드 · 선 · 범위 선택이 먼저다) 자리로 찾는다. 테두리를 그릴 때마다 다시 채운다. 미니맵도 이것으로 장면 자리를 그 장면 색(<c>Color</c> —
     /// 팔레트 칸)으로 깐다(<see cref="RefreshMinimap"/>).
     /// </summary>
-    private readonly List<(Rect Area, string FileId, string ChapterId, string SceneId, int Color)> _sceneAreas = new();
+    private readonly List<DrawnScene> _sceneAreas = new();
+
+    private readonly record struct DrawnScene(
+        Rect Area, string FileId, string ChapterId, string SceneId, int Color, IReadOnlyList<string> Cards);
 
     /// <summary>판에 그린 챕터 테두리의 자리(챕터인 판만) — 장면 밖 · 챕터 안의 빈 곳을 찾는다.</summary>
     private readonly List<(Rect Area, string ChapterId)> _chapterAreas = new();
@@ -1428,7 +1431,7 @@ public partial class GraphEditorView : UserControl
             area = area.Inflate(SceneFramePad);
 
             int color = SceneColors.ColorOf(colors, scene.SceneId);
-            _sceneAreas.Add((area, fileId, chapter.ChapterId, scene.SceneId, color));
+            _sceneAreas.Add(new DrawnScene(area, fileId, chapter.ChapterId, scene.SceneId, color, members));
             _frames.Add(SceneFrame(area, Skin.SceneTintOf(color)));
 
             Border label = SceneLabel(
@@ -7816,10 +7819,11 @@ public partial class GraphEditorView : UserControl
                 if (_sceneAreas.FirstOrDefault(scene => string.Equals(scene.ChapterId, chapterId, StringComparison.Ordinal) &&
                                                         string.Equals(scene.SceneId, sceneId, StringComparison.Ordinal)) is { Area.Width: > 0 } shown)
                 {
-                    // F에는 메모를 포함하되 장면의 빈 곳을 누르거나 카드를 추가하는 영역은 그대로 둔다.
+                    // F에는 메모와 장면에 속한 그룹을 포함하되 장면의 빈 곳을 누르거나 카드를 추가하는 영역은 그대로 둔다.
                     Rect focus = shown.Area;
                     if (_session.Project.FindFile(shown.FileId) is { } sceneBoard)
                     {
+                        focus = IncludeSceneGroups(focus, sceneBoard, shown.Cards);
                         foreach (var view in VisiblePins(sceneBoard).Where(view => view.SceneId == sceneId))
                         {
                             focus = focus.Union(ItemBounds(view.Item));
@@ -8004,7 +8008,7 @@ public partial class GraphEditorView : UserControl
 
         // 장면 자리를 그 장면의 옅은 면(판과 같은 비치는 색)으로 먼저 깐다 — 카드가 그 위에 서서 미니맵에서도 장면 덩어리가 보인다(design/scene-colors.md ⑤ ·
         // 2026-11-27 소유자 — 「다음 단계 진행」). 겹친 장면은 판처럼 한 겹 더 진하다. ⛔ 그 전에는 카드만 그렸다.
-        foreach ((Rect Area, string FileId, string ChapterId, string SceneId, int Color) scene in _sceneAreas)
+        foreach (DrawnScene scene in _sceneAreas)
         {
             AddMinimapRect(scene.Area.X, scene.Area.Y, scene.Area.Width, scene.Area.Height, Skin.SceneTintOf(scene.Color).Brush())
                 .Tag = MinimapSceneTag + scene.FileId + "/" + scene.SceneId;
@@ -8977,7 +8981,7 @@ public partial class GraphEditorView : UserControl
     /// <summary>그 자리를 품은 장면 테두리. 장면 테두리는 서로 겹치지 않게 서지만, 겹쳤다면 작은 쪽이 먼저다.</summary>
     private (string FileId, string ChapterId, string SceneId)? SceneAt(Point point)
     {
-        foreach ((Rect Area, string FileId, string ChapterId, string SceneId, int Color) scene in
+        foreach (DrawnScene scene in
                  _sceneAreas.OrderBy(item => item.Area.Width * item.Area.Height))
         {
             if (scene.Area.Contains(point))
