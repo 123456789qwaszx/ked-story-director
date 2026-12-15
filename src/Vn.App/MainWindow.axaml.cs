@@ -443,8 +443,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        CreateProjectIn(folder);
-        if (_session.ProjectPath != manifest)
+        // 수동 생성은 이미 있는 원고를 열기도 한다. 런처에서는 그 원고에 첫 챕터를 덧붙이면 안 된다.
+        if (!CreateProjectIn(folder, openExisting: false))
         {
             return;
         }
@@ -737,13 +737,16 @@ public partial class MainWindow : Window
     /// 작업 순서라(대본 → 구성) 화를 만들고 쓰는 자리가 첫걸음이다(usability UX23 · ⛔ [구성]에서 시작했다 — 빈 [구성] 판의 첫 챕터 단추는
     /// 어차피 [대본]으로 데려갔다).
     /// </summary>
-    internal void CreateProjectIn(string folder)
+    internal bool CreateProjectIn(string folder, bool openExisting = true)
     {
         if (ProjectFolder.WhyCannotCreateIn(folder) is { } reason)
         {
             _session.SetStatus(reason);
-            OpenFolder(folder);
-            return;
+            if (openExisting)
+            {
+                OpenFolder(folder);
+            }
+            return false;
         }
 
         _session.NewProject();
@@ -752,6 +755,7 @@ public partial class MainWindow : Window
         RefreshShell();
         RebuildFileList();   // 하이어아키의 빈 목록 안내도 「저장된 프로젝트」의 것으로
         MainTabs.SelectedItem = GraphTabItem;
+        return true;
     }
 
     /// <summary>열기 = 폴더 고르기.폴더 안의 유일한 manifest를 찾는다 — 없거나 둘이면 사유를 말한다.</summary>

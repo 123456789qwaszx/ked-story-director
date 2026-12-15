@@ -157,4 +157,56 @@ public class StartPathTests
             Directory.Delete(root, recursive: true);
         }
     });
+
+    [Fact]
+    public void 생성_직전에_기존_원고가_발견되어도_열어_수정하지_않는다() => HeadlessUi.Run(() =>
+    {
+        string folder = TempDirectory();
+        try
+        {
+            string path = SaveProject(folder);
+            string before = File.ReadAllText(path);
+            MainWindow window = Show(Path.Combine(folder, "missing"));
+            Assert.False(window.CreateProjectIn(folder, openExisting: false));
+            Assert.Null(window.SessionProbe.ProjectPath);
+            Assert.Equal(before, File.ReadAllText(path));
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
+    public void 기존_재생본과_다른_생성_요청을_보호한다() => HeadlessUi.Run(() =>
+    {
+        string root = TempDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
+            string game = Directory.CreateDirectory(Path.Combine(root, "game", "story", "MainStory")).FullName;
+            string script = Path.Combine(game, "chapter.yarn");
+            File.WriteAllText(script, "original");
+            string folder = Path.Combine(root, "stories", "MainStory");
+            MainWindow occupied = Show(folder, StoryStart.Create);
+            Assert.Null(occupied.SessionProbe.ProjectPath);
+            Assert.False(Directory.Exists(folder));
+            Assert.Equal("original", File.ReadAllText(script));
+            occupied.Close();
+
+            string busy = Directory.CreateDirectory(Path.Combine(root, "stories", "Side")).FullName;
+            string marker = Path.Combine(busy, ".creating");
+            File.WriteAllText(marker, "other");
+            MainWindow concurrent = Show(busy, StoryStart.InitializeEmpty);
+            Assert.Null(concurrent.SessionProbe.ProjectPath);
+            Assert.Equal("other", File.ReadAllText(marker));
+            Assert.Single(Directory.GetFiles(busy));
+            concurrent.Close();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    });
 }
