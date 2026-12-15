@@ -220,4 +220,68 @@ public sealed class BoardItemTests
         Assert.Equal(output.Select(text => text.Replace("DIRECTION_ORIGINAL", "DIRECTION_CHANGED")),
             Delivery(editor.Project));
     }
+
+    [Fact]
+    public void MixedBoardsKeepTheSameDiagnosticsReachabilityAndDialogueCount()
+    {
+        var project = Load();
+        var editor = new ProjectEditor(project);
+        var file = project.Files[0];
+        var chapter = EpisodeNaming.ChapterOfBoard(project, file);
+        var episode = chapter.Episodes[0];
+        editor.AddEpisode(file.Name, "unfinished", "초안", 800, 100, sceneId: episode.SceneId);
+
+        var model = chapter.ToGraphModel(file.Name);
+        var baseline = ChapterValidator.Validate(model, project);
+        Assert.Contains(baseline.All, issue => issue.Code == ChapterDiagnosticCode.EpisodeNotConnected);
+        var count = ChapterScripts.Count(model, project);
+        var delivery = Delivery(project).ToArray();
+        string body = @"{x} # // C:\work <<formula>>" + "\n" + new string('글', 5000);
+        var note = editor.AddBoardItem(file.Id, BoardItemKind.Note, "계산", body, BoardTone.Blue, 500, 40, 340, 240);
+        editor.AddBoardItem(file.Id, BoardItemKind.Frame, "초안", "", BoardTone.Green, 40, 20, 920, 520,
+            [file.Nodes[0].Id, note.Id]);
+        editor.SetNotePin(file.Id, new NotePin(new(NoteScope.Scene, episode.SceneId), 10, 20, 340, 100, BoardTone.Blue));
+        var reopened = ProjectSnapshotCodec.Decode(ProjectSnapshotCodec.Encode(project));
+        Assert.Equal(body, reopened.Files[0].BoardItems.Single(i => i.Id == note.Id).Body);
+        var after = reopened.Chapters.Single(c => c.ChapterId == file.Name).ToGraphModel(file.Name);
+        var current = ChapterValidator.Validate(after, reopened);
+        Assert.Equal(baseline.All.ToArray(), current.All.ToArray());
+        Assert.True(baseline.Reachability.ReachableEpisodeIds.SetEquals(current.Reachability.ReachableEpisodeIds));
+        Assert.Equal(count, ChapterScripts.Count(after, reopened));
+        Assert.Equal(delivery, Delivery(reopened).ToArray());
+    }
+
+    [Fact]
+    public void EditingOriginalNotesOnlyChangesYarnComments()
+    {
+        var project = Load();
+        var editor = new ProjectEditor(project);
+        var chapter = project.Chapters[0];
+        var episode = chapter.Episodes[0];
+        string[] before = Delivery(project).ToArray();
+        editor.SetSceneNote(chapter.ChapterId, episode.SceneId, "SCENE_CHECK\n<<jump END>>");
+        editor.UpdateEpisodeMemo(chapter.ChapterId, episode.EpisodeId, "DIRECTION_CHECK\n#pause");
+        string[] after = Delivery(project).ToArray();
+        static string Content(string text) => string.Join('\n', text.Split('\n')
+            .Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
+        Assert.Equal(before.Select(Content), after.Select(Content));
+        var changed = Assert.Single(before.Zip(after), pair => pair.First != pair.Second);
+        Assert.Contains("// SCENE_CHECK", changed.Second);
+        Assert.Contains("// DIRECTION_CHECK", changed.Second);
+    }
+
+    [Fact]
+    public void AChoiceTargetingAnEditorialItemStillBlocksExport()
+    {
+        var project = Load();
+        var file = project.Files[0];
+        file.BoardItems.Add(Note);
+        var chapter = EpisodeNaming.ChapterOfBoard(project, file);
+        chapter.Edges.Add(new ChapterEdge(chapter.Episodes[0].EpisodeId, Note.Id, "다음", null, null));
+        var graph = chapter.ToGraphModel(file.Name);
+        var validation = ChapterValidator.Validate(graph, project);
+        Assert.Contains(validation.All, issue => issue is
+            { Code: ChapterDiagnosticCode.EdgeEndpointUnknown, Severity: ChapterDiagnosticSeverity.Error });
+        Assert.True(ChapterProgressionExporter.ExportValidated(graph, validation, project).Refused);
+    }
 }
