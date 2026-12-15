@@ -10,6 +10,7 @@ using Path = System.IO.Path;
 using Vn.App.Services;
 using Vn.App.Views;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Graph;
 using Vn.Authoring.Model;
 
 namespace Vn.App.Tests;
@@ -102,6 +103,97 @@ public sealed class HierarchyEditTests : IDisposable
         Assert.Empty(Chapter(session).SceneNotes);
 
         window.Close();
+    });
+
+    [Fact]
+    public void 새_장면은_겹치는_그룹과_메모만_피하고_기존_배치와_선택지를_유지한다() => HeadlessUi.Run(() =>
+    {
+        var (window, tree) = Open();
+        try
+        {
+            var session = window.SessionProbe;
+            var editor = session.Editor;
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var file = session.Project.Files[0];
+            editor.AddEdge("ch01", "root", "a", optionLabel: "간다");
+            var original = file.Nodes.Select(n => (n.Id, n.Layout.X, n.Layout.Y)).ToArray();
+            var (x, y) = NodePlacement.For(session.Project, "ch01", "next");
+            // 왼쪽 위 점은 비어 있지만 새 카드의 오른쪽 끝이 그룹 안으로 들어간다.
+            var group = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "편지의 단서", "", BoardTone.Blue,
+                x + CardDefaults.Width - 30, y - 80, 460, 256, sceneId: "opening");
+            var target = new NoteTarget(NoteScope.Scene, "opening");
+            var pin = new NotePin(target, x, y + 240, 370, 135, BoardTone.Green);
+            editor.SetNotePin(file.Id, pin);
+            // 다른 열의 메모와 접어 둔 지시는 새 장면을 멀리 밀어내지 않는다.
+            editor.AddBoardItem(file.Id, BoardItemKind.Note, "참고", "", BoardTone.Green, x + 2100, y + 900, 400, 130);
+            editor.UpdateEpisodeMemo("ch01", "root", "지시");
+            editor.SetNotePin(file.Id, new NotePin(new NoteTarget(NoteScope.Episode, file.Nodes[0].Id),
+                x, y + 390, 310, 600, BoardTone.Blue) { Visible = false });
+            Dispatcher.UIThread.RunJobs();
+            long before = editor.Revision;
+            int drawings = graph.RailDrawCount;
+
+            Click(tree, StoryHierarchy.ChapterKey("ch01"), "장면 추가");
+
+            var added = Assert.IsType<DialogueNode>(session.SelectedNode);
+            var position = new Point(added.Layout.X, added.Layout.Y);
+            Assert.Equal(x, position.X);
+            Assert.InRange(position.Y, y + 375, y + 600);
+            Assert.Equal(before + 1, editor.Revision);
+            Assert.Equal(drawings, graph.RailDrawCount);
+            Assert.Equal([("root", "간다")], graph.ArrivalsInto("a"));
+            Assert.Equal(original, file.Nodes.Take(original.Length).Select(n => (n.Id, n.Layout.X, n.Layout.Y)));
+            Assert.Equal(group, file.BoardItems[0]);
+            Assert.Equal(pin, file.NotePins[0]);
+            Assert.True(graph.SceneAreaOf("scene01")!.Value.Top >= y + 375);
+
+            editor.Undo();
+            Assert.Null(session.Project.FindNode(added.Id));
+            Assert.Equal(original.Length, session.Project.Files[0].Nodes.Count);
+            editor.Redo();
+            session.Save();
+            session.Open(session.ProjectPath!);
+            var restored = session.Project.FindDialogue(added.Id)!;
+            Assert.Equal(position, new Point(restored.Layout.X, restored.Layout.Y));
+            Assert.Equal(pin, session.Project.Files[0].NotePins[0]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void 하이어아키의_에피소드_추가도_표시된_지시만_피한다() => HeadlessUi.Run(() =>
+    {
+        var (window, tree) = Open();
+        try
+        {
+            var session = window.SessionProbe;
+            var editor = session.Editor;
+            var file = session.Project.Files[0];
+            var (x, y) = NodePlacement.For(session.Project, "ch01", "next");
+            var root = EpisodeNaming.CardFor(session.Project, "ch01", "root")!;
+            editor.UpdateEpisodeMemo("ch01", "root", "잠시 멈춘다");
+            var pin = new NotePin(new NoteTarget(NoteScope.Episode, root.Id), x - root.Layout.X,
+                y - root.Layout.Y, 310, 140, BoardTone.Blue);
+            editor.SetNotePin(file.Id, pin);
+            string sceneKey = StoryHierarchy.SceneKey("ch01", "opening");
+            tree.Fold(StoryHierarchy.ChapterKey("ch01"), false);
+            Click(tree, sceneKey, "에피소드 추가");
+            Assert.True(session.SelectedNode!.Layout.Y >= y + pin.Height);
+
+            editor.Undo();
+            editor.SetNotePin(file.Id, pin with { Visible = false });
+            Dispatcher.UIThread.RunJobs();
+            Click(tree, sceneKey, "에피소드 추가");
+            var layout = session.SelectedNode!.Layout;
+            Assert.Equal((x, y), (layout.X, layout.Y));
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]

@@ -117,6 +117,36 @@ public sealed class SceneAreaPickTests : IDisposable
     });
 
     [Fact]
+    public void 상단_에피소드_추가는_장면_옆의_메모를_덮지_않는다() => HeadlessUi.Run(() =>
+    {
+        var (window, session, graph) = Show();
+        try
+        {
+            var file = session.Project.Files[0];
+            var area = graph.SceneAreaOf("hall")!.Value;
+            var note = session.Editor.AddBoardItem(file.Id, BoardItemKind.Note, "대본 참고", "", BoardTone.Blue,
+                area.Right + 70, Math.Max(0, area.Top), 580, 270);
+            Dispatcher.UIThread.RunJobs();
+            Click(graph, InsideScene(graph, "hall"));
+            graph.FindControl<Button>("AddEpisodeButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var added = session.SelectedNode!;
+            var box = Bounds(graph, added.Id);
+            Assert.False(box.Intersects(new Rect(note.X, note.Y, note.Width, note.Height)));
+            Assert.Equal("hall", session.Editor.FindChapter("ch01")!.Episodes[^1].SceneId);
+            session.Editor.Undo();
+            Assert.Null(session.Project.FindNode(added.Id));
+            Assert.Equal(note, Assert.Single(session.Project.Files[0].BoardItems));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void 고른_장면_고른_카드의_장면_아니면_새_장면에_선다_장면_없는_에피소드는_서지_않는다() => HeadlessUi.Run(() =>
     {
         // 2026-11-17 소유자 — 장면 없는 에피소드를 허용하지 않는다. 고른 장면 → 고른 카드의 장면 → 새 장면 차례.
@@ -216,6 +246,29 @@ public sealed class SceneAreaPickTests : IDisposable
         Assert.Empty(session.Project.Chapters);
 
         window.Close();
+    });
+
+    [Fact]
+    public void 새_카드의_일부가_메모와_겹쳐도_우클릭으로_지정한_자리를_지킨다() => HeadlessUi.Run(() =>
+    {
+        var (window, session, graph) = Show();
+        try
+        {
+            var file = session.Project.Files[0];
+            var at = new Point(1400, 250);
+            session.Editor.AddBoardItem(file.Id, BoardItemKind.Note, "참고", "", BoardTone.Blue,
+                at.X + 100, at.Y, 420, 200);
+            Dispatcher.UIThread.RunJobs();
+            RightClick(graph, at);
+            Choose(graph, "장면 추가");
+            var layout = session.SelectedNode!.Layout;
+            Assert.Equal(at.X, layout.X, 1);
+            Assert.Equal(at.Y, layout.Y, 1);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]

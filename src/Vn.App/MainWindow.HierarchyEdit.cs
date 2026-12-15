@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Vn.App.Views;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Model;
 using Vn.Authoring.Text;
 using Vn.App.Strings;
 using Vn.Authoring.Strings;
@@ -412,21 +413,22 @@ public partial class MainWindow
     private void CreateEpisode(ChapterEntry chapter, string sceneId, string? sceneName = null)
     {
         string chapterId = chapter.ChapterId;
-        string episodeId = string.Empty;
-
+        DialogueNode? created = null;
         Graph.BatchEpisodeAddition(() =>
         {
-            episodeId = EpisodeAdder.Add(_session, chapterId, sceneId);
-
+            string episodeId = EpisodeAdder.Add(_session, chapterId, sceneId);
             if (sceneName is not null)
             {
                 _session.Editor.SetSceneName(chapterId, sceneId, sceneName);
             }
+
+            created = EpisodeNaming.CardFor(_session.Project, chapterId, episodeId);
+            if (created is not null) Graph.AvoidBoardItems(created);
         });
 
-        if (EpisodeNaming.CardFor(_session.Project, chapterId, episodeId) is { } card)
+        if (created is not null)
         {
-            _session.Select(card.Id);
+            _session.Select(created.Id);
         }
 
         _session.SetStatus(sceneName is null

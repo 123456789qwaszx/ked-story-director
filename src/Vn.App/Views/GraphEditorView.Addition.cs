@@ -63,7 +63,8 @@ public partial class GraphEditorView
             ? (ClampNodeX(point.X), ClampNodeY(point.Y))
             : NewChapterSpot();
 
-        CreateEpisodeCard(chapter, board, sceneId: null, x, y);
+        var made = CreateEpisodeCard(chapter, board, sceneId: null, x, y);
+        if (at is null) AvoidBoardItems(made.Card);
     }
 
     /// <summary>새 챕터의 첫 카드가 설 자리 — 판의 모든 카드와 보이는 그룹·메모 오른쪽, 맨 위 카드와 같은 높이. 챕터들은 한 판에 서므로 겹치지 않게 비켜 선다.</summary>
@@ -148,6 +149,7 @@ public partial class GraphEditorView
                 : ViewportSpot(board);
 
             (created, sceneMade) = CreateEpisodeCard(chapter, board, sceneId, x, y);
+            AvoidBoardItems(created);
             string owner = sceneId ?? sceneMade!;
             sceneName = ChapterSceneNotes.NameOf(chapter.SceneNotes, owner) ?? owner;
         });
@@ -263,6 +265,29 @@ public partial class GraphEditorView
         }
 
         return (ClampNodeX(x), ClampNodeY(y));
+    }
+
+    // 자동으로 자리를 정할 때만 생성 묶음 안에서 호출한다. 우클릭한 자리와 기존 카드는 그대로 둔다.
+    internal void AvoidBoardItems(DialogueNode created)
+    {
+        if (_itemVisuals.Count == 0) return;
+
+        var wanted = new Rect(created.Layout.X, created.Layout.Y,
+            BoardSize.CardWidthOf(created), BoardSize.CardHeightOf(created));
+        var items = _itemVisuals.Values.Select(view => ItemBounds(view.Source.Item));
+        if (!items.Any(wanted.Inflate(SceneFramePad).Intersects)) return;
+
+        // 추가 알림 전이므로 판에는 기존 카드와 메모만 있다. 자리를 피하다가 다른 카드나 접힌 장면을 덮지 않는다.
+        var occupied = items.Concat(_cards.Select(card =>
+        {
+            var reach = _railReach.GetValueOrDefault(card.NodeId);
+            return new Rect(Canvas.GetLeft(card.Visual), Canvas.GetTop(card.Visual),
+                Math.Max(card.Visual.Width, reach.Width), CardHeightOf(card) + reach.Depth);
+        })).Concat(_proxies.Select(ProxyRect));
+        var limits = new Rect(new Point(Math.Min(wanted.X, BoardLeftFloor), Math.Min(wanted.Y, BoardTopFloor)),
+            new Point(BoardSize.Maximum, BoardSize.Maximum));
+        var at = BoardPlacement.FreeCardSpot(wanted, occupied, limits);
+        _session!.Editor.MoveNode(created.Id, at.X, at.Y);
     }
 
     // 독립된 새 장면 하나라면 기존 선택지와 연결선은 제자리에 둔다. 접힌 판, 연결이나
