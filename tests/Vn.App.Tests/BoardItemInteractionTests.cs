@@ -283,6 +283,20 @@ public sealed class BoardItemInteractionTests : IDisposable
         }
     });
 
+    // 위와 왼쪽 배치 후보가 화면 밖이 되도록 장면을 화면 왼쪽 위에 둔다.
+    private static Vector PlaceSceneAtViewportCorner(AuthoringSession session, GraphEditorView graph, ScrollViewer scroll, double zoom)
+    {
+        session.SetFileExpanded(session.Project.Files[0].Id, true);
+        session.Editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "root")!.Id, 3000, 3000);
+        session.Editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id, 3000, 4100);
+        Settle();
+        graph.ZoomTo(zoom);
+        Settle();
+        scroll.Offset = new Vector(3000 * zoom - 35, 3000 * zoom - 60);
+        Settle();
+        return scroll.Offset;
+    }
+
     [Theory]
     [InlineData(0.3)]
     [InlineData(0.75)]
@@ -294,16 +308,7 @@ public sealed class BoardItemInteractionTests : IDisposable
             var graph = window.FindControl<GraphEditorView>("Graph")!;
             var scroll = graph.FindControl<ScrollViewer>("GraphScroll")!;
             var file = session.Project.Files[0];
-            session.SetFileExpanded(file.Id, true);
-            session.Editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "root")!.Id, 3000, 3000);
-            session.Editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id, 3000, 4100);
-            Settle();
-            graph.ZoomTo(zoom);
-            Settle();
-            // 위와 왼쪽 후보가 화면 밖인 상태에서 장면 메뉴와 인스펙터로 하나씩 만든다.
-            scroll.Offset = new Vector(3000 * zoom - 35, 3000 * zoom - 60);
-            Settle();
-            var before = scroll.Offset;
+            var before = PlaceSceneAtViewportCorner(session, graph, scroll, zoom);
             foreach (bool additional in new[] { false, true })
             {
                 graph.AddSceneMemo("ch01", "opening", additional);
@@ -320,6 +325,38 @@ public sealed class BoardItemInteractionTests : IDisposable
             session.Editor.Undo();
             Settle();
             Assert.Single(session.Project.Files[0].NotePins);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(0.75)]
+    [InlineData(2.0)]
+    public void AddingSceneGroupKeepsViewportEvenWhenGroupDoesNotFit(double zoom) => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var scroll = graph.FindControl<ScrollViewer>("GraphScroll")!;
+            var file = session.Project.Files[0];
+            var before = PlaceSceneAtViewportCorner(session, graph, scroll, zoom);
+
+            graph.AddSceneGroup("ch01", "opening");
+            Settle();
+            Assert.Equal(before, scroll.Offset);
+            Assert.Equal(zoom, graph.Zoom, 5);
+            var group = Assert.Single(file.BoardItems);
+            Assert.Equal(group.Id, graph.PickedStandalone()?.Item.Id);
+            Assert.Equal("opening", group.SceneId);
+            var bounds = new Rect(group.X * zoom, group.Y * zoom, group.Width * zoom, group.Height * zoom);
+            if (zoom == 0.75)
+                Assert.True(new Rect(before.X, before.Y, scroll.Viewport.Width, scroll.Viewport.Height).Contains(bounds));
+            else
+                Assert.True(bounds.Width > scroll.Viewport.Width);
         }
         finally
         {

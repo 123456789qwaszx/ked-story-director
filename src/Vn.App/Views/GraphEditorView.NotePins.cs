@@ -207,7 +207,7 @@ public partial class GraphEditorView
         var nearby = occupied.Where(r => r.Right >= origin.X - 24 && r.Left <= origin.X + size.Width + 24)
             .SelectMany(r => new[] { new Point(origin.X, r.Bottom + 48), new Point(origin.X, r.Top - size.Height - 48) })
             .OrderBy(at => Math.Abs(at.Y - origin.Y));
-        // 새 메모는 현재 화면 안에서 먼저 찾는다. 자리가 없으면 원래의 가장 가까운 빈 곳을 쓴다.
+        // 새 메모와 그룹은 현재 화면 안에서 먼저 찾는다. 자리가 없으면 원래의 가장 가까운 빈 곳을 쓴다.
         var viewport = BoardViewport;
         Point? fallback = null;
         foreach (var at in candidates.Concat(nearby))
@@ -261,7 +261,7 @@ public partial class GraphEditorView
         var chapter = EpisodeNaming.ChapterOfBoard(_session.Project, file);
         if (SceneAnchor(file, chapter, sceneId) is not { } origin) return;
         var size = new Size(460, 256);
-        var at = ClampToBoard(FindFreePosition(origin, size), size);
+        var at = ClampToBoard(FindFreePosition(origin, size, preferVisible: true), size);
 
         int number = 1;
         string name;
@@ -274,7 +274,6 @@ public partial class GraphEditorView
         var group = _session.Editor.AddBoardItem(file.Id, BoardItemKind.Frame, name, "", BoardTone.Blue,
             at.X, at.Y, size.Width, size.Height, sceneId: sceneId);
         PickItem(file, group, null);
-        if (!BoardViewport.Contains(ItemBounds(group))) CenterOn(ItemBounds(group).Center);
     }
 
     internal void FitPin(StoryFile file, NotePin pin)
