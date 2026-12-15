@@ -563,8 +563,11 @@ public sealed class ChapterExportService
         return board.Nodes
             .OfType<DialogueNode>()
             .Select(node =>
-                $"{node.Name}{node.MarkedEpisodeId}" +
-                (node.Script.ActiveLines.Any() ? "1" : "0"))
+                // 같은 이름으로 다시 만든 카드와 분기점만 끊은 카드는 다른 진단 대상을 가리킨다.
+                $"{node.Id}|{node.Name}|{node.MarkedEpisodeId}|{node.Title}|" +
+                (node.Script.ActiveLines.Any() ? "1" : "0") + "|" +
+                string.Join(",", node.Script.ActiveLines.SelectMany(line =>
+                    node.FindExtension(line.Id)?.DetourTargetNodeIds ?? [])))
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
     }

@@ -480,6 +480,8 @@ public sealed partial class ProjectEditor
     /// <summary>노드 하나를 걷는 <b>알맹이</b> — <see cref="Mutate"/> 밖이다(에피소드 지우기가 행과 카드를 한 칸에 걷는다).</summary>
     private void RemoveNodeCore(StoryFile owner, StoryNode node)
     {
+        DetachMember(owner, node.Id);
+        owner.NotePins.RemoveAll(pin => pin.Target == new NoteTarget(NoteScope.Episode, node.Id));
         owner.Nodes.Remove(node);
         RemoveReferencesToNode(node.Id);   // 카드의 대본은 카드 안이라 함께 간다
 

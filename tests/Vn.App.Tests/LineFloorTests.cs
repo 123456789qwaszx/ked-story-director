@@ -33,6 +33,9 @@ public sealed class LineFloorTests : IDisposable
     public void 줄여도_판의_선은_화면에서_1px_아래로_가늘어지지_않고_키우면_테마의_굵기로_돌아온다() => HeadlessUi.Run(() =>
     {
         (GraphEditorView graph, _) = Show();
+        // 첫 화면은 창과 글꼴에 따라 100%보다 작다. 비교하는 두 시점의 배율을 맞춘다.
+        graph.ZoomTo(1);
+        Settle(graph);
         List<double> before = BoardLines(graph).Select(line => line.StrokeThickness).ToList();
 
         foreach (double zoom in new[] { 0.5, 0.2, 0.1 })

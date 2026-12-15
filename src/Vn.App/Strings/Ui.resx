@@ -4280,4 +4280,135 @@
     <value>현재 작품에 이야기를 추가하려면 런처에서 [＋ 새 이야기]를 누르세요.</value>
     <comment>MainWindow.axaml.cs</comment>
   </data>
+  <data name="Author_Tools" xml:space="preserve">
+    <value>작가 도구</value>
+  </data>
+  <data name="Author_Frame" xml:space="preserve">
+    <value>그룹</value>
+  </data>
+  <data name="Author_Heading" xml:space="preserve">
+    <value>영역 제목</value>
+  </data>
+  <data name="Author_Note" xml:space="preserve">
+    <value>작가 메모</value>
+  </data>
+  <data name="Author_AddFrame" xml:space="preserve">
+    <value>그룹 추가…</value>
+  </data>
+  <data name="Author_Selected" xml:space="preserve">
+    <value>선택한 카드로 그룹 만들기…</value>
+  </data>
+  <data name="Author_AddHeading" xml:space="preserve">
+    <value>영역 제목 추가…</value>
+  </data>
+  <data name="Author_AddNote" xml:space="preserve">
+    <value>작가 메모 추가…</value>
+  </data>
+  <data name="Author_Hide" xml:space="preserve">
+    <value>작가 요소 숨기기</value>
+  </data>
+  <data name="Author_Show" xml:space="preserve">
+    <value>작가 요소 보이기</value>
+  </data>
+  <data name="Author_Edit" xml:space="preserve">
+    <value>내용과 색상 편집…</value>
+  </data>
+  <data name="Author_RemoveFrame" xml:space="preserve">
+    <value>그룹만 삭제</value>
+  </data>
+  <data name="Author_Remove" xml:space="preserve">
+    <value>{0} 삭제</value>
+  </data>
+  <data name="Author_Collect" xml:space="preserve">
+    <value>현재 영역으로 구성원 갱신 ({0})</value>
+  </data>
+  <data name="Author_Hint" xml:space="preserve">
+    <value>제목을 끌어 이동 · 두 번 눌러 편집 · 오른쪽 아래 모서리로 크기 조절</value>
+  </data>
+  <data name="Author_GroupHint" xml:space="preserve">
+    <value>우클릭으로 영역 안의 카드를 그룹에 넣을 수 있습니다.</value>
+  </data>
+  <data name="Author_Usage" xml:space="preserve">
+    <value>대본 판에서만 보입니다. 게임 실행과 내보내기에 포함되지 않습니다.</value>
+  </data>
+  <data name="Author_Compatibility" xml:space="preserve">
+    <value>이 판을 저장하면 작가 도구를 지원하는 버전에서 열 수 있습니다.</value>
+  </data>
+  <data name="Author_Title" xml:space="preserve">
+    <value>제목</value>
+  </data>
+  <data name="Author_Body" xml:space="preserve">
+    <value>설명 (선택)</value>
+  </data>
+  <data name="Author_Color" xml:space="preserve">
+    <value>강조색</value>
+  </data>
+  <data name="Author_Blue" xml:space="preserve">
+    <value>파랑</value>
+  </data>
+  <data name="Author_Green" xml:space="preserve">
+    <value>초록</value>
+  </data>
+  <data name="Author_Amber" xml:space="preserve">
+    <value>황금색</value>
+  </data>
+  <data name="Author_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="Author_Count" xml:space="preserve">
+    <value>구성원 {0}개</value>
+  </data>
+  <data name="Pin_Show" xml:space="preserve"><value>판에 표시</value></data>
+  <data name="Pin_Fold" xml:space="preserve"><value>판에서 접기</value></data>
+  <data name="Pin_Reset" xml:space="preserve"><value>판에서 접고 배치 초기화</value></data>
+  <data name="Pin_Edit" xml:space="preserve"><value>메모 원문 편집</value></data>
+  <data name="Pin_Owner" xml:space="preserve"><value>소속</value></data>
+  <data name="Pin_Empty" xml:space="preserve"><value>두 번 눌러 작성</value></data>
+  <data name="Pin_Hint" xml:space="preserve"><value>접어도 원문과 배치가 남습니다. 표시한 판을 저장하면 메모 표시를 지원하는 버전에서 열 수 있습니다.</value></data>
+  <data name="Pin_Usage" xml:space="preserve"><value>인스펙터와 같은 원문입니다. 이 글은 Yarn 주석에도 반영됩니다. 위치와 색은 판에만 저장됩니다.</value></data>
+  <data name="Pin_Body" xml:space="preserve"><value>원문</value></data>
+  <data name="Author_FitText" xml:space="preserve"><value>글에 높이 맞추기</value></data>
+  <data name="Author_FitOnApply" xml:space="preserve"><value>적용할 때 높이 맞추기</value></data>
+  <data name="Author_TextCount" xml:space="preserve"><value>{0:N0}줄  ·  {1:N0}자</value></data>
+  <data name="Author_ApplyKeys" xml:space="preserve"><value>Enter 줄바꿈  ·  {0}+Enter 적용</value></data>
+  <data name="Author_Overlap" xml:space="preserve"><value>높이를 늘린 글이 카드와 겹칩니다. 제목을 끌어 빈 곳으로 옮기세요.</value></data>
+  <data name="Place_Selection" xml:space="preserve"><value>선택 정렬 ({0}개)</value></data>
+  <data name="Place_Left" xml:space="preserve"><value>왼쪽 맞춤</value></data>
+  <data name="Place_CenterX" xml:space="preserve"><value>가로 가운데 맞춤</value></data>
+  <data name="Place_Right" xml:space="preserve"><value>오른쪽 맞춤</value></data>
+  <data name="Place_Top" xml:space="preserve"><value>위쪽 맞춤</value></data>
+  <data name="Place_CenterY" xml:space="preserve"><value>세로 가운데 맞춤</value></data>
+  <data name="Place_Bottom" xml:space="preserve"><value>아래쪽 맞춤</value></data>
+  <data name="Place_SpaceX" xml:space="preserve"><value>가로 간격 균등</value></data>
+  <data name="Place_SpaceY" xml:space="preserve"><value>세로 간격 균등</value></data>
+  <data name="Place_Focus" xml:space="preserve"><value>선택 영역 보기 (F)</value></data>
+  <data name="Place_GridOn" xml:space="preserve"><value>격자에 맞춰 이동 (24)</value></data>
+  <data name="Place_GridOff" xml:space="preserve"><value>격자 맞춤 끄기</value></data>
+  <data name="Place_Snapped" xml:space="preserve"><value>격자 맞춤을 켰습니다. 끌면 판의 24 단위로 이동합니다.</value></data>
+  <data name="Place_Free" xml:space="preserve"><value>격자 맞춤을 껐습니다.</value></data>
+  <data name="Place_NoRoom" xml:space="preserve"><value>정렬할 공간이 부족합니다. 판 안쪽으로 옮긴 뒤 다시 시도하세요.</value></data>
+  <data name="Report_All" xml:space="preserve"><value>전체 {0}</value></data>
+  <data name="Report_Errors" xml:space="preserve"><value>오류 {0}</value></data>
+  <data name="Report_Warnings" xml:space="preserve"><value>경고 {0}</value></data>
+  <data name="Report_Go" xml:space="preserve"><value>이동</value></data>
+  <data name="Report_Focus" xml:space="preserve"><value>판에서 해당 항목 보기</value></data>
+  <data name="Report_Notes" xml:space="preserve"><value>소속 장면이 없는 메모 보기</value></data>
+  <data name="Report_Branch" xml:space="preserve"><value>분기 카드</value></data>
+  <data name="Report_Unlinked" xml:space="preserve"><value>시작점과 연결되지 않은 에피소드</value></data>
+  <data name="Report_Unreachable" xml:space="preserve"><value>도달할 수 없는 에피소드</value></data>
+  <data name="Report_BranchReach" xml:space="preserve"><value>도달할 수 없는 분기 카드</value></data>
+  <data name="Report_BranchOwner" xml:space="preserve"><value>호출되지 않는 분기 카드</value></data>
+  <data name="Report_BranchEmpty" xml:space="preserve"><value>내용이 없는 분기 카드</value></data>
+  <data name="Report_Option" xml:space="preserve"><value>선택지 문구 미작성</value></data>
+  <data name="Report_SceneNote" xml:space="preserve"><value>소속 장면이 없는 메모</value></data>
+  <data name="Report_Speaker" xml:space="preserve"><value>화자 캐릭터 키 누락</value></data>
+  <data name="Report_Cycle" xml:space="preserve"><value>출구가 없는 순환</value></data>
+  <data name="Report_Empty" xml:space="preserve"><value>대사 없는 에피소드</value></data>
+  <data name="Report_Edge" xml:space="preserve"><value>진행 경로와 선택지</value></data>
+  <data name="Report_Rule" xml:space="preserve"><value>조건과 스탯</value></data>
+  <data name="Report_Node" xml:space="preserve"><value>에피소드와 장면</value></data>
+  <data name="Report_Text" xml:space="preserve"><value>대사에 쓸 수 없는 문자</value></data>
+  <data name="Report_Other" xml:space="preserve"><value>기타 진단</value></data>
+  <data name="Report_Gone" xml:space="preserve"><value>대상이 바뀌었습니다. 검증 보고를 다시 확인하세요.</value></data>
+  <data name="Report_Whole" xml:space="preserve"><value>필터로 숨기거나 접은 진단과 도움말도 모두 복사합니다.</value></data>
 </root>

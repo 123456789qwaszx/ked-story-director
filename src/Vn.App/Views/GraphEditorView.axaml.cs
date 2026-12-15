@@ -193,7 +193,10 @@ public partial class GraphEditorView : UserControl
     /// 받지 않으므로(카드 · 선 · 범위 선택이 먼저다) 자리로 찾는다. 테두리를 그릴 때마다 다시 채운다. 미니맵도 이것으로 장면 자리를 그 장면 색(<c>Color</c> —
     /// 팔레트 칸)으로 깐다(<see cref="RefreshMinimap"/>).
     /// </summary>
-    private readonly List<(Rect Area, string FileId, string ChapterId, string SceneId, int Color)> _sceneAreas = new();
+    private readonly List<DrawnScene> _sceneAreas = new();
+
+    private readonly record struct DrawnScene(
+        Rect Area, string FileId, string ChapterId, string SceneId, int Color, IReadOnlyList<string> Cards);
 
     /// <summary>판에 그린 챕터 테두리의 자리(챕터인 판만) — 장면 밖 · 챕터 안의 빈 곳을 찾는다.</summary>
     private readonly List<(Rect Area, string ChapterId)> _chapterAreas = new();
@@ -648,6 +651,7 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     internal void EndGestures()
     {
+        FinishItemDrag();
         _pendingBasePin = null;   // 창을 떠났다 — 놓음을 보지 못했으니 기본 크기 고정은 오가지 않는다
 
         if (_rubberBand is not null)
@@ -988,7 +992,7 @@ public partial class GraphEditorView : UserControl
     /// <summary>고른 카드가 먼저다(에피소드 · 분기 카드), 없으면 요약이 선 챕터 · 장면 — 그것이 아직 있을 때만.</summary>
     private DeleteTarget TargetToDelete()
     {
-        if (_session is null)
+        if (_session is null || _pickedItems.Count > 0)
         {
             return DeleteTarget.None;
         }
@@ -1060,6 +1064,14 @@ public partial class GraphEditorView : UserControl
         if (_session is null)
         {
             return;
+        }
+
+        if (_cardsGeneration != _session.ProjectGeneration)
+        {
+            _hideBoardItems = false;
+            _snapToGrid = false;
+            _pickedItems.Clear();
+            _multiSelected.Clear();
         }
 
         // 활성 판이 바뀌면 콤보도 따라간다 — 챕터 그래프에서 고른 것이 여기에도 보인다.
@@ -1155,6 +1167,7 @@ public partial class GraphEditorView : UserControl
         AddEpisodeButton.IsEnabled = _session.ActiveFileId is not null;
 
         DrawEdges();
+        DrawBoardItems();
         HighlightSelection();
         RefreshMinimap();
         FitNewProject();
@@ -1211,6 +1224,14 @@ public partial class GraphEditorView : UserControl
                 if (rect is { } found)
                 {
                     bounds = bounds is { } current ? current.Union(found) : found;
+                }
+            }
+
+            if (!_hideBoardItems && _session.Project.FindFile(group.Key) is { } owner)
+            {
+                foreach (BoardItem item in owner.BoardItems.Concat(VisiblePins(owner).Select(p => p.Item)))
+                {
+                    bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
                 }
             }
 
@@ -1410,7 +1431,7 @@ public partial class GraphEditorView : UserControl
             area = area.Inflate(SceneFramePad);
 
             int color = SceneColors.ColorOf(colors, scene.SceneId);
-            _sceneAreas.Add((area, fileId, chapter.ChapterId, scene.SceneId, color));
+            _sceneAreas.Add(new DrawnScene(area, fileId, chapter.ChapterId, scene.SceneId, color, members));
             _frames.Add(SceneFrame(area, Skin.SceneTintOf(color)));
 
             Border label = SceneLabel(
@@ -3141,6 +3162,13 @@ public partial class GraphEditorView : UserControl
         }
 
         title.Text = ShownName(nodeId, title.Text ?? nodeId);
+        ToolTip.SetTip(title, TitleTip(nodeId));
+        if (_session?.Project.FindFileContainingNode(nodeId)?.NotePins.Any(pin =>
+            pin.Target.Scope == NoteScope.Episode && pin.Target.Id == nodeId) == true)
+        {
+            DrawBoardItems();
+        }
+
         CardTitleRefreshCount++;
     }
 
@@ -3521,6 +3549,11 @@ public partial class GraphEditorView : UserControl
     {
         SceneFrameDrawCount++;
         DrawChapterFrames(followRails: true);
+        if (_session?.Project.Files.Any(file => file.NotePins.Count > 0) == true ||
+            _itemVisuals.Keys.Any(key => key.StartsWith("pin:", StringComparison.Ordinal)))
+        {
+            DrawBoardItems();
+        }
     }
 
     /// <summary>테두리 · 이름표만 다시 그은 번 — 시험이 「판을 다시 짓지 않았다」를 본다.</summary>
@@ -3554,6 +3587,7 @@ public partial class GraphEditorView : UserControl
         // (FollowRails). ⛔ 크기는 2026-11-19까지 통째로 그어 에피소드 160개에서 끌어 놓기 0.8초 · 「글에 맞춤」 0.5초였다(usability UX8).
         PlaceVisuals(_projection, followRails: _committingDrag || _committingResize);
 
+        DrawBoardItems();
         if (boardChanged)
         {
             RefreshMinimap();   // 미니맵 배율이 판 크기를 따른다
@@ -3579,6 +3613,13 @@ public partial class GraphEditorView : UserControl
         {
             width = Math.Max(width, node.Layout.X + BoardSize.CardWidthOf(node));
             height = Math.Max(height, node.Layout.Y + BoardSize.CardHeightOf(node));
+        }
+
+        foreach (BoardItem item in _session.Project.Files.SelectMany(file =>
+            file.BoardItems.Concat(VisiblePins(file).Select(pin => pin.Item))))
+        {
+            width = Math.Max(width, item.X + item.Width);
+            height = Math.Max(height, item.Y + item.Height);
         }
 
         if (width == _boardWidth && height == _boardHeight)
@@ -3838,8 +3879,9 @@ public partial class GraphEditorView : UserControl
             ReleaseWritingFocus();
             _session?.Select(card.NodeId);
 
-            if (_multiSelected.Count > 0)
+            if (_multiSelected.Count > 0 || _pickedItems.Count > 0)
             {
+                _pickedItems.Clear();
                 _multiSelected.Clear();
                 HighlightSelection();
             }
@@ -4628,6 +4670,7 @@ public partial class GraphEditorView : UserControl
         }
 
         // 노드가 움직이면 그 노드를 감싸는 챕터 박스도 따라 늘고 준다.
+        FollowPins();
         DrawChapterFrames(followRails);
 
         RefreshMinimap();
@@ -4635,6 +4678,7 @@ public partial class GraphEditorView : UserControl
 
     internal void HighlightSelection()
     {
+        HighlightItems();
         foreach (NodeCard card in _cards)
         {
             bool selected = string.Equals(card.NodeId, _session?.SelectedNodeId, StringComparison.Ordinal);
@@ -5136,8 +5180,9 @@ public partial class GraphEditorView : UserControl
             }
 
             // 한 카드의 글을 쓰기 시작했다 — 무리(이름표 · 범위로 고른 것)는 풀린다(2026-11-26).
-            if (_multiSelected.Count > 0)
+            if (_multiSelected.Count > 0 || _pickedItems.Count > 0)
             {
+                _pickedItems.Clear();
                 _multiSelected.Clear();
                 HighlightSelection();
             }
@@ -6774,6 +6819,7 @@ public partial class GraphEditorView : UserControl
         // 좌클릭 = 선택(하단에 정보), 우클릭 = 삭제 (W47 — 툴바의 간선 삭제 버튼을 대신한다).
         void OnEdgePressed(PointerPressedEventArgs args, Control source)
         {
+            _pickedItems.Clear();
             _multiSelected.Clear(); // 선 하나를 고르면 카드 무리는 풀린다
             HighlightSelection();
             SelectEdge(edge);
@@ -7698,6 +7744,15 @@ public partial class GraphEditorView : UserControl
             bounds = bounds is { } current ? current.Union(rect) : rect;
         }
 
+        if (_session?.Project.FindFile(fileId) is { } file)
+        {
+            foreach (BoardItem item in file.BoardItems.Concat(VisiblePins(file).Select(p => p.Item))
+                         .Where(item => _itemVisuals.ContainsKey(item.Id)))
+            {
+                bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
+            }
+        }
+
         if (bounds is not { } area)
         {
             FitAll(); // 빈 판이다(카드가 아직 없다) — 전체 보기가 차선이다
@@ -7741,6 +7796,16 @@ public partial class GraphEditorView : UserControl
             return false;
         }
 
+        if (_pickedItems.Count > 0 || _multiSelected.Count > 1 && _summaryPick is null)
+        {
+            var parts = PickedParts();
+            if (parts.Count > 0)
+            {
+                FitRect(parts.Select(part => part.Bounds).Aggregate((a, b) => a.Union(b)).Inflate(48));
+                return true;
+            }
+        }
+
         if (_session.SelectedNodeId is { } nodeId && FindCard(nodeId) is { } card)
         {
             SetZoom(EditZoom);
@@ -7754,7 +7819,18 @@ public partial class GraphEditorView : UserControl
                 if (_sceneAreas.FirstOrDefault(scene => string.Equals(scene.ChapterId, chapterId, StringComparison.Ordinal) &&
                                                         string.Equals(scene.SceneId, sceneId, StringComparison.Ordinal)) is { Area.Width: > 0 } shown)
                 {
-                    FitRect(shown.Area.Inflate(40));
+                    // F에는 메모와 장면에 속한 그룹을 포함하되 장면의 빈 곳을 누르거나 카드를 추가하는 영역은 그대로 둔다.
+                    Rect focus = shown.Area;
+                    if (_session.Project.FindFile(shown.FileId) is { } sceneBoard)
+                    {
+                        focus = IncludeSceneGroups(focus, sceneBoard, shown.Cards);
+                        foreach (var view in VisiblePins(sceneBoard).Where(view => view.SceneId == sceneId))
+                        {
+                            focus = focus.Union(ItemBounds(view.Item));
+                        }
+                    }
+
+                    FitRect(focus.Inflate(40));
                     return true;
                 }
 
@@ -7803,6 +7879,11 @@ public partial class GraphEditorView : UserControl
                 Canvas.GetLeft(proxy.Visual), Canvas.GetTop(proxy.Visual),
                 ProxyWidth, ProxyHeaderHeight + (proxy.VisualRowCount * ProxyRowHeight));
             bounds = bounds is { } current ? current.Union(rect) : rect;
+        }
+
+        foreach (Part part in ShownItems())
+        {
+            bounds = bounds is { } current ? current.Union(part.Bounds) : part.Bounds;
         }
 
         if (bounds is not { } all)
@@ -7927,7 +8008,7 @@ public partial class GraphEditorView : UserControl
 
         // 장면 자리를 그 장면의 옅은 면(판과 같은 비치는 색)으로 먼저 깐다 — 카드가 그 위에 서서 미니맵에서도 장면 덩어리가 보인다(design/scene-colors.md ⑤ ·
         // 2026-11-27 소유자 — 「다음 단계 진행」). 겹친 장면은 판처럼 한 겹 더 진하다. ⛔ 그 전에는 카드만 그렸다.
-        foreach ((Rect Area, string FileId, string ChapterId, string SceneId, int Color) scene in _sceneAreas)
+        foreach (DrawnScene scene in _sceneAreas)
         {
             AddMinimapRect(scene.Area.X, scene.Area.Y, scene.Area.Width, scene.Area.Height, Skin.SceneTintOf(scene.Color).Brush())
                 .Tag = MinimapSceneTag + scene.FileId + "/" + scene.SceneId;
@@ -8050,6 +8131,34 @@ public partial class GraphEditorView : UserControl
     private void OnCardPressed(NodeCard card, PointerPressedEventArgs args)
     {
         ReleaseWritingFocus();
+
+        var buttons = args.GetCurrentPoint(card.Visual).Properties;
+        if (_pickedItems.Count > 0)
+        {
+            if (buttons.IsLeftButtonPressed && PlatformKeys.HasCommand(args.KeyModifiers))
+            {
+                args.Handled = true;
+                TogglePart(card.NodeId, card: true);
+                return;
+            }
+
+            if (_multiSelected.Contains(card.NodeId))
+            {
+                if (buttons.IsRightButtonPressed)
+                {
+                    args.Handled = true;
+                    ShowCardMenu(card.NodeId);
+                    return;
+                }
+
+                if (buttons.IsLeftButtonPressed && !Clicks.IsDouble(args) && StartPlacementDrag(args, card.NodeId, card: true))
+                {
+                    return;
+                }
+            }
+
+            ClearItemSelection();
+        }
 
         // Ctrl+누름 = 고른 것에 더하고, 이미 고른 카드면 뺀다(2026-11-27 소유자 — 「Ctrl+클릭으로 더하기 … 이미 선택된 것을 다시 Ctrl+클릭을 할 경우 그 경우에는
         // 선택대상에서 빼지는 방식」 · ⛔ 같은 날 처음에는 Alt로 더하고 Shift로 뺐다). macOS의 ⌘도 같다. 끌기를 시작하지 않는다.
@@ -8333,6 +8442,7 @@ public partial class GraphEditorView : UserControl
         SelectEdge(null);
         AreaPicked?.Invoke(pick);
 
+        _pickedItems.Clear();
         _multiSelected.Clear();
         _multiSelected.UnionWith(members);
         _groupPressedNodeId = null;
@@ -8390,6 +8500,7 @@ public partial class GraphEditorView : UserControl
         // 빈 곳 좌클릭 = 범위 선택 시작 (W40). 이전 무리는 새 범위가 대신한다.
         if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
         {
+            _pickedItems.Clear();
             _multiSelected.Clear();
             HighlightSelection();
 
@@ -8420,7 +8531,7 @@ public partial class GraphEditorView : UserControl
 
     /// <summary>
     /// <b>판의 빈 곳 우클릭</b>(2026-11-18 소유자 — 「챕터 바깥 빈 공간에서 우클릭 하면 챕터 추가. 챕터 내에서 우클릭 하면 장면 추가, 장면 내에서
-    /// 우클릭 하면 에피소드 추가」) — 그 자리에 맞는 항목 하나. 자리는 좌클릭이 고르는 자리와 같은 테두리로 잰다(<see cref="SceneAt"/> ·
+    /// 우클릭 하면 에피소드 추가」) — 그 자리에 맞는 서사 명령 하나를 맨 앞에 둔다. 작가 도구는 별도 하위 메뉴다. 자리는 좌클릭이 고르는 자리와 같은 테두리로 잰다(<see cref="SceneAt"/> ·
     /// <see cref="ChapterAt"/>). 에피소드 · 장면은 누른 자리에 카드가 선다.
     /// </summary>
     private void ShowBoardMenu(Point at)
@@ -8438,7 +8549,7 @@ public partial class GraphEditorView : UserControl
             UiGuard.Run(_session, header, act);
         };
 
-        OpenBoardMenu(new[] { item });
+        OpenBoardMenu(AuthorTools(at) is { } tools ? [item, tools] : [item]);
     }
 
     /// <summary>
@@ -8463,7 +8574,8 @@ public partial class GraphEditorView : UserControl
             CardOpened?.Invoke(nodeId);
         };
 
-        OpenBoardMenu(new[] { rename, open });
+        OpenBoardMenu(_multiSelected.Contains(nodeId) && PlacementMenu() is { } placement
+            ? [rename, open, placement] : [rename, open]);
     }
 
     /// <summary>
@@ -8770,7 +8882,7 @@ public partial class GraphEditorView : UserControl
     }
 
     /// <summary>
-    /// 범위 선택을 놓았다. 카드가 걸렸으면 <b>카드만</b> 무리가 되고(함께 끌린다) 끌기 시작한 자리에서 가장 가까운 카드를
+    /// 범위 선택을 놓았다. 작가 요소도 함께 골랐다면 배치용 무리로 둔다. 카드만 걸렸으면 끌기 시작한 자리에서 가장 가까운 카드를
     /// 고른다 — 함께 걸친 선은 고르지 않는다. 카드 없이 선만 걸렸으면 <b>놓은 자리(포인터)에서 가장 가까운 선 하나</b>를
     /// 고른다. 인스펙터는 고른 것을 보인다.
     /// </summary>
@@ -8808,7 +8920,21 @@ public partial class GraphEditorView : UserControl
             }
         }
 
+        foreach (var part in ShownItems())
+        {
+            if (part.Item?.Kind == BoardItemKind.Frame ? rect.Contains(part.Bounds) : rect.Intersects(part.Bounds))
+            {
+                _pickedItems.Add(part.Id);
+            }
+        }
+
         HighlightSelection();
+
+        if (_pickedItems.Count > 0)
+        {
+            _session?.Select(null);
+            return;
+        }
 
         if (cards.Count > 0)
         {
@@ -8855,7 +8981,7 @@ public partial class GraphEditorView : UserControl
     /// <summary>그 자리를 품은 장면 테두리. 장면 테두리는 서로 겹치지 않게 서지만, 겹쳤다면 작은 쪽이 먼저다.</summary>
     private (string FileId, string ChapterId, string SceneId)? SceneAt(Point point)
     {
-        foreach ((Rect Area, string FileId, string ChapterId, string SceneId, int Color) scene in
+        foreach (DrawnScene scene in
                  _sceneAreas.OrderBy(item => item.Area.Width * item.Area.Height))
         {
             if (scene.Area.Contains(point))
@@ -8949,6 +9075,33 @@ public partial class GraphEditorView : UserControl
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs args)
     {
         Point position = args.GetPosition(GraphCanvas);
+        if (_placementDrag is { } group)
+        {
+            if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+            {
+                PreviewPlacement(group, position);
+            }
+            else
+            {
+                FinishPlacementDrag();
+            }
+
+            return;
+        }
+
+        if (_itemDrag is { } drag)
+        {
+            if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+            {
+                PreviewItemDrag(drag, position);
+            }
+            else
+            {
+                FinishItemDrag();
+            }
+
+            return;
+        }
 
         if (_rubberBand is not null)
         {
@@ -9002,7 +9155,14 @@ public partial class GraphEditorView : UserControl
 
         if (_draggingGroup)
         {
-            Vector move = ClampDragMove(_groupStartPositions.Values, position.X - _groupDragStart.X, position.Y - _groupDragStart.Y);
+            Vector delta = position - _groupDragStart;
+            if (_snapToGrid && _groupStartPositions.Count > 0)
+            {
+                delta = GridMove(new Point(_groupStartPositions.Values.Min(p => p.X),
+                    _groupStartPositions.Values.Min(p => p.Y)), delta);
+            }
+
+            Vector move = ClampDragMove(_groupStartPositions.Values, delta.X, delta.Y);
 
             foreach ((string nodeId, Point start) in _groupStartPositions)
             {
@@ -9032,7 +9192,9 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        Vector single = ClampDragMove([_dragStart], position.X - _dragOffset.X - _dragStart.X, position.Y - _dragOffset.Y - _dragStart.Y);
+        var cardMove = GridMove(_dragStart, new Vector(position.X - _dragOffset.X - _dragStart.X,
+            position.Y - _dragOffset.Y - _dragStart.Y));
+        Vector single = ClampDragMove([_dragStart], cardMove.X, cardMove.Y);
         _dragPositions[_draggingCard.NodeId] = new Point(_dragStart.X + single.X, _dragStart.Y + single.Y);
         PreviewDrag();
     }
@@ -9072,6 +9234,18 @@ public partial class GraphEditorView : UserControl
 
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs args)
     {
+        if (_placementDrag is not null)
+        {
+            FinishPlacementDrag();
+            return;
+        }
+
+        if (_itemDrag is not null)
+        {
+            FinishItemDrag();
+            return;
+        }
+
         CommitResize();
         CommitDrag();
 
@@ -9791,14 +9965,18 @@ public partial class GraphEditorView : UserControl
         _session?.Project.FindNode(nodeId) is { } found ? EpisodeNaming.ShownNameOf(_session.Project, found) : fallback;
 
     /// <summary>카드 제목의 풍선 — 에피소드ID · 분기 카드 ID는 여기서만 보인다(정하는 곳은 [구성] 탭).</summary>
-    private string? TitleTip(string nodeId) => _session?.Project.FindNode(nodeId) switch
+    private string? TitleTip(string nodeId)
     {
-        DialogueNode { MarkedEpisodeId: not null } episode =>
-            string.Format(Ui.Board_EpisodeIDEpisodeIDsAre, EpisodeNaming.EpisodeIdOf(episode)),
-        DialogueNode { IsBranchCard: true } branch =>
-            string.Format(Ui.Board_BranchCardIDIDYarn, branch.Name),
-        _ => null
-    };
+        string? detail = _session?.Project.FindNode(nodeId) switch
+        {
+            DialogueNode { MarkedEpisodeId: not null } episode =>
+                string.Format(Ui.Board_EpisodeIDEpisodeIDsAre, EpisodeNaming.EpisodeIdOf(episode)),
+            DialogueNode { IsBranchCard: true } branch =>
+                string.Format(Ui.Board_BranchCardIDIDYarn, branch.Name),
+            _ => null
+        };
+        return detail is null ? null : ShownName(nodeId, nodeId) + "\n" + detail;
+    }
 
     /// <summary>그 챕터 에피소드의 보이는 제목 — 없으면 Id 그대로.</summary>
     private string EpisodeTitle(string chapterId, string episodeId) =>
@@ -10045,6 +10223,7 @@ public partial class GraphEditorView : UserControl
         hit.PointerPressed += (_, args) =>
         {
             args.Handled = true;
+            _pickedItems.Clear();
             _multiSelected.Clear(); // 선 하나를 고르면 카드 무리는 풀린다
             HighlightSelection();
             SelectRail(key);

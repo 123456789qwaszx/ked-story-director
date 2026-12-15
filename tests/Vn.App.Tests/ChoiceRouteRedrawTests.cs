@@ -9,6 +9,7 @@ using Path = System.IO.Path;
 using Vn.App.Services;
 using Vn.App.Views;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Model;
 
 namespace Vn.App.Tests;
 
@@ -137,6 +138,40 @@ public sealed class ChoiceRouteRedrawTests : IDisposable
         SameAsFresh(graph, session);
 
         window.Close();
+    });
+
+    [Fact]
+    public void 메모를_펼쳐도_선택지를_끌어_잇고_옮기고_끊는다() => HeadlessUi.Run(() =>
+    {
+        var (window, session, graph) = Open();
+        try
+        {
+            var file = session.Project.Files[0];
+            session.Editor.SetSceneNote("ch01", "opening", "두 갈래");
+            session.Editor.UpdateEpisodeMemo("ch01", "root", "잠시 기다린다");
+            session.Editor.AddEdge("ch01", "root", "a", optionLabel: "같이 간다");
+            Dispatcher.UIThread.RunJobs();
+            var before = Picture(graph, session);
+            graph.ToggleNotePin(file, new NoteTarget(NoteScope.Scene, "opening"));
+            graph.ToggleNotePin(file, new NoteTarget(NoteScope.Episode, Card(session, "root")));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(before, Picture(graph, session));
+            var pins = file.NotePins.ToArray();
+            Assert.Equal(2, pins.Length);
+            Drag(graph, "root", slot: 0, onto: Card(session, "b"));
+            Assert.Equal("b", Assert.Single(Edges(session)).ToEpisodeId);
+            Drag(graph, "root", slot: 0, onto: null);
+            Assert.Empty(Edges(session));
+            Drag(graph, "root", slot: 0, onto: Card(session, "a"));
+            var edge = Assert.Single(Edges(session));
+            Assert.Equal(("a", "같이 간다"), (edge.ToEpisodeId, edge.OptionLabel));
+            Assert.Equal(pins, file.NotePins);
+            SameAsFresh(graph, session);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     // ── 기반 ────────────────────────────────────────────────────────────────

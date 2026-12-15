@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.LogicalTree;
 using Path = System.IO.Path;
 using Vn.App.Services;
 using Vn.App.Views;
@@ -211,7 +212,7 @@ public sealed class ChapterGraphViewRenderTests
 
         // 원인 조건까지 짚는다.
         var panel = view.FindControl<StackPanel>("DiagnosticsPanel")!;
-        Assert.Contains(panel.Children.OfType<TextBlock>(), block =>
+        Assert.Contains(panel.GetLogicalDescendants().OfType<TextBlock>(), block =>
             block.Text?.Contains("branch05.02A") == true &&
             block.Text.Contains("trust >= 3"));
 

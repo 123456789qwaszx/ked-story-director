@@ -15,7 +15,10 @@ namespace Vn.Authoring.Chapters;
 public static class ChapterForbiddenText
 {
     /// <summary>걸린 줄 하나 — 사람이 읽는 곳 · 카드 안에서 몇째 줄(1부터) · 그 줄을 쓴 꼴 · 걸린 검열 문구.</summary>
-    public sealed record Hit(string Place, int Number, string Line, DialogueForbiddenText.Entry Entry);
+    public sealed record Hit(string Place, int Number, string Line, DialogueForbiddenText.Entry Entry)
+    {
+        public string? NodeId { get; init; }
+    }
 
     public static void Verify(ChapterGraphModel chapter, StoryProject project, List<ChapterDiagnostic> diagnostics)
     {
@@ -29,7 +32,7 @@ public static class ChapterForbiddenText
                 chapter.SourcePath,
                 ChapterSheetNames.Episodes,
                 null,
-                string.Format(Msg.Diag_ForbiddenTextInDialogue, hit.Place, hit.Number, hit.Line, hit.Entry.Shown, hit.Entry.Reason)));
+                string.Format(Msg.Diag_ForbiddenTextInDialogue, hit.Place, hit.Number, hit.Line, hit.Entry.Shown, hit.Entry.Reason)) { NodeId = hit.NodeId });
         }
     }
 
@@ -58,7 +61,7 @@ public static class ChapterForbiddenText
 
                     if (DialogueForbiddenText.Find(said.Speaker, said.Text) is { } entry)
                     {
-                        hits.Add(new Hit(place, number, DialogueForbiddenText.LineText(said.Speaker, said.Text), entry));
+                        hits.Add(new Hit(place, number, DialogueForbiddenText.LineText(said.Speaker, said.Text), entry) { NodeId = node.Id });
                         break;
                     }
                 }

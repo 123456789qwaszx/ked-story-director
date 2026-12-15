@@ -28,4 +28,9 @@ public sealed class StoryFile
 
     /// <summary>이 파일 안에서의 순서. 새 노드는 언제나 마지막에 추가된다.</summary>
     public List<StoryNode> Nodes { get; init; } = new();
+
+    /// <summary>판에만 보이는 요소. 카드 순서와 별도로 저장 순서가 같은 종류 안의 그리기 순서다.</summary>
+    public List<BoardItem> BoardItems { get; } = new();
+
+    public List<NotePin> NotePins { get; } = new();
 }

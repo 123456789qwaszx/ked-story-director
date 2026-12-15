@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.LogicalTree;
+using Vn.Authoring.Model;
 using Avalonia.Threading;
 using Vn.App.Services;
 using Vn.App.Theming;
@@ -37,7 +39,14 @@ public partial class MainWindow
     {
         string sceneId = scene.SceneId;
 
-        Heading(Ui.Notes_SceneNote);
+        var sceneHead = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        AddPinButton(sceneHead, chapterId, new NoteTarget(NoteScope.Scene, sceneId));
+        sceneHead.Children.Add(new TextBlock
+        {
+            Text = Ui.Notes_SceneNote, FontSize = Skin.Font(12), FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        _sheet.Children.Add(sceneHead);
 
         TextBox sceneBox = NoteBox("scene-note", SceneNoteNow(chapterId, sceneId), SceneNoteGuide, minHeight: 72);
         WireNote(sceneBox, Ui.Notes_SceneNote,
@@ -117,6 +126,11 @@ public partial class MainWindow
 
             var head = new DockPanel { LastChildFill = true };
             head.Children.Add(remove);
+            if (EpisodeNaming.CardFor(_session.Project, chapterId, episodeId) is { } owner)
+            {
+                AddPinButton(head, chapterId, new NoteTarget(NoteScope.Episode, owner.Id));
+            }
+
             head.Children.Add(new TextBlock
             {
                 Text = (root ? "⌂ " : "· ") + episode.ShownTitle,
@@ -247,6 +261,62 @@ public partial class MainWindow
         !string.IsNullOrWhiteSpace(memo)
             ? memo
             : null;
+
+    private void AddPinButton(DockPanel head, string chapterId, NoteTarget target)
+    {
+        if (EpisodeNaming.BoardOf(_session.Project, chapterId) is not { } file)
+        {
+            return;
+        }
+
+        var button = new Button
+        {
+            Tag = $"note-pin:{target.Scope}:{target.Id}", CommandParameter = target,
+            FontSize = Skin.Font(10), Padding = new Thickness(6, 1), Margin = new Thickness(4, 0),
+            Content = PinLabel(file, target)
+        };
+        ToolTip.SetTip(button, Ui.Pin_Hint);
+        button.Click += (_, _) => UiGuard.Run(_session, Ui.Pin_Show, () =>
+        {
+            if (EpisodeNaming.BoardOf(_session.Project, chapterId) is { } current)
+            {
+                Graph.ToggleNotePin(current, target);
+            }
+        });
+        DockPanel.SetDock(button, Dock.Right);
+        head.Children.Add(button);
+    }
+
+    private static string PinLabel(StoryFile file, NoteTarget target) =>
+        file.NotePins.Any(pin => pin.Target == target && pin.Visible) ? Ui.Pin_Fold : Ui.Pin_Show;
+
+    // 판에서 편집한 원문과 표시 단추만 맞춘다. 쓰는 도중에는 초점과 아직 넣지 않은 입력을 지킨다.
+    private void RefreshNoteSpace()
+    {
+        if (Graph.SummaryPick is not { Kind: HierarchyKind.Scene, ChapterId: { } chapter, SceneId: { } scene } ||
+            EpisodeNaming.BoardOf(_session.Project, chapter) is not { } file)
+        {
+            return;
+        }
+
+        foreach (var child in DirectorSummary.GetLogicalDescendants())
+        {
+            if (child is Button { CommandParameter: NoteTarget target } button)
+            {
+                button.Content = PinLabel(file, target);
+            }
+            else if (child is TextBox { IsKeyboardFocusWithin: false, Tag: string key } box &&
+                     (key == "scene-note" || key.StartsWith("episode-note:", StringComparison.Ordinal)))
+            {
+                string? current = key == "scene-note" ? SceneNoteNow(chapter, scene) :
+                    EpisodeMemoNow(chapter, key["episode-note:".Length..]);
+                if (box.Text != (current ?? ""))
+                {
+                    box.Text = current ?? "";
+                }
+            }
+        }
+    }
 
     private static TextBox NoteBox(string tag, string? text, string guide, double minHeight) => new()
     {

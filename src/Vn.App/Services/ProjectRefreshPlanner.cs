@@ -66,7 +66,7 @@ internal static class ProjectRefreshPlanner
                 RefreshGraphPositions: false,
                 RebuildInspector: false),
 
-            // 에피소드 지시 — [대본] 판에는 서지 않는다. 장면 이름표의 「메모」 표시만 다시 단다(테두리 · 이름표 — 카드 · 철도는 그대로).
+            // 에피소드 지시 — 장면 이름표와 판에 표시한 원문만 다시 그린다(테두리 · 이름표 — 카드 · 철도는 그대로).
             // 장면 메모 공간은 제가 고친 것을 제자리에서 고쳐 두었다(usability UX7 · ⛔ NodeMetadata — 판을 통째로 다시 지었다).
             ProjectChangeKind.EpisodeNote => new ProjectRefreshPlan(
                 RebuildGraph: false,

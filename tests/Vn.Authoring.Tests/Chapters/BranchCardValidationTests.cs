@@ -15,6 +15,23 @@ namespace Vn.Authoring.Tests.Chapters;
 public sealed class BranchCardValidationTests
 {
     [Fact]
+    public void RemovingOnlyTheCallRefreshesTheCachedReportAndIdentifiesTheBranch()
+    {
+        (ProjectEditor editor, DialogueNode root) = World();
+        string line = root.Script.ActiveLines.First().Id;
+        DialogueNode branch = Filled(editor.AddBranchMarker(root.Id, line));
+        var entry = new ChapterEntry("ch01", editor.FindChapter("ch01")!.ToGraphModel("ch01"));
+        var service = new ChapterExportService();
+        Assert.Empty(Branch(service.ValidationFor(entry, editor.Project)));
+        editor.RemoveBranchMarker(root.Id, line, branch.Id);
+        var issue = Assert.Single(Branch(service.ValidationFor(entry, editor.Project)));
+        Assert.Equal(ChapterDiagnosticCode.BranchCardOrphaned, issue.Code);
+        Assert.Equal(branch.Id, issue.NodeId);
+        editor.Undo();
+        Assert.Empty(Branch(service.ValidationFor(entry, editor.Project)));
+    }
+
+    [Fact]
     public void 도달할_수_있는_에피소드가_부르는_분기_카드는_말이_없다()
     {
         (ProjectEditor editor, DialogueNode root) = World();

@@ -17,6 +17,17 @@ namespace Vn.App.Tests;
 public sealed class HangulFontTests
 {
     [Fact]
+    public void ChapterHeaderBeforeFirstHangulFallbackUsesTheInstalledFamily() => HeadlessUi.Run(() =>
+    {
+        // 구성 카드의 ID가 대본 원문보다 먼저 그려지는 순서도 검사한다.
+        using var header = new TextLayout("opening", new Typeface(ChapterGraphView.CardHeadFont), 14, Brushes.Black);
+        Assert.NotEmpty(header.TextLines);
+        using var note = new TextLayout("한글", new Typeface(FontFamily.Default), 20, Brushes.Black);
+        var run = Assert.IsType<ShapedTextRun>(note.TextLines[0].TextRuns.First());
+        Assert.Equal(HangulFonts.Installed[0], run.GlyphRun.GlyphTypeface.FamilyName);
+    });
+
+    [Fact]
     public void 기본_글꼴에서_기울임을_청한_한글이_비스듬히_그려진다() => HeadlessUi.Run(() =>
     {
         (double lean, _) = Ink(new Typeface(FontFamily.Default), "한글");

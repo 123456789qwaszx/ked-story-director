@@ -3225,4 +3225,135 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
     <value>To add a story to this project, choose [+ New story] in the launcher.</value>
     <comment>MainWindow.axaml.cs</comment>
   </data>
+  <data name="Author_Tools" xml:space="preserve">
+    <value>Author tools</value>
+  </data>
+  <data name="Author_Frame" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="Author_Heading" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="Author_Note" xml:space="preserve">
+    <value>Author note</value>
+  </data>
+  <data name="Author_AddFrame" xml:space="preserve">
+    <value>Add group…</value>
+  </data>
+  <data name="Author_Selected" xml:space="preserve">
+    <value>Group selected cards…</value>
+  </data>
+  <data name="Author_AddHeading" xml:space="preserve">
+    <value>Add heading…</value>
+  </data>
+  <data name="Author_AddNote" xml:space="preserve">
+    <value>Add author note…</value>
+  </data>
+  <data name="Author_Hide" xml:space="preserve">
+    <value>Hide author items</value>
+  </data>
+  <data name="Author_Show" xml:space="preserve">
+    <value>Show author items</value>
+  </data>
+  <data name="Author_Edit" xml:space="preserve">
+    <value>Edit text and color…</value>
+  </data>
+  <data name="Author_RemoveFrame" xml:space="preserve">
+    <value>Remove group, keep members</value>
+  </data>
+  <data name="Author_Remove" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="Author_Collect" xml:space="preserve">
+    <value>Update members from area ({0})</value>
+  </data>
+  <data name="Author_Hint" xml:space="preserve">
+    <value>Drag the title to move, double-click to edit, drag the bottom right corner to resize</value>
+  </data>
+  <data name="Author_GroupHint" xml:space="preserve">
+    <value>Right-click to collect cards within the group.</value>
+  </data>
+  <data name="Author_Usage" xml:space="preserve">
+    <value>Shown only on the script board. Excluded from gameplay and exports.</value>
+  </data>
+  <data name="Author_Compatibility" xml:space="preserve">
+    <value>Saving this board with author items requires a version that supports them.</value>
+  </data>
+  <data name="Author_Title" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Author_Body" xml:space="preserve">
+    <value>Description (optional)</value>
+  </data>
+  <data name="Author_Color" xml:space="preserve">
+    <value>Accent</value>
+  </data>
+  <data name="Author_Blue" xml:space="preserve">
+    <value>Blue</value>
+  </data>
+  <data name="Author_Green" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Author_Amber" xml:space="preserve">
+    <value>Amber</value>
+  </data>
+  <data name="Author_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Author_Count" xml:space="preserve">
+    <value>{0} members</value>
+  </data>
+  <data name="Pin_Show" xml:space="preserve"><value>Show on board</value></data>
+  <data name="Pin_Fold" xml:space="preserve"><value>Fold on board</value></data>
+  <data name="Pin_Reset" xml:space="preserve"><value>Fold and reset placement</value></data>
+  <data name="Pin_Edit" xml:space="preserve"><value>Edit original note</value></data>
+  <data name="Pin_Owner" xml:space="preserve"><value>Source</value></data>
+  <data name="Pin_Empty" xml:space="preserve"><value>Double-click to write</value></data>
+  <data name="Pin_Hint" xml:space="preserve"><value>Folding keeps the text and placement. Saving a pinned note requires a compatible editor to reopen the board.</value></data>
+  <data name="Pin_Usage" xml:space="preserve"><value>This is the same text as in the inspector. It also appears in Yarn comments. Placement and color stay on the board.</value></data>
+  <data name="Pin_Body" xml:space="preserve"><value>Original text</value></data>
+  <data name="Author_FitText" xml:space="preserve"><value>Fit height to text</value></data>
+  <data name="Author_FitOnApply" xml:space="preserve"><value>Fit height on apply</value></data>
+  <data name="Author_TextCount" xml:space="preserve"><value>Lines {0:N0}  ·  Characters {1:N0}</value></data>
+  <data name="Author_ApplyKeys" xml:space="preserve"><value>Enter for a new line  ·  {0}+Enter to apply</value></data>
+  <data name="Author_Overlap" xml:space="preserve"><value>The taller text overlaps a card. Drag the title to an open space.</value></data>
+  <data name="Place_Selection" xml:space="preserve"><value>Align selection ({0})</value></data>
+  <data name="Place_Left" xml:space="preserve"><value>Align left</value></data>
+  <data name="Place_CenterX" xml:space="preserve"><value>Center horizontally</value></data>
+  <data name="Place_Right" xml:space="preserve"><value>Align right</value></data>
+  <data name="Place_Top" xml:space="preserve"><value>Align top</value></data>
+  <data name="Place_CenterY" xml:space="preserve"><value>Center vertically</value></data>
+  <data name="Place_Bottom" xml:space="preserve"><value>Align bottom</value></data>
+  <data name="Place_SpaceX" xml:space="preserve"><value>Distribute horizontally</value></data>
+  <data name="Place_SpaceY" xml:space="preserve"><value>Distribute vertically</value></data>
+  <data name="Place_Focus" xml:space="preserve"><value>Fit selection (F)</value></data>
+  <data name="Place_GridOn" xml:space="preserve"><value>Snap to grid (24)</value></data>
+  <data name="Place_GridOff" xml:space="preserve"><value>Turn off grid snapping</value></data>
+  <data name="Place_Snapped" xml:space="preserve"><value>Grid snapping is on. Drag to move in steps of 24 board units.</value></data>
+  <data name="Place_Free" xml:space="preserve"><value>Grid snapping is off.</value></data>
+  <data name="Place_NoRoom" xml:space="preserve"><value>Not enough room. Move the selection away from the edge and try again.</value></data>
+  <data name="Report_All" xml:space="preserve"><value>All {0}</value></data>
+  <data name="Report_Errors" xml:space="preserve"><value>Errors {0}</value></data>
+  <data name="Report_Warnings" xml:space="preserve"><value>Warnings {0}</value></data>
+  <data name="Report_Go" xml:space="preserve"><value>Go to</value></data>
+  <data name="Report_Focus" xml:space="preserve"><value>Show this item on the board</value></data>
+  <data name="Report_Notes" xml:space="preserve"><value>Show the unassigned scene note</value></data>
+  <data name="Report_Branch" xml:space="preserve"><value>Branch cards</value></data>
+  <data name="Report_Unlinked" xml:space="preserve"><value>Episodes disconnected from the start</value></data>
+  <data name="Report_Unreachable" xml:space="preserve"><value>Unreachable episodes</value></data>
+  <data name="Report_BranchReach" xml:space="preserve"><value>Unreachable branch cards</value></data>
+  <data name="Report_BranchOwner" xml:space="preserve"><value>Uncalled branch cards</value></data>
+  <data name="Report_BranchEmpty" xml:space="preserve"><value>Empty branch cards</value></data>
+  <data name="Report_Option" xml:space="preserve"><value>Missing choice text</value></data>
+  <data name="Report_SceneNote" xml:space="preserve"><value>Unassigned scene notes</value></data>
+  <data name="Report_Speaker" xml:space="preserve"><value>Missing speaker keys</value></data>
+  <data name="Report_Cycle" xml:space="preserve"><value>Loops without an exit</value></data>
+  <data name="Report_Empty" xml:space="preserve"><value>Episodes without dialogue</value></data>
+  <data name="Report_Edge" xml:space="preserve"><value>Paths and choices</value></data>
+  <data name="Report_Rule" xml:space="preserve"><value>Conditions and stats</value></data>
+  <data name="Report_Node" xml:space="preserve"><value>Episodes and scenes</value></data>
+  <data name="Report_Text" xml:space="preserve"><value>Unsupported characters in dialogue</value></data>
+  <data name="Report_Other" xml:space="preserve"><value>Other diagnostics</value></data>
+  <data name="Report_Gone" xml:space="preserve"><value>The target changed. Check the updated report.</value></data>
+  <data name="Report_Whole" xml:space="preserve"><value>Copy the full report, including filtered and collapsed items and their help.</value></data>
 </root>
