@@ -327,12 +327,12 @@ public sealed class SceneAreaPickTests : IDisposable
         RightClickOnWindow(inChapter);
         ContextMenu menu = graph.BoardMenu!;
         Assert.True(menu.IsOpen);
-        Assert.Equal("장면 추가", Assert.Single(MenuItems(graph)).Header);
+        Assert.Equal("장면 추가", StoryCommand(graph).Header);
 
         // 떠 있는 채로 장면 안을 우클릭 — 한 번에 그 자리의 차림표로 바뀐다.
         RightClickOnWindow(inHall);
         Assert.True(menu.IsOpen);
-        Assert.Equal("에피소드 추가", Assert.Single(MenuItems(graph)).Header);
+        Assert.Equal("에피소드 추가", StoryCommand(graph).Header);
 
         // 카드 위로도 — 카드 차림표로 바뀐다.
         RightClickOnWindow(onCard);
@@ -342,7 +342,7 @@ public sealed class SceneAreaPickTests : IDisposable
         // 다시 빈 곳으로 — 판 차림표로 돌아온다.
         RightClickOnWindow(inChapter);
         Assert.True(menu.IsOpen);
-        Assert.Equal("장면 추가", Assert.Single(MenuItems(graph)).Header);
+        Assert.Equal("장면 추가", StoryCommand(graph).Header);
 
         // 왼쪽 하이어아키 줄로도 — 판 차림표가 닫히고 그 줄의 차림표가 뜬다. 거꾸로 줄 차림표가 떠 있을 때 판을 우클릭하면 판 차림표가 뜬다.
         Button row = graph.HierarchyView.GetVisualDescendants().OfType<Button>()
@@ -357,7 +357,7 @@ public sealed class SceneAreaPickTests : IDisposable
         RightClickOnWindow(inHall);
         Assert.False(row.ContextMenu!.IsOpen);
         Assert.True(menu.IsOpen);
-        Assert.Equal("에피소드 추가", Assert.Single(MenuItems(graph)).Header);
+        Assert.Equal("에피소드 추가", StoryCommand(graph).Header);
 
         // 바깥 좌클릭은 지금처럼 닫기만 한다.
         window.MouseDown(new Point(100, 700), MouseButton.Left);
@@ -429,10 +429,23 @@ public sealed class SceneAreaPickTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    /// <summary>판 우클릭 차림표의 항목 — 자리마다 하나뿐이다.</summary>
+    // 작가 도구는 별도 하위 메뉴이며 원래의 서사 명령은 여전히 한 개, 맨 앞이다.
+    private static MenuItem StoryCommand(GraphEditorView graph)
+    {
+        var items = MenuItems(graph);
+        if (items.Count == 1)
+        {
+            return items[0]; // 첫 챕터를 만들기 전
+        }
+
+        Assert.Equal(2, items.Count);
+        Assert.Equal("author-tools", items[1].Tag);
+        return items[0];
+    }
+
     private static void Choose(GraphEditorView graph, string header)
     {
-        MenuItem item = Assert.Single(((IEnumerable<object>)graph.BoardMenu!.ItemsSource!).OfType<MenuItem>());
+        MenuItem item = StoryCommand(graph);
         Assert.Equal(header, item.Header);
         item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));   // 차림표는 항목이 닫는다
         Dispatcher.UIThread.RunJobs();

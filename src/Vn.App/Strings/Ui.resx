@@ -4264,4 +4264,82 @@
     <value>끄면 [대본] 판의 챕터 · 장면 이름표에 이름만 섭니다(챕터의 접기 표시는 남습니다).</value>
     <comment>SettingsWindow.cs</comment>
   </data>
+  <data name="Author_Tools" xml:space="preserve">
+    <value>작가 도구</value>
+  </data>
+  <data name="Author_Frame" xml:space="preserve">
+    <value>그룹</value>
+  </data>
+  <data name="Author_Heading" xml:space="preserve">
+    <value>영역 제목</value>
+  </data>
+  <data name="Author_Note" xml:space="preserve">
+    <value>작가 메모</value>
+  </data>
+  <data name="Author_AddFrame" xml:space="preserve">
+    <value>그룹 추가…</value>
+  </data>
+  <data name="Author_Selected" xml:space="preserve">
+    <value>선택한 카드로 그룹 만들기…</value>
+  </data>
+  <data name="Author_AddHeading" xml:space="preserve">
+    <value>영역 제목 추가…</value>
+  </data>
+  <data name="Author_AddNote" xml:space="preserve">
+    <value>작가 메모 추가…</value>
+  </data>
+  <data name="Author_Hide" xml:space="preserve">
+    <value>작가 요소 숨기기</value>
+  </data>
+  <data name="Author_Show" xml:space="preserve">
+    <value>작가 요소 보이기</value>
+  </data>
+  <data name="Author_Edit" xml:space="preserve">
+    <value>내용과 색상 편집…</value>
+  </data>
+  <data name="Author_RemoveFrame" xml:space="preserve">
+    <value>그룹만 삭제</value>
+  </data>
+  <data name="Author_Remove" xml:space="preserve">
+    <value>{0} 삭제</value>
+  </data>
+  <data name="Author_Collect" xml:space="preserve">
+    <value>현재 영역으로 구성원 갱신 ({0})</value>
+  </data>
+  <data name="Author_Hint" xml:space="preserve">
+    <value>제목을 끌어 이동 · 두 번 눌러 편집 · 오른쪽 아래 모서리로 크기 조절</value>
+  </data>
+  <data name="Author_GroupHint" xml:space="preserve">
+    <value>우클릭으로 영역 안의 카드를 그룹에 넣을 수 있습니다.</value>
+  </data>
+  <data name="Author_Usage" xml:space="preserve">
+    <value>대본 판에서만 보입니다. 게임 실행과 내보내기에 포함되지 않습니다.</value>
+  </data>
+  <data name="Author_Compatibility" xml:space="preserve">
+    <value>이 판을 저장하면 작가 도구를 지원하는 버전에서 열 수 있습니다.</value>
+  </data>
+  <data name="Author_Title" xml:space="preserve">
+    <value>제목</value>
+  </data>
+  <data name="Author_Body" xml:space="preserve">
+    <value>설명 (선택)</value>
+  </data>
+  <data name="Author_Color" xml:space="preserve">
+    <value>강조색</value>
+  </data>
+  <data name="Author_Blue" xml:space="preserve">
+    <value>파랑</value>
+  </data>
+  <data name="Author_Green" xml:space="preserve">
+    <value>초록</value>
+  </data>
+  <data name="Author_Amber" xml:space="preserve">
+    <value>황금색</value>
+  </data>
+  <data name="Author_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="Author_Count" xml:space="preserve">
+    <value>구성원 {0}개</value>
+  </data>
 </root>

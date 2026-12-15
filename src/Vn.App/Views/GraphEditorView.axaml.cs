@@ -648,6 +648,7 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     internal void EndGestures()
     {
+        FinishItemDrag();
         _pendingBasePin = null;   // 창을 떠났다 — 놓음을 보지 못했으니 기본 크기 고정은 오가지 않는다
 
         if (_rubberBand is not null)
@@ -1063,6 +1064,12 @@ public partial class GraphEditorView : UserControl
         }
 
         // 활성 판이 바뀌면 콤보도 따라간다 — 챕터 그래프에서 고른 것이 여기에도 보인다.
+        if (_itemGeneration != _session.ProjectGeneration)
+        {
+            _hideBoardItems = false;
+            _itemGeneration = _session.ProjectGeneration;
+        }
+
         RefreshChapterCombo();
         RefreshDeleteButton();   // 에피소드가 늘거나 줄면 마지막인지가 바뀐다(ChapterMinimum)
 
@@ -1155,6 +1162,7 @@ public partial class GraphEditorView : UserControl
         AddEpisodeButton.IsEnabled = _session.ActiveFileId is not null;
 
         DrawEdges();
+        DrawBoardItems();
         HighlightSelection();
         RefreshMinimap();
         FitNewProject();
@@ -1211,6 +1219,14 @@ public partial class GraphEditorView : UserControl
                 if (rect is { } found)
                 {
                     bounds = bounds is { } current ? current.Union(found) : found;
+                }
+            }
+
+            if (!_hideBoardItems && _session.Project.FindFile(group.Key) is { } owner)
+            {
+                foreach (BoardItem item in owner.BoardItems)
+                {
+                    bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
                 }
             }
 
@@ -3554,6 +3570,7 @@ public partial class GraphEditorView : UserControl
         // (FollowRails). ⛔ 크기는 2026-11-19까지 통째로 그어 에피소드 160개에서 끌어 놓기 0.8초 · 「글에 맞춤」 0.5초였다(usability UX8).
         PlaceVisuals(_projection, followRails: _committingDrag || _committingResize);
 
+        DrawBoardItems();
         if (boardChanged)
         {
             RefreshMinimap();   // 미니맵 배율이 판 크기를 따른다
@@ -3579,6 +3596,12 @@ public partial class GraphEditorView : UserControl
         {
             width = Math.Max(width, node.Layout.X + BoardSize.CardWidthOf(node));
             height = Math.Max(height, node.Layout.Y + BoardSize.CardHeightOf(node));
+        }
+
+        foreach (BoardItem item in _session.Project.Files.SelectMany(file => file.BoardItems))
+        {
+            width = Math.Max(width, item.X + item.Width);
+            height = Math.Max(height, item.Y + item.Height);
         }
 
         if (width == _boardWidth && height == _boardHeight)
@@ -7698,6 +7721,14 @@ public partial class GraphEditorView : UserControl
             bounds = bounds is { } current ? current.Union(rect) : rect;
         }
 
+        if (_session?.Project.FindFile(fileId) is { } file)
+        {
+            foreach (BoardItem item in file.BoardItems.Where(item => _itemVisuals.ContainsKey(item.Id)))
+            {
+                bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
+            }
+        }
+
         if (bounds is not { } area)
         {
             FitAll(); // 빈 판이다(카드가 아직 없다) — 전체 보기가 차선이다
@@ -8420,7 +8451,7 @@ public partial class GraphEditorView : UserControl
 
     /// <summary>
     /// <b>판의 빈 곳 우클릭</b>(2026-11-18 소유자 — 「챕터 바깥 빈 공간에서 우클릭 하면 챕터 추가. 챕터 내에서 우클릭 하면 장면 추가, 장면 내에서
-    /// 우클릭 하면 에피소드 추가」) — 그 자리에 맞는 항목 하나. 자리는 좌클릭이 고르는 자리와 같은 테두리로 잰다(<see cref="SceneAt"/> ·
+    /// 우클릭 하면 에피소드 추가」) — 그 자리에 맞는 서사 명령 하나를 맨 앞에 둔다. 작가 도구는 별도 하위 메뉴다. 자리는 좌클릭이 고르는 자리와 같은 테두리로 잰다(<see cref="SceneAt"/> ·
     /// <see cref="ChapterAt"/>). 에피소드 · 장면은 누른 자리에 카드가 선다.
     /// </summary>
     private void ShowBoardMenu(Point at)
@@ -8438,7 +8469,7 @@ public partial class GraphEditorView : UserControl
             UiGuard.Run(_session, header, act);
         };
 
-        OpenBoardMenu(new[] { item });
+        OpenBoardMenu(AuthorTools(at) is { } tools ? [item, tools] : [item]);
     }
 
     /// <summary>
@@ -8949,6 +8980,19 @@ public partial class GraphEditorView : UserControl
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs args)
     {
         Point position = args.GetPosition(GraphCanvas);
+        if (_itemDrag is { } drag)
+        {
+            if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+            {
+                PreviewItemDrag(drag, position);
+            }
+            else
+            {
+                FinishItemDrag();
+            }
+
+            return;
+        }
 
         if (_rubberBand is not null)
         {
@@ -9072,6 +9116,12 @@ public partial class GraphEditorView : UserControl
 
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs args)
     {
+        if (_itemDrag is not null)
+        {
+            FinishItemDrag();
+            return;
+        }
+
         CommitResize();
         CommitDrag();
 

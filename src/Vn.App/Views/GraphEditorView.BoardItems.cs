@@ -1,0 +1,404 @@
+using System.Collections.Immutable;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Vn.App.Services;
+using Vn.App.Strings;
+using Vn.App.Theming;
+using Vn.Authoring.Chapters;
+using Vn.Authoring.Model;
+
+namespace Vn.App.Views;
+
+public partial class GraphEditorView
+{
+    private readonly Dictionary<string, Grid> _itemVisuals = new(StringComparer.Ordinal);
+    private bool _hideBoardItems;
+    private int _itemGeneration = -1;
+    private ItemDrag? _itemDrag;
+
+    private sealed record ItemDrag(StoryFile File, BoardItem Item, Point Origin, bool Resize, IPointer Pointer)
+    {
+        public BoardItem Preview { get; set; } = Item;
+    }
+
+    private MenuItem ItemCommand(string name, Action run)
+    {
+        var command = new MenuItem { Header = name };
+        command.Click += (_, _) =>
+        {
+            BoardMenu?.Close();
+            UiGuard.Run(_session, name, run);
+        };
+        return command;
+    }
+
+    private MenuItem? AuthorTools(Point at)
+    {
+        if (_session is null)
+        {
+            return null;
+        }
+
+        // 챕터의 여백에서는 그 챕터, 바깥에서는 콤보가 가리키는 판에 쓴다.
+        StoryFile? file = ChapterAt(at) is { } chapter
+            ? EpisodeNaming.BoardOf(_session.Project, chapter)
+            : _session.ActiveFile;
+        if (file is null)
+        {
+            return null;
+        }
+
+        var menu = new MenuItem { Header = Ui.Author_Tools, Tag = "author-tools" };
+        if (!_hideBoardItems)
+        {
+            void Add(string label, BoardItemKind kind)
+            {
+                menu.Items.Add(ItemCommand(label, () => EditBoardItem(file, Draft(kind, at))));
+            }
+
+            Add(Ui.Author_AddHeading, BoardItemKind.Heading);
+            Add(Ui.Author_AddNote, BoardItemKind.Note);
+            Add(Ui.Author_AddFrame, BoardItemKind.Frame);
+            var available = AvailableMembers(file, null).Where(pair => _multiSelected.Contains(pair.Id)).ToList();
+            if (available.Count > 0)
+            {
+                var area = available.Select(pair => pair.Rect).Aggregate((a, b) => a.Union(b));
+                var group = Draft(BoardItemKind.Frame, new Point(area.X - 24, area.Y - 68)) with
+                {
+                    Width = area.Width + 48, Height = area.Height + 100,
+                    Members = [.. available.Select(pair => pair.Id)]
+                };
+                menu.Items.Add(ItemCommand(Ui.Author_Selected, () => EditBoardItem(file, group)));
+            }
+        }
+
+        if (_hideBoardItems || _session.Project.Files.Any(board => board.BoardItems.Count > 0))
+        {
+            menu.Items.Add(ItemCommand(_hideBoardItems ? Ui.Author_Show : Ui.Author_Hide, () =>
+            {
+                _hideBoardItems = !_hideBoardItems;
+                DrawChapterFrames();
+                DrawBoardItems();
+            }));
+        }
+
+        return menu;
+    }
+
+    private BoardItem Draft(BoardItemKind kind, Point at)
+    {
+        var (width, height) = kind switch
+        {
+            BoardItemKind.Frame => (640, 420),
+            BoardItemKind.Heading => (420, 90),
+            _ => (330, 184)
+        };
+        return new BoardItem("", kind, "", "", kind == BoardItemKind.Note ? BoardTone.Amber : BoardTone.Blue,
+            Math.Clamp(at.X, 0, CanvasWidth - width), Math.Clamp(at.Y, 0, CanvasHeight - height), width, height, []);
+    }
+
+    private void EditBoardItem(StoryFile file, BoardItem draft)
+    {
+        // 팝업이 초점을 돌려 준 뒤 열어야 새 창에서 곧바로 글을 쓸 수 있다.
+        Dispatcher.UIThread.Post(() => _ = UiGuard.RunAsync(_session, Ui.Author_Tools, async () =>
+        {
+            if (_session is null || TopLevel.GetTopLevel(this) is not Window owner ||
+                _session.Project.FindFile(file.Id) != file)
+            {
+                return;
+            }
+
+            var dialog = new BoardItemWindow(draft, file.BoardItems.Count == 0);
+            if (await dialog.ShowDialog<BoardItem?>(owner) is not { } updated || _session.Project.FindFile(file.Id) != file)
+            {
+                return;
+            }
+
+            if (draft.Id.Length == 0)
+            {
+                _session.SetFileExpanded(file.Id, true);
+                _session.Editor.AddBoardItem(file.Id, updated.Kind, updated.Title, updated.Body, updated.Tone,
+                    updated.X, updated.Y, updated.Width, updated.Height, updated.Members);
+            }
+            else
+            {
+                _session.Editor.UpdateBoardItem(file.Id, updated);
+            }
+        }), DispatcherPriority.Input);
+    }
+
+    private IEnumerable<(string Id, Rect Rect)> AvailableMembers(StoryFile file, string? groupId)
+    {
+        var taken = file.BoardItems.Where(item => item.Id != groupId)
+            .SelectMany(item => item.Members).ToHashSet(StringComparer.Ordinal);
+        foreach (var node in file.Nodes)
+        {
+            if (!taken.Contains(node.Id) && FindCard(node.Id) is { } card)
+            {
+                yield return (node.Id, new Rect(node.Layout.X, node.Layout.Y, card.Visual.Width, CardHeightOf(card)));
+            }
+        }
+
+        foreach (var item in file.BoardItems.Where(item => item.Kind != BoardItemKind.Frame && !taken.Contains(item.Id)))
+        {
+            yield return (item.Id, ItemBounds(item));
+        }
+    }
+
+    private static Rect ItemBounds(BoardItem item) => new(item.X, item.Y, item.Width, item.Height);
+
+    private void ShowItemMenu(StoryFile file, BoardItem item)
+    {
+        var commands = new List<MenuItem> { ItemCommand(Ui.Author_Edit, () => EditBoardItem(file, item)) };
+        bool frame = item.Kind == BoardItemKind.Frame;
+        if (frame)
+        {
+            // 갱신을 명시한 때만 다시 모은다. 접힌 장면에 속한 기존 카드는 소속을 잃지 않는다.
+            var members = AvailableMembers(file, item.Id).Where(pair => ItemBounds(item).Contains(pair.Rect.Center))
+                .Select(pair => pair.Id).Concat(item.Members.Where(id =>
+                    file.Nodes.Any(node => node.Id == id) && FindCard(id) is null)).ToImmutableArray();
+            var collect = ItemCommand(string.Format(Ui.Author_Collect, members.Length),
+                () => _session!.Editor.UpdateBoardItem(file.Id, item with { Members = members }));
+            collect.IsEnabled = !item.Members.ToHashSet().SetEquals(members);
+            commands.Add(collect);
+        }
+
+        commands.Add(ItemCommand(frame ? Ui.Author_RemoveFrame :
+            string.Format(Ui.Author_Remove, BoardItemWindow.KindName(item.Kind)),
+            () => _session!.Editor.RemoveBoardItem(file.Id, item.Id)));
+        OpenBoardMenu([.. commands]);
+    }
+
+    private void DrawBoardItems()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        foreach (Grid visual in _itemVisuals.Values)
+        {
+            GraphCanvas.Children.Remove(visual);
+        }
+
+        _itemVisuals.Clear();
+        if (_hideBoardItems)
+        {
+            return;
+        }
+
+        int behind = _frames.Count;
+        foreach (StoryFile file in _session.Project.Files.Where(file => _session.ExpandedFileIds.Contains(file.Id)))
+        {
+            foreach (BoardItem item in file.BoardItems)
+            {
+                Grid visual = ItemVisual(file, item);
+                _itemVisuals.Add(item.Id, visual);
+                if (item.Kind == BoardItemKind.Frame)
+                {
+                    GraphCanvas.Children.Insert(behind++, visual);
+                }
+                else
+                {
+                    GraphCanvas.Children.Add(visual);
+                }
+            }
+        }
+    }
+
+    private Grid ItemVisual(StoryFile file, BoardItem item)
+    {
+        bool frame = item.Kind == BoardItemKind.Frame, heading = item.Kind == BoardItemKind.Heading;
+        Color color = item.Tone switch
+        {
+            BoardTone.Green => Skin.Success,
+            BoardTone.Amber => Skin.Warning,
+            _ => Skin.Accent
+        };
+        var root = new Grid { Tag = item.Id, ClipToBounds = true };
+        SetBounds(root, item);
+        if (frame)
+        {
+            // 면은 포인터를 가로채지 않는다. 안쪽의 대사·선·빈 판은 원래대로 누를 수 있다.
+            root.Children.Add(new Border
+            {
+                Background = color.Brush(23), BorderBrush = color.Brush(155), BorderThickness = new Thickness(2),
+                CornerRadius = new CornerRadius(10), IsHitTestVisible = false
+            });
+        }
+
+        var text = new StackPanel { Spacing = 5 };
+        var title = new TextBlock
+        {
+            Text = item.Title, FontSize = heading ? 24 : 18, FontWeight = FontWeight.Bold,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        var header = new DockPanel();
+        if (frame)
+        {
+            var count = new TextBlock
+            {
+                Text = string.Format(Ui.Author_Count, item.Members.Length),
+                FontSize = 13, Opacity = 0.75, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(count, Dock.Right);
+            header.Children.Add(count);
+        }
+
+        header.Children.Add(title);
+        text.Children.Add(header);
+        if (!string.IsNullOrEmpty(item.Body))
+        {
+            text.Children.Add(new TextBlock
+            {
+                Text = item.Body, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 16 : 15,
+                LineHeight = heading ? 23 : 22, Opacity = 0.9, MaxLines = frame ? 1 : 0, TextTrimming = TextTrimming.CharacterEllipsis
+            });
+        }
+
+        var face = new Border
+        {
+            Background = Skin.Surface.Brush(), BorderBrush = color.Brush(), BorderThickness = new Thickness(5, 0, 0, 0),
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(13, 8, 16, 9),
+            Child = text, HorizontalAlignment = frame ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
+            VerticalAlignment = frame ? VerticalAlignment.Top : VerticalAlignment.Stretch,
+            Cursor = new Cursor(StandardCursorType.SizeAll)
+        };
+        ToolTip.SetTip(face, new TextBlock
+        {
+            Text = item.Title + (item.Body.Length > 0 ? "\n" + item.Body : "") +
+                "\n" + Ui.Author_Hint + (frame ? "\n" + Ui.Author_GroupHint : ""),
+            TextWrapping = TextWrapping.Wrap, MaxWidth = 460, MaxLines = 12
+        });
+        var grip = new Border
+        {
+            Width = 19, Height = 19, HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom, Cursor = new Cursor(StandardCursorType.BottomRightCorner),
+            Background = Brushes.Transparent, Padding = new Thickness(4),
+            Child = new Border { BorderBrush = color.Brush(), BorderThickness = new Thickness(0, 0, 3, 3) },
+            Tag = "resize:" + item.Id
+        };
+        root.Children.Add(face);
+        root.Children.Add(grip);
+        face.PointerPressed += (_, args) => StartItemDrag(file, item, args, false);
+        grip.PointerPressed += (_, args) => StartItemDrag(file, item, args, true);
+        return root;
+    }
+
+    private static void SetBounds(Grid visual, BoardItem item)
+    {
+        Canvas.SetLeft(visual, item.X);
+        Canvas.SetTop(visual, item.Y);
+        visual.Width = item.Width;
+        visual.Height = item.Height;
+    }
+
+    private void StartItemDrag(StoryFile file, BoardItem item, PointerPressedEventArgs args, bool resize)
+    {
+        var buttons = args.GetCurrentPoint(GraphCanvas).Properties;
+        if (!buttons.IsLeftButtonPressed && !buttons.IsRightButtonPressed)
+        {
+            return;
+        }
+
+        args.Handled = true;
+        ReleaseWritingFocus();
+        // 메모를 다룬 직후 Delete가 직전에 고른 에피소드나 선에 닿지 않게 한다.
+        SelectEdge(null);
+        _multiSelected.Clear();
+        _session?.Select(null);
+        HighlightSelection();
+        if (buttons.IsRightButtonPressed)
+        {
+            ShowItemMenu(file, item);
+        }
+        else if (args.ClickCount == 2 && !resize)
+        {
+            EditBoardItem(file, item);
+        }
+        else
+        {
+            _itemDrag = new ItemDrag(file, item, args.GetPosition(GraphCanvas), resize, args.Pointer);
+            args.Pointer.Capture(GraphCanvas);
+        }
+    }
+
+    private void PreviewItemDrag(ItemDrag drag, Point at)
+    {
+        BoardItem item = drag.Item;
+        Vector delta = at - drag.Origin;
+        if (delta.Length <= ClickSlopOnBoard)
+        {
+            delta = default;
+        }
+
+        if (drag.Resize)
+        {
+            drag.Preview = item with
+            {
+                Width = Math.Clamp(item.Width + delta.X, BoardItem.MinWidth, CanvasWidth - item.X),
+                Height = Math.Clamp(item.Height + delta.Y, BoardItem.MinHeight, CanvasHeight - item.Y)
+            };
+        }
+        else
+        {
+            var ids = item.Members.ToHashSet(StringComparer.Ordinal);
+            var cards = drag.File.Nodes.Where(node => ids.Contains(node.Id)).ToList();
+            var items = drag.File.BoardItems.Where(child => child == item || ids.Contains(child.Id)).ToList();
+            Vector move = ClampDragMove(cards.Select(node => new Point(node.Layout.X, node.Layout.Y)), delta.X, delta.Y);
+            foreach (BoardItem child in items)
+            {
+                move = new Vector(Math.Clamp(move.X, -child.X, Math.Max(0, CanvasWidth - child.X - child.Width)),
+                    Math.Clamp(move.Y, -child.Y, Math.Max(0, CanvasHeight - child.Y - child.Height)));
+            }
+
+            foreach (StoryNode card in cards)
+            {
+                _dragPositions[card.Id] = new Point(card.Layout.X + move.X, card.Layout.Y + move.Y);
+            }
+
+            if (cards.Count > 0)
+            {
+                PreviewDrag();
+            }
+
+            foreach (BoardItem child in items)
+            {
+                if (_itemVisuals.TryGetValue(child.Id, out Grid? view))
+                {
+                    Canvas.SetLeft(view, child.X + move.X);
+                    Canvas.SetTop(view, child.Y + move.Y);
+                }
+            }
+
+            drag.Preview = item with { X = item.X + move.X, Y = item.Y + move.Y };
+        }
+
+        if (_itemVisuals.TryGetValue(item.Id, out Grid? visual))
+        {
+            SetBounds(visual, drag.Preview);
+        }
+    }
+
+    private void FinishItemDrag()
+    {
+        if (_itemDrag is not { } drag)
+        {
+            return;
+        }
+
+        _itemDrag = null;
+        _dragPositions.Clear();
+        drag.Pointer.Capture(null);
+        if (drag.Item != drag.Preview && _session?.Project.FindFile(drag.File.Id) == drag.File &&
+            drag.File.BoardItems.Contains(drag.Item) &&
+            !UiGuard.Run(_session, Ui.Author_Tools, () => _session.Editor.UpdateBoardItem(drag.File.Id, drag.Preview)))
+        {
+            RefreshPositions();
+        }
+    }
+}
