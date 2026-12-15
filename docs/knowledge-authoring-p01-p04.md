@@ -32,6 +32,7 @@ The default `BoardCaptureProbe` test opens the synthetic hierarchy fixture, rend
 {
   "Manifest": "/private/copy/project.vnproject.json",
   "Output": "/private/captures/run-01",
+  "HideEmpty": true,
   "Shots": [
     { "Chapter": "ch01", "Structure": false, "Zoom": 0.75, "X": 700, "Y": 450 },
     { "Chapter": "ch01", "Structure": true, "Zoom": 1, "X": 400, "Y": 300 }
@@ -44,4 +45,4 @@ VN_TEST_THEME=clear-sky VN_BOARD_CAPTURE=/private/run.json \
   dotnet test tests/Vn.App.Tests -c Release --no-build --filter FullyQualifiedName~BoardCaptureProbe
 ```
 
-Use a new output folder for each run. The probe opens a 1920 × 1200 window, expands the boards, folds the inspector, hides the minimap and uses names in Structure. X and Y denote the desired center in that tab's canvas units. Structure subtracts the minimum episode coordinates per chapter. Script uses the shared canvas. The viewport clamps at its edges. An optional Node selects a card by ID. Compare the PNGs by sequence and check the actual zoom, viewport and scroll offset in views.tsv. The probe never calls Save or Export. Keep the request, images and measurements private. Run it alone and locally. External input is rejected when CI is set.
+Use a new output folder for each run. The probe opens a 1920 × 1200 window, expands the boards, folds the inspector, hides the minimap and uses names in Structure. X and Y denote the desired center in that tab's canvas units. Structure subtracts the minimum episode coordinates per chapter. Script uses the shared canvas. The viewport clamps at its edges. The optional HideEmpty setting applies the existing hide-empty-choice preference to cards in the isolated test session. An optional Node selects a card by ID. Compare the PNGs by sequence and check the actual zoom, viewport and scroll offset in views.tsv. The probe never calls Save or Export. Keep the request, images and measurements private. Run it alone and locally. External input is rejected when CI is set.

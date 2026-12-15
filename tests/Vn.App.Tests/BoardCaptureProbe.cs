@@ -16,7 +16,7 @@ namespace Vn.App.Tests;
 /// </summary>
 public sealed class BoardCaptureProbe
 {
-    private sealed record Request(string Manifest, string Output, Shot[] Shots);
+    private sealed record Request(string Manifest, string Output, Shot[] Shots, bool HideEmpty = false);
     private sealed record Shot(string Chapter, bool Structure, double Zoom, double X, double Y, string? Node = null);
 
     [Fact]
@@ -35,6 +35,11 @@ public sealed class BoardCaptureProbe
             {
                 Settle(window);
                 window.SessionProbe.Open(request.Manifest);
+                if (request.HideEmpty)
+                {
+                    AuthoringSession session = window.SessionProbe;
+                    session.SetHideEmptyChoices(session.Project.EnumerateNodes().Select(node => node.Id).ToArray(), true);
+                }
                 Capture(window, request.Shots, request.Output, wide: true);
             }
             finally
