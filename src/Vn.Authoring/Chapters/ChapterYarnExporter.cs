@@ -129,6 +129,11 @@ public static class ChapterYarnExporter
         text.Append(string.Format(Msg.Yarn_SceneComment, sceneName)).Append('\n');
         AppendComment(text, ChapterSceneNotes.TextOf(chapter.SceneNotes, scene.SceneId));
 
+        foreach (var memo in ChapterSceneNotes.Of(chapter.SceneNotes, scene.SceneId)?.Additional ?? [])
+        {
+            AppendComment(text, memo.Text);
+        }
+
         foreach (ChapterEpisode episode in scene.Episodes)
         {
             text.Append('\n');

@@ -536,9 +536,24 @@ public sealed partial class ProjectEditor
     ///
     /// 없는 노드는 건너뛰고, 실제로 달라진 자리가 없으면 아무것도 적지 않는다(§5-8).
     /// </summary>
-    public void MoveNodes(IReadOnlyDictionary<string, (double X, double Y)> positions)
+    public void MoveNodes(IReadOnlyDictionary<string, (double X, double Y)> positions) =>
+        MoveArea(positions, null, [], 0, 0);
+
+    // 이름표를 끌 때 이미 함께 옮긴 에피소드는 다시 옮기지 않는다.
+    public void MoveArea(IReadOnlyDictionary<string, (double X, double Y)> positions,
+        string? fileId, IReadOnlyCollection<string> following, double dx, double dy)
     {
         ArgumentNullException.ThrowIfNull(positions);
+        var board = fileId is null ? null : RequireFile(fileId);
+        BoardItem[]? next = null;
+        if (board is not null && following.Count > 0 && (dx != 0 || dy != 0))
+        {
+            var ids = following.ToHashSet(StringComparer.Ordinal);
+            next = board.BoardItems.Select(item => ids.Contains(item.Id)
+                ? item with { X = item.X + dx, Y = item.Y + dy }
+                : item).ToArray();
+            BoardItem.Validate(board, next);
+        }
 
         List<(StoryNode Node, double X, double Y)> moves = positions
             .Select(pair => (Node: Project.FindNode(pair.Key), pair.Value.X, pair.Value.Y))
@@ -546,13 +561,19 @@ public sealed partial class ProjectEditor
             .Select(move => (move.Node!, move.X, move.Y))
             .ToList();
 
-        if (moves.Count == 0)
+        if (moves.Count == 0 && next is null)
         {
             return;
         }
 
         Mutate(ProjectChangeKind.Layout, () =>
         {
+            if (board is not null && next is not null)
+            {
+                board.BoardItems.Clear();
+                board.BoardItems.AddRange(next);
+            }
+
             foreach ((StoryNode node, double x, double y) in moves)
             {
                 node.Layout.X = x;

@@ -24,13 +24,12 @@ namespace Vn.Authoring.Model;
 /// </summary>
 public sealed class StoryProject
 {
-    /// <summary>
-    /// 지금 쓰는 형식 — <b>5</b>: 조건 공급 노드가 없고 대본의 줄 전환이 챕터 조건을 이름으로 가리킨다(2026-11-25 · condition-supply C1).
-    /// 4는 카드의 대본이 판 파일 안에 든 형식이었다(2026-10-29 · script-merge).
-    /// <b>이 형식만 연다</b> — 그 앞의 형식은 옮기지 않고 거절한다(2026-11-17 · legacy-read — 2026-11-25 소유자
-    /// 「아직 본 작업에 들어가진 않아서 굳이 불필요한 형식을 신경쓰고 싶지 않아」).
-    /// </summary>
-    public const int CurrentFormatVersion = 5;
+    /// <summary>추가 장면 메모가 있을 때만 형식 6을 쓴다. 기존 프로젝트는 형식 5를 유지한다.</summary>
+    public const int CurrentFormatVersion = 6;
+    internal const int BaseFormatVersion = 5;
+
+    internal int FormatVersion => Chapters.Any(c => c.SceneNotes.Any(n => !n.Additional.IsEmpty))
+        ? CurrentFormatVersion : BaseFormatVersion;
 
     public string Title { get; set; } = "새 프로젝트";
 

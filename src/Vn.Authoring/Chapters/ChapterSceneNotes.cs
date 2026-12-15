@@ -19,7 +19,7 @@ public static class ChapterSceneNotes
 
     /// <summary>글도 이름도 없는 항목 — 색만 있거나 빈 것. 주인이 없어지면 남길 까닭이 없다(<see cref="Ordered"/>).</summary>
     private static bool HasNoWords(ChapterSceneNote note) =>
-        string.IsNullOrWhiteSpace(note.Text) && string.IsNullOrWhiteSpace(note.Name);
+        note.Additional.IsEmpty && string.IsNullOrWhiteSpace(note.Text) && string.IsNullOrWhiteSpace(note.Name);
 
     /// <summary>그 장면의 고른 색 — 없으면 null(자동).</summary>
     public static int? ColorOf(IEnumerable<ChapterSceneNote> notes, string sceneId) =>
@@ -28,6 +28,9 @@ public static class ChapterSceneNotes
     /// <summary>그 장면의 메모 글 — 없거나 비었으면 null.</summary>
     public static string? TextOf(IEnumerable<ChapterSceneNote> notes, string sceneId) =>
         Of(notes, sceneId) is { Text: var text } && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    public static string? MemoText(IEnumerable<ChapterSceneNote> notes, string sceneId, string? memoId) =>
+        memoId is null ? TextOf(notes, sceneId) : Of(notes, sceneId)?.Additional.FirstOrDefault(m => m.Id == memoId)?.Text;
 
     /// <summary>그 장면의 이름 — 없거나 비었으면 null.</summary>
     public static string? NameOf(IEnumerable<ChapterSceneNote> notes, string sceneId) =>
@@ -103,7 +106,9 @@ public static class ChapterSceneNotes
     /// 하이어아키의 장면 줄과 판의 장면 이름표가 「메모」를 다는 근거다.
     /// </summary>
     public static bool HasMemo(IEnumerable<ChapterSceneNote> notes, ChapterScene scene) =>
-        TextOf(notes, scene.SceneId) is not null || scene.Episodes.Any(episode => !string.IsNullOrWhiteSpace(episode.Memo));
+        TextOf(notes, scene.SceneId) is not null ||
+        Of(notes, scene.SceneId)?.Additional.Any(m => !string.IsNullOrWhiteSpace(m.Text)) == true ||
+        scene.Episodes.Any(episode => !string.IsNullOrWhiteSpace(episode.Memo));
 
     /// <summary>그 장면의 메모 — 없거나 비었으면 null.</summary>
     public static ChapterSceneNote? Of(IEnumerable<ChapterSceneNote> notes, string sceneId) =>

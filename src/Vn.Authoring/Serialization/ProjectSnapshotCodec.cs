@@ -34,7 +34,7 @@ public static class ProjectSnapshotCodec
         var root = new JsonObject
         {
             ["snapshotVersion"] = CurrentSnapshotVersion,
-            ["projectFormatVersion"] = StoryProject.CurrentFormatVersion,
+            ["projectFormatVersion"] = project.FormatVersion,
             ["title"] = project.Title
         };
 
@@ -77,7 +77,7 @@ public static class ProjectSnapshotCodec
 
         int projectFormatVersion = JsonSupport.RequiredInt(root["projectFormatVersion"], Msg.File_ProjectFormatVersionOfSnapshot);
 
-        if (projectFormatVersion != StoryProject.CurrentFormatVersion)
+        if (projectFormatVersion is not (StoryProject.BaseFormatVersion or StoryProject.CurrentFormatVersion))
         {
             throw new InvalidDataException(
                 string.Format(Msg.File_ProjectFormatVersionOfSnapshot2, projectFormatVersion));

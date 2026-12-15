@@ -38,7 +38,7 @@ public static class ProjectManifestJson
 
         var root = new JsonObject
         {
-            ["formatVersion"] = CurrentFormatVersion,
+            ["formatVersion"] = project.FormatVersion,
             ["title"] = project.Title
         };
 
@@ -84,13 +84,13 @@ public static class ProjectManifestJson
         }
 
         // 앞의 형식은 옮기지 않는다(2026-11-17). 거절만 분명히 한다 — 아니면 「manifest가 아닙니다」로 엉뚱하게 거절된다.
-        if (version > 0 && version < CurrentFormatVersion)
+        if (version > 0 && version < StoryProject.BaseFormatVersion)
         {
             throw new InvalidDataException(
                 string.Format(Msg.File_ProjectsOfFormatVersionAren, version, CurrentFormatVersion));
         }
 
-        if (version != CurrentFormatVersion || root["files"] is not JsonArray files)
+        if (version < StoryProject.BaseFormatVersion || root["files"] is not JsonArray files)
         {
             throw new InvalidDataException(Msg.File_ThisIsnTProjectManifest);
         }
@@ -125,6 +125,10 @@ public static class ProjectManifestJson
         }
 
         List<ChapterDocument> chapters = ChapterDocumentJson.Read(root["chapters"]);
+        if (version == StoryProject.BaseFormatVersion && chapters.Any(c => c.SceneNotes.Any(n => !n.Additional.IsEmpty)))
+        {
+            throw new InvalidDataException(Msg.File_ThisIsnTProjectManifest);
+        }
 
         return new ProjectManifest(
             JsonSupport.RequiredString(root["title"], Msg.File_TitleOfProjectManifest),

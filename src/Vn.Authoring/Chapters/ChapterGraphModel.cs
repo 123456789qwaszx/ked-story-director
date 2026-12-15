@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Vn.Authoring.Strings;
 namespace Vn.Authoring.Chapters;
 
@@ -213,7 +214,13 @@ public sealed record ChapterChoiceOption(
 /// <param name="Text">장면 메모 — 비어도 된다(이름만 있는 항목).</param>
 /// <param name="Name">장면 이름 — 비면 null.</param>
 /// <param name="Color">장면 색 — 고른 팔레트 칸(1 ~ 5)이나 RGB로 고른 색(<see cref="SceneColors.Custom"/>). 비면 자동.</param>
-public sealed record ChapterSceneNote(string SceneId, string Text, string? Name = null, int? Color = null);
+public sealed record ChapterSceneNote(string SceneId, string Text, string? Name = null, int? Color = null)
+{
+    // 첫 칸은 기존 Text를 쓴다. 추가 칸의 순서가 바뀌어도 판의 위치는 같은 원문에 남긴다.
+    public ImmutableArray<SceneMemo> Additional { get; init; } = [];
+}
+
+public sealed record SceneMemo(string Id, string Text);
 
 /// <param name="From">고정 선택의 출발 에피소드.</param>
 /// <param name="To">그 선택이 향하는 도착 에피소드.</param>

@@ -318,7 +318,10 @@ public sealed partial class ProjectEditor
         }
 
         Mutate(ProjectChangeKind.NodeMetadata, () =>
-            chapter.SceneNotes.RemoveAll(note => string.Equals(note.SceneId, sceneId, StringComparison.Ordinal)));
+        {
+            chapter.SceneNotes.RemoveAll(note => note.SceneId == sceneId);
+            BoardOf(chapterId)?.NotePins.RemoveAll(p => p.Target.Scope == NoteScope.Scene && p.Target.Id == sceneId);
+        });
     }
 
     /// <summary>

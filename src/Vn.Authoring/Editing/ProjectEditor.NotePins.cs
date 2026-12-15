@@ -38,33 +38,69 @@ public sealed partial class ProjectEditor
         EpisodeNaming.CardFor(Project, chapterId, episodeId) is { } card &&
         file.NotePins.Any(pin => pin.Target.Scope == NoteScope.Episode && pin.Target.Id == card.Id);
 
-    private void PruneScenePins(ChapterDocument chapter) =>
-        BoardOf(chapter.ChapterId)?.NotePins.RemoveAll(pin => pin.Target.Scope == NoteScope.Scene &&
+    private void PruneScenePins(ChapterDocument chapter)
+    {
+        if (BoardOf(chapter.ChapterId) is not { } file)
+        {
+            return;
+        }
+
+        file.NotePins.RemoveAll(pin => pin.Target.Scope == NoteScope.Scene &&
             !ChapterSceneNotes.IsOwned(chapter.Episodes, pin.Target.Id));
+        for (int i = 0; i < file.BoardItems.Count; i++)
+        {
+            var frame = file.BoardItems[i];
+            if (frame.SceneId is not { } scene)
+            {
+                continue;
+            }
+
+            var members = frame.Members.RemoveAll(id => Project.FindNode(id) is DialogueNode { IsBranchCard: false } card &&
+                EpisodeNaming.EpisodeFor(chapter, card)?.SceneId != scene);
+            // 마지막 카드가 떠나도 작성한 그룹 이름과 설명은 잃지 않는다.
+            file.BoardItems[i] = frame with
+            {
+                SceneId = ChapterSceneNotes.IsOwned(chapter.Episodes, scene) ? scene : null,
+                Members = members
+            };
+        }
+    }
 
     private void RenameScenePin(ChapterDocument chapter, string from, string to)
     {
-        var pins = BoardOf(chapter.ChapterId)?.NotePins;
-        if (pins is null || from == to)
+        if (from == to || BoardOf(chapter.ChapterId) is not { } file)
         {
             return;
         }
 
-        int index = pins.FindIndex(pin => pin.Target == new NoteTarget(NoteScope.Scene, from));
-        if (index < 0)
+        for (int i = 0; i < file.BoardItems.Count; i++)
         {
-            return;
+            if (file.BoardItems[i].SceneId == from)
+            {
+                file.BoardItems[i] = file.BoardItems[i] with { SceneId = to };
+            }
         }
 
-        // 장면을 합칠 때 옛 메모를 새 장면의 글로 바꾸어 보여 주지 않는다.
-        var target = new NoteTarget(NoteScope.Scene, to);
-        if (pins.Any(pin => pin.Target == target) || ChapterSceneNotes.Of(chapter.SceneNotes, to) is not null)
+        // 합친 장면에 이미 원문이 있다면 이전 원문은 주인 없는 메모로 남는다.
+        bool orphan = ChapterSceneNotes.Of(chapter.SceneNotes, to) is not null;
+        var pins = file.NotePins;
+        for (int i = pins.Count - 1; i >= 0; i--)
         {
-            pins.RemoveAt(index);
-        }
-        else
-        {
-            pins[index] = pins[index] with { Target = target };
+            var pin = pins[i];
+            if (pin.Target.Scope != NoteScope.Scene || pin.Target.Id != from)
+            {
+                continue;
+            }
+
+            var target = pin.Target with { Id = to };
+            if (orphan || pins.Any(p => p.Target == target))
+            {
+                pins.RemoveAt(i);
+            }
+            else
+            {
+                pins[i] = pin with { Target = target };
+            }
         }
     }
 }

@@ -14,6 +14,10 @@ public sealed record BoardItem(
     string Id, BoardItemKind Kind, string Title, string Body, BoardTone Tone,
     double X, double Y, double Width, double Height, ImmutableArray<string> Members)
 {
+    // 자리를 바꾸거나 구성원을 모두 빼도 장면은 바뀌지 않는다. 예전 그룹은 소속 값이 없다.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SceneId { get; init; }
+
     public const double MinWidth = 160;
     public const double MinHeight = 56;
 
@@ -29,6 +33,7 @@ public sealed record BoardItem(
         foreach (BoardItem item in items)
         {
             if (item is null || string.IsNullOrWhiteSpace(item.Id) || !item.Id.StartsWith("bi_", StringComparison.Ordinal) ||
+                (item.SceneId is not null && (item.Kind != BoardItemKind.Frame || string.IsNullOrWhiteSpace(item.SceneId))) ||
                 !ids.Add(item.Id) || !Enum.IsDefined(item.Kind) || !Enum.IsDefined(item.Tone) ||
                 string.IsNullOrWhiteSpace(item.Title) || item.Body is null || item.Members.IsDefault ||
                 !double.IsFinite(item.X) || !double.IsFinite(item.Y) || item.X < 0 || item.Y < 0 ||

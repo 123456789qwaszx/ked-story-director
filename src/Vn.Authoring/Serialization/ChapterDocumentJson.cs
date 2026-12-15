@@ -337,6 +337,11 @@ internal static class ChapterDocumentJson
         Text(json, "name", string.IsNullOrWhiteSpace(note.Name) ? null : note.Name);
         Text(json, "text", string.IsNullOrWhiteSpace(note.Text) ? null : note.Text);
 
+        Put(json, "additional", note.Additional.ToList(), memo => new JsonObject
+        {
+            ["id"] = memo.Id, ["text"] = memo.Text
+        });
+
         // 고른 장면 색 — 팔레트 칸이면 color(1 ~ 5), RGB로 고른 색이면 rgb("#RRGGBB" · 2026-11-27). 자동이면 적지 않는다(design/scene-colors.md 5.1).
         // rgb는 따로 적는다 — 옛 리더는 모르는 칸을 읽지 않으니 그 장면을 자동 색으로 연다(color에 넣으면 1 ~ 5 밖이라 열지 못한다).
         if (note.Color is int color)
@@ -367,8 +372,19 @@ internal static class ChapterDocumentJson
                      JsonSupport.RequiredText(json["sceneId"], Msg.File_SceneIdOfSceneNote),
                      Text(json["text"], Msg.File_TextOfSceneNote),
                      Omittable(json["name"], Msg.File_NameOfSceneNote),
-                     ReadSceneColor(json))))
+                     ReadSceneColor(json))
+                 {
+                     Additional = [.. Take(json["additional"], "additional", part => new SceneMemo(
+                         JsonSupport.RequiredText(part["id"], Msg.File_SceneIdOfSceneNote),
+                         JsonSupport.RequiredString(part["text"], Msg.File_TextOfSceneNote)))]
+                 }))
         {
+            if (note.Additional.DistinctBy(m => m.Id).Count() != note.Additional.Length ||
+                note.Additional.Any(m => !m.Id.StartsWith("sm_", StringComparison.Ordinal)))
+            {
+                throw new InvalidDataException(string.Format(Msg.File_InvalidNotePin, note.SceneId));
+            }
+
             if (!seen.Add(note.SceneId))
             {
                 throw new InvalidDataException(string.Format(Msg.File_SceneNotesHasTwoNotesFor, note.SceneId));

@@ -269,7 +269,7 @@ public class SerializationTests
             () => ProjectManifestJson.Read(json));
 
         Assert.Contains($"형식 버전 {version} 프로젝트는 열지 않습니다", error.Message, StringComparison.Ordinal);
-        Assert.Contains($"형식 {ProjectManifestJson.CurrentFormatVersion}만 엽니다", error.Message, StringComparison.Ordinal);
+        Assert.Contains($"형식 5부터 {ProjectManifestJson.CurrentFormatVersion}까지 엽니다", error.Message, StringComparison.Ordinal);
     }
 
     /// <summary>이전 형식 파일을 열려다 실패해도 그 파일은 그대로 남아 있어야 한다.</summary>

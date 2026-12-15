@@ -332,7 +332,7 @@
     <value>This project manifest is format version {0}. This tool can read up to {1}.</value>
   </data>
   <data name="File_ProjectsOfFormatVersionAren" xml:space="preserve">
-    <value>Projects of format version {0} aren't opened — this tool opens only format {1}.</value>
+    <value>Projects of format version {0} aren't opened — this tool opens formats 5 through {1}.</value>
   </data>
   <data name="File_ThisIsnTProjectManifest" xml:space="preserve">
     <value>This isn't a project manifest of this tool.</value>

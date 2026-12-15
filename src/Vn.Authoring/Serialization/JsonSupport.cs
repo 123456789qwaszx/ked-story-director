@@ -186,7 +186,8 @@ internal static class JsonSupport
             // 작가용 요소도 프로젝트 전체에서 카드 또는 다른 요소와 같은 ID를 쓰지 않는다.
             foreach (BoardItem item in file.BoardItems)
             {
-                if (item is null || !nodeIds.Add(item.Id))
+                if (item is null || !nodeIds.Add(item.Id) ||
+                    (item.SceneId is { } scene && !ChapterSceneNotes.IsOwned(EpisodeNaming.ChapterOfBoard(project, file).Episodes, scene)))
                 {
                     throw new InvalidDataException(string.Format(Msg.File_InvalidBoardItem, file.Name));
                 }

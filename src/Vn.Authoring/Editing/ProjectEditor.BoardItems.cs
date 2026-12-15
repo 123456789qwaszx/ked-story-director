@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Vn.Authoring.Chapters;
 using Vn.Authoring.Model;
 using Vn.Authoring.Strings;
 
@@ -7,7 +8,7 @@ namespace Vn.Authoring.Editing;
 public sealed partial class ProjectEditor
 {
     public BoardItem AddBoardItem(string fileId, BoardItemKind kind, string title, string body,
-        BoardTone tone, double x, double y, double width, double height, IEnumerable<string>? members = null)
+        BoardTone tone, double x, double y, double width, double height, IEnumerable<string>? members = null, string? sceneId = null)
     {
         StoryFile file = RequireFile(fileId);
         string id;
@@ -17,7 +18,11 @@ public sealed partial class ProjectEditor
         }
         while (Project.FindNode(id) is not null || Project.Files.Any(board => board.BoardItems.Any(item => item.Id == id)));
 
-        var item = new BoardItem(id, kind, title, body, tone, x, y, width, height, members?.ToImmutableArray() ?? []);
+        var item = new BoardItem(id, kind, title, body, tone, x, y, width, height, members?.ToImmutableArray() ?? [])
+        {
+            SceneId = sceneId
+        };
+        CheckFrameScene(file, item);
         BoardItem.Validate(file, [.. file.BoardItems, item]);
         Mutate(ProjectChangeKind.Layout, () => file.BoardItems.Add(item));
         return item;
@@ -33,6 +38,7 @@ public sealed partial class ProjectEditor
             throw new InvalidOperationException(string.Format(Msg.File_InvalidBoardItem, file.Name));
         }
 
+        CheckFrameScene(file, changed);
         BoardItem old = file.BoardItems[index];
         if (old == changed)
         {
@@ -91,6 +97,22 @@ public sealed partial class ProjectEditor
             file.BoardItems.Remove(found);
             DetachMember(file, itemId);
         });
+    }
+
+    private void CheckFrameScene(StoryFile file, BoardItem frame)
+    {
+        if (frame.SceneId is not { } sceneId)
+        {
+            return;
+        }
+
+        var chapter = EpisodeNaming.ChapterOfBoard(Project, file);
+        if (!ChapterSceneNotes.IsOwned(chapter.Episodes, sceneId) ||
+            frame.Members.Any(id => Project.FindNode(id) is DialogueNode { IsBranchCard: false } node &&
+                EpisodeNaming.EpisodeFor(chapter, node)?.SceneId != sceneId))
+        {
+            throw new InvalidOperationException(string.Format(Msg.File_InvalidBoardMembers, frame.Id));
+        }
     }
 
     private static void DetachMember(StoryFile file, string id)

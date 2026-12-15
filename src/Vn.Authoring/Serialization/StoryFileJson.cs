@@ -10,12 +10,15 @@ namespace Vn.Authoring.Serialization;
 public static class StoryFileJson
 {
     // 실제로 쓴 기능에 맞춘 최소 버전. 구판에서 모르는 데이터를 버리고 덮어쓰지 않게 한다.
-    public const int CurrentFormatVersion = 5;
+    public const int CurrentFormatVersion = 6;
+    private const int PinVersion = 5;
     private const int ItemVersion = 4;
     private const int NarrativeVersion = 3;
 
-    private static int VersionFor(bool items, bool pins) =>
-        pins ? CurrentFormatVersion : items ? ItemVersion : NarrativeVersion;
+    private static int VersionFor(StoryFile file) =>
+        file.BoardItems.Any(i => i.SceneId is not null) || file.NotePins.Any(p => p.Target.MemoId is not null)
+            ? CurrentFormatVersion : file.NotePins.Count > 0 ? PinVersion :
+                file.BoardItems.Count > 0 ? ItemVersion : NarrativeVersion;
 
     private static readonly JsonSerializerOptions ItemOptions = new()
     {
@@ -39,13 +42,14 @@ public static class StoryFileJson
         JsonObject root = JsonSupport.ParseObject(json, "StoryFile");
         int version = JsonSupport.RequiredInt(root["formatVersion"], "formatVersion");
 
-        if (version != VersionFor(root.ContainsKey("boardItems"), root.ContainsKey("notePins")))
+        var file = ReadObject(root);
+        if (version != VersionFor(file))
         {
             throw new InvalidDataException(
                 string.Format(Msg.File_StoryFileFormatVersionIsnT, version, CurrentFormatVersion));
         }
 
-        return ReadObject(root);
+        return file;
     }
 
     internal static JsonObject WriteObject(StoryFile file)
@@ -60,7 +64,7 @@ public static class StoryFileJson
         NotePin.Validate(file, file.NotePins);
         var root = new JsonObject
         {
-            ["formatVersion"] = VersionFor(file.BoardItems.Count > 0, file.NotePins.Count > 0),
+            ["formatVersion"] = VersionFor(file),
             ["fileId"] = file.Id,
             ["name"] = file.Name,
             ["nodes"] = nodes

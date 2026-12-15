@@ -437,7 +437,7 @@
     <comment>ProjectManifestJson.cs</comment>
   </data>
   <data name="File_ProjectsOfFormatVersionAren" xml:space="preserve">
-    <value>형식 버전 {0} 프로젝트는 열지 않습니다 — 이 툴은 형식 {1}만 엽니다.</value>
+    <value>형식 버전 {0} 프로젝트는 열지 않습니다 — 이 툴은 형식 5부터 {1}까지 엽니다.</value>
     <comment>ProjectManifestJson.cs</comment>
   </data>
   <data name="File_ThisIsnTProjectManifest" xml:space="preserve">

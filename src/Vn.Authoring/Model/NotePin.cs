@@ -6,7 +6,11 @@ namespace Vn.Authoring.Model;
 public enum NoteScope { Scene, Episode }
 
 /// <summary>장면은 판 안의 장면 ID, 에피소드는 개명에도 남는 카드의 노드 ID를 쓴다.</summary>
-public sealed record NoteTarget(NoteScope Scope, string Id);
+public sealed record NoteTarget(NoteScope Scope, string Id)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? MemoId { get; init; }
+}
 
 /// <summary>원문은 챕터에만 있다. 접어도 주인으로부터의 거리와 모양은 남긴다.</summary>
 public sealed record NotePin(NoteTarget Target, double OffsetX, double OffsetY,
@@ -36,10 +40,12 @@ public sealed record NotePin(NoteTarget Target, double OffsetX, double OffsetY,
     {
         if (target.Scope == NoteScope.Scene)
         {
-            return chapter is null || ChapterSceneNotes.IsOwned(chapter.Episodes, target.Id);
+            return (target.MemoId is null || target.MemoId.StartsWith("sm_", StringComparison.Ordinal)) &&
+                (chapter is null || (ChapterSceneNotes.IsOwned(chapter.Episodes, target.Id) &&
+                    (target.MemoId is null || ChapterSceneNotes.MemoText(chapter.SceneNotes, target.Id, target.MemoId) is not null)));
         }
 
-        return file.Nodes.FirstOrDefault(node => node.Id == target.Id) is DialogueNode { IsBranchCard: false } card &&
+        return target.MemoId is null && file.Nodes.FirstOrDefault(node => node.Id == target.Id) is DialogueNode { IsBranchCard: false } card &&
             (chapter is null || EpisodeNaming.EpisodeFor(chapter, card) is { HasNoteCard: true });
     }
 }
