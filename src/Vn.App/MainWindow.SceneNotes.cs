@@ -313,35 +313,6 @@ public partial class MainWindow
     private Control AccentPicker(BoardTone tone, int? accent, Action<BoardTone, int?> choose)
     {
         var row = new WrapPanel { Tag = "board-tone", HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 280 };
-        var swatches = new List<(BoardTone? Tone, int? Color, Button Button)>();
-
-        void Select(BoardTone next, int? color) => UiGuard.Run(_session, Ui.Author_Color, () =>
-        {
-            choose(next, color);
-            tone = next;
-            accent = color;
-            SceneColorMenu.Remember(color);
-            Refresh();
-        });
-
-        Button Swatch(BoardTone? preset, int? color, string name, string key)
-        {
-            var button = new Button
-            {
-                Tag = "board-tone:" + key,
-                Content = color is int slot ? SceneColorMenu.Dot(slot, 14) : new Avalonia.Controls.Shapes.Ellipse
-                {
-                    Width = 14, Height = 14, Fill = Skin.BoardAccent(preset!.Value, null).Brush()
-                },
-                Padding = new Thickness(5, 4), Margin = new Thickness(0, 0, 2, 4),
-                MinHeight = 0, BorderThickness = new Thickness(2), Background = Brushes.Transparent
-            };
-            ToolTip.SetTip(button, name);
-            button.Click += (_, _) => Select(preset ?? tone, color);
-            swatches.Add((preset, color, button));
-            return button;
-        }
-
         int Current()
         {
             if (accent is int color) return color;
@@ -351,39 +322,30 @@ public partial class MainWindow
 
         var rgb = new Button
         {
-            Content = Ui.SceneColor_ChooseRgb, Tag = "board-tone:rgb", FontSize = Skin.Font(10),
+            Content = Ui.SceneColor_ChooseRgb, FontSize = Skin.Font(10),
             Padding = new Thickness(8, 4), MinHeight = 0
         };
-        Button? custom = null;
-        rgb.Flyout = SceneColorMenu.Chooser(_session, Current, color => Select(tone, color));
-        row.Children.Add(Swatch(BoardTone.Blue, null, Ui.Author_Blue, "blue"));
-        row.Children.Add(Swatch(BoardTone.Green, null, Ui.Author_Green, "green"));
-        row.Children.Add(Swatch(BoardTone.Amber, null, Ui.Author_Amber, "amber"));
-        for (int slot = 1; slot <= SceneColors.Count; slot++)
-            row.Children.Add(Swatch(null, slot, SceneColorMenu.NameOf(slot), slot.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-
-        row.Children.Add(rgb);
-        void Refresh()
+        var palette = new InspectorColorRow(row, "board-tone:", 2, rgb);
+        void Select(BoardTone next, int? color) => UiGuard.Run(_session, Ui.Author_Color, () =>
         {
-            if (custom is not null)
-            {
-                row.Children.Remove(custom);
-                swatches.RemoveAll(s => s.Button == custom);
-                custom = null;
-            }
-            if (accent is int picked && SceneColors.IsCustom(picked))
-            {
-                custom = Swatch(null, picked, SceneColorMenu.NameOf(picked), "custom");
-                row.Children.Insert(row.Children.IndexOf(rgb), custom);
-            }
-            foreach (var s in swatches)
-            {
-                bool active = s.Color == accent && (s.Tone is null || s.Tone == tone);
-                s.Button.BorderBrush = active ? Skin.Selection.Brush() : Brushes.Transparent;
-            }
-        }
+            choose(next, color);
+            tone = next;
+            accent = color;
+            SceneColorMenu.Remember(color);
+            palette.Refresh(color);
+        });
 
-        Refresh();
+        void Preset(BoardTone preset, string key, string name) =>
+            palette.AddPreset(key, new Avalonia.Controls.Shapes.Ellipse
+            {
+                Width = 14, Height = 14, Fill = Skin.BoardAccent(preset, null).Brush()
+            }, name, () => tone == preset, () => Select(preset, null));
+
+        Preset(BoardTone.Blue, "blue", Ui.Author_Blue);
+        Preset(BoardTone.Green, "green", Ui.Author_Green);
+        Preset(BoardTone.Amber, "amber", Ui.Author_Amber);
+        palette.Picked += (color, _) => Select(tone, color);
+        palette.AddPalette(_session, Current, accent);
         return new StackPanel
         {
             Spacing = 5, Children = { new TextBlock { Text = Ui.Author_Color, FontSize = Skin.Font(12) }, row }

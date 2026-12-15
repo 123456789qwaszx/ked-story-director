@@ -284,6 +284,48 @@ public sealed class BoardItemInteractionTests : IDisposable
     });
 
     [Fact]
+    public void SceneMemoAndGroupUseTheSameAnchorAndKeepTheirFirstFreePositions() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var file = session.Project.Files[0];
+            var editor = session.Editor;
+            // 서로 다른 두 카드의 가장 왼쪽과 가장 위쪽을 기준으로 삼는다.
+            editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "root")!.Id, 8000, 8300);
+            editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id, 9000, 8000);
+            Settle();
+            graph.AddSceneMemo("ch01", "opening");
+            Settle();
+            var pin = Assert.Single(file.NotePins);
+            Assert.Equal(new Vector(0, -142 - 52), new Vector(pin.OffsetX, pin.OffsetY));
+            Assert.Equal(new Size(380, 142), new Size(pin.Width, pin.Height));
+
+            // 위에는 메모가 있어 다음 후보인 왼쪽에 그룹을 놓는다.
+            graph.AddSceneGroup("ch01", "opening");
+            Settle();
+            var group = Assert.Single(file.BoardItems);
+            Assert.Equal(new Rect(8000 - 460 - 48, 8000, 460, 256), new Rect(group.X, group.Y, group.Width, group.Height));
+            Assert.Equal(BoardTone.Blue, group.Tone);
+            Assert.Equal(pin, Assert.Single(file.NotePins));
+            Assert.Empty(editor.FindChapter("ch01")!.SceneNotes);
+
+            // 한 번 놓은 메모는 빈자리를 다시 찾지 않는다.
+            var moved = pin with { OffsetX = 710, OffsetY = -410 };
+            editor.SetNotePin(file.Id, moved);
+            graph.ToggleNotePin(file, moved.Target);
+            graph.ToggleNotePin(file, moved.Target);
+            Settle();
+            Assert.Equal(moved, Assert.Single(file.NotePins));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
     public void GroupTitleIsEditedInPlaceAndItsRightClickDoesNothing() => HeadlessUi.Run(() =>
     {
         var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);

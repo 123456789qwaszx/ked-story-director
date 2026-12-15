@@ -13,6 +13,27 @@ public partial class GraphEditorView
     // 화면을 그릴 동안만 작가 메모의 외형을 빌린다. 원문이나 파생 제목을 BoardItems에 넣지 않는다.
     private sealed record PinView(NotePin Pin, string SceneId, string? EpisodeId, Point Anchor, BoardItem Item);
 
+    private Point CardPosition(StoryNode node) => _dragPositions.TryGetValue(node.Id, out Point at)
+        ? at : new Point(node.Layout.X, node.Layout.Y);
+
+    private Point? SceneAnchor(StoryFile file, ChapterDocument chapter, string sceneId)
+    {
+        var ids = chapter.Episodes.Where(ep => ep.SceneId == sceneId).Select(ep => ep.EpisodeId).ToHashSet();
+        Point? anchor = null;
+        foreach (var card in file.Nodes.OfType<DialogueNode>())
+        {
+            if (card.IsBranchCard || !ids.Contains(EpisodeNaming.EpisodeIdOf(card))) continue;
+            var point = CardPosition(card);
+            anchor = anchor is { } prior ? new Point(Math.Min(prior.X, point.X), Math.Min(prior.Y, point.Y)) : point;
+        }
+
+        return anchor;
+    }
+
+    private static Point ClampToBoard(Point at, Size size) => new(
+        Math.Clamp(at.X, 0, BoardSize.Maximum - size.Width),
+        Math.Clamp(at.Y, 0, BoardSize.Maximum - size.Height));
+
     private PinView? ResolvePin(StoryFile file, NotePin pin)
     {
         if (_session is null)
@@ -22,23 +43,14 @@ public partial class GraphEditorView
 
         ChapterDocument chapter = EpisodeNaming.ChapterOfBoard(_session.Project, file);
         NoteTarget target = pin.Target;
-        Point Position(StoryNode node) => _dragPositions.TryGetValue(node.Id, out Point at)
-            ? at : new Point(node.Layout.X, node.Layout.Y);
         string sceneId, title, body;
         string? episodeId = null;
         Point anchor;
         if (target.Scope == NoteScope.Scene)
         {
             sceneId = target.Id;
-            var ids = chapter.Episodes.Where(ep => ep.SceneId == sceneId).Select(ep => ep.EpisodeId).ToHashSet();
-            var points = file.Nodes.OfType<DialogueNode>()
-                .Where(card => !card.IsBranchCard && ids.Contains(EpisodeNaming.EpisodeIdOf(card))).Select(Position).ToList();
-            if (points.Count == 0)
-            {
-                return null;
-            }
-
-            anchor = new Point(points.Min(p => p.X), points.Min(p => p.Y));
+            if (SceneAnchor(file, chapter, sceneId) is not { } corner) return null;
+            anchor = corner;
             title = Ui.Notes_SceneNote;
             if (chapter.SceneNotes.FirstOrDefault(n => n.SceneId == sceneId) is { Additional.Length: > 0 } note)
             {
@@ -59,15 +71,14 @@ public partial class GraphEditorView
 
             sceneId = episode.SceneId;
             episodeId = episode.EpisodeId;
-            anchor = Position(card);
+            anchor = CardPosition(card);
             title = Ui.Notes_EpisodeDirection + " · " + episode.ShownTitle;
             body = episode.Memo ?? "";
         }
 
         string key = $"pin:{file.Id}:{target.Scope}:{target.Id}" + (target.MemoId is null ? "" : ":" + target.MemoId);
-        var item = new BoardItem(key, BoardItemKind.Note, title, body,
-            pin.Tone, Math.Clamp(anchor.X + pin.OffsetX, 0, BoardSize.Maximum - pin.Width),
-            Math.Clamp(anchor.Y + pin.OffsetY, 0, BoardSize.Maximum - pin.Height), pin.Width, pin.Height, [])
+        var at = ClampToBoard(anchor + new Vector(pin.OffsetX, pin.OffsetY), new Size(pin.Width, pin.Height));
+        var item = new BoardItem(key, BoardItemKind.Note, title, body, pin.Tone, at.X, at.Y, pin.Width, pin.Height, [])
         {
             AccentColor = pin.AccentColor
         };
@@ -135,7 +146,9 @@ public partial class GraphEditorView
         _session.SetSceneCollapsed(file.Id, view.SceneId, false);
         if (previous is null)
         {
-            pin = PlacePin(file, view);
+            var episode = view.EpisodeId is null ? null : file.Nodes.First(node => node.Id == target.Id);
+            var offset = FindFreePosition(view.Anchor, new Size(pin.Width, pin.Height), episode) - view.Anchor;
+            pin = pin with { OffsetX = offset.X, OffsetY = offset.Y };
         }
 
         _session.Editor.SetNotePin(file.Id, pin);
@@ -163,9 +176,8 @@ public partial class GraphEditorView
     }
 
     // 처음 펼칠 때만 주변 빈자리를 찾는다. 이후에는 카드와의 거리를 작가가 정한다.
-    private NotePin PlacePin(StoryFile file, PinView view)
+    private Point FindFreePosition(Point origin, Size size, StoryNode? episode = null)
     {
-        var pin = view.Pin;
         Rect CardRect(StoryNode node) => new(node.Layout.X, node.Layout.Y, BoardSize.CardWidthOf(node),
             FindCard(node.Id) is { } card ? Math.Max(CardHeightOf(card), BoardSize.CardHeightOf(node)) : BoardSize.CardHeightOf(node));
         var files = _session!.Project.Files.Where(board => _session.ExpandedFileIds.Contains(board.Id)).ToList();
@@ -185,28 +197,26 @@ public partial class GraphEditorView
             }
         }
 
-        var origin = view.Anchor;
-        var owner = view.EpisodeId is null ? new Rect(origin, new Size(BoardSize.CardWidth, BoardSize.CardHeight))
-            : CardRect(file.Nodes.First(node => node.Id == pin.Target.Id));
-        var above = new Point(origin.X, origin.Y - pin.Height - 52);
+        var owner = episode is null ? new Rect(origin, new Size(BoardSize.CardWidth, BoardSize.CardHeight)) : CardRect(episode);
+        var above = new Point(origin.X, origin.Y - size.Height - 52);
         var right = new Point(owner.Right + 64, origin.Y);
-        var left = new Point(origin.X - pin.Width - 48, origin.Y);
+        var left = new Point(origin.X - size.Width - 48, origin.Y);
         var below = new Point(origin.X, owner.Bottom + 56);
-        Point[] candidates = view.EpisodeId is null ? [above, left, right, below] : [right, left, above, below];
-        var nearby = occupied.Where(r => r.Right >= origin.X - 24 && r.Left <= origin.X + pin.Width + 24)
-            .SelectMany(r => new[] { new Point(origin.X, r.Bottom + 48), new Point(origin.X, r.Top - pin.Height - 48) })
+        Point[] candidates = episode is null ? [above, left, right, below] : [right, left, above, below];
+        var nearby = occupied.Where(r => r.Right >= origin.X - 24 && r.Left <= origin.X + size.Width + 24)
+            .SelectMany(r => new[] { new Point(origin.X, r.Bottom + 48), new Point(origin.X, r.Top - size.Height - 48) })
             .OrderBy(at => Math.Abs(at.Y - origin.Y));
         foreach (var at in candidates.Concat(nearby))
         {
-            var rect = new Rect(at, new Size(pin.Width, pin.Height));
+            var rect = new Rect(at, size);
             if (rect.X >= 0 && rect.Y >= 0 && rect.Right <= BoardSize.Maximum && rect.Bottom <= BoardSize.Maximum &&
                 !occupied.Any(r => r.Inflate(24).Intersects(rect)))
             {
-                return pin with { OffsetX = at.X - origin.X, OffsetY = at.Y - origin.Y };
+                return at;
             }
         }
 
-        return pin with { OffsetX = right.X - origin.X };
+        return right;
     }
 
     private StoryFile? PrepareScene(string chapterId, string sceneId)
@@ -241,9 +251,10 @@ public partial class GraphEditorView
     internal void AddSceneGroup(string chapterId, string sceneId)
     {
         if (PrepareScene(chapterId, sceneId) is not { } file || _session is null) return;
-        var size = new NotePin(new NoteTarget(NoteScope.Scene, sceneId), 0, 0, 460, 256, BoardTone.Blue);
-        if (ResolvePin(file, size) is not { } origin ||
-            ResolvePin(file, PlacePin(file, origin)) is not { Item: var box }) return;
+        var chapter = EpisodeNaming.ChapterOfBoard(_session.Project, file);
+        if (SceneAnchor(file, chapter, sceneId) is not { } origin) return;
+        var size = new Size(460, 256);
+        var at = ClampToBoard(FindFreePosition(origin, size), size);
 
         int number = 1;
         string name;
@@ -253,8 +264,8 @@ public partial class GraphEditorView
         }
         while (file.BoardItems.Any(item => item.SceneId == sceneId && item.Title == name));
 
-        var group = _session.Editor.AddBoardItem(file.Id, BoardItemKind.Frame, name, "", box.Tone,
-            box.X, box.Y, box.Width, box.Height, sceneId: sceneId);
+        var group = _session.Editor.AddBoardItem(file.Id, BoardItemKind.Frame, name, "", BoardTone.Blue,
+            at.X, at.Y, size.Width, size.Height, sceneId: sceneId);
         PickItem(file, group, null);
         var view = new Rect(GraphScroll.Offset.X / _zoom, GraphScroll.Offset.Y / _zoom,
             GraphScroll.Viewport.Width / _zoom, GraphScroll.Viewport.Height / _zoom);
