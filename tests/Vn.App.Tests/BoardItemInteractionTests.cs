@@ -283,6 +283,50 @@ public sealed class BoardItemInteractionTests : IDisposable
         }
     });
 
+    [Theory]
+    [InlineData(0.3)]
+    [InlineData(0.75)]
+    public void AddingSceneMemosKeepsZoomAndScrollAndUsesVisibleSpace(double zoom) => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var scroll = graph.FindControl<ScrollViewer>("GraphScroll")!;
+            var file = session.Project.Files[0];
+            session.SetFileExpanded(file.Id, true);
+            session.Editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "root")!.Id, 3000, 3000);
+            session.Editor.MoveNode(EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id, 3000, 4100);
+            Settle();
+            graph.ZoomTo(zoom);
+            Settle();
+            // 위와 왼쪽 후보가 화면 밖인 상태에서 장면 메뉴와 인스펙터로 하나씩 만든다.
+            scroll.Offset = new Vector(3000 * zoom - 35, 3000 * zoom - 60);
+            Settle();
+            var before = scroll.Offset;
+            foreach (bool additional in new[] { false, true })
+            {
+                graph.AddSceneMemo("ch01", "opening", additional);
+                Settle();
+                Assert.Equal(zoom, graph.Zoom, 5);
+                Assert.Equal(before, scroll.Offset);
+            }
+
+            Assert.Equal(2, file.NotePins.Count);
+            var first = file.NotePins[0];
+            var bounds = new Rect((3000 + first.OffsetX) * zoom, (3000 + first.OffsetY) * zoom,
+                first.Width * zoom, first.Height * zoom);
+            Assert.True(new Rect(before.X, before.Y, scroll.Viewport.Width, scroll.Viewport.Height).Contains(bounds));
+            session.Editor.Undo();
+            Settle();
+            Assert.Single(session.Project.Files[0].NotePins);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public void SceneMemoAndGroupUseTheSameAnchorAndKeepTheirFirstFreePositions() => HeadlessUi.Run(() =>
     {
