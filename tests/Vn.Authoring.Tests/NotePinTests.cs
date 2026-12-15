@@ -108,4 +108,28 @@ public sealed class NotePinTests
         file.NotePins.Add(direction);
         Assert.Throws<InvalidDataException>(() => ProjectSnapshotCodec.Encode(editor.Project));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClearingPinnedLegacyMemoKeepsItsEmptyCard(bool fromInspector)
+    {
+        var (editor, file, direction) = Setup();
+        var chapter = editor.FindChapter("a")!;
+        chapter.Episodes[0] = chapter.Episodes[0] with { Memo = "기존 지시", NoteCard = false };
+        if (fromInspector)
+        {
+            editor.UpdateEpisodeMemo("a", "firsta", "");
+        }
+        else
+        {
+            editor.UpdateEpisode("a", "firsta", memo: "");
+        }
+
+        var opened = ProjectSnapshotCodec.Decode(ProjectSnapshotCodec.Encode(editor.Project));
+        Assert.True(opened.Chapters[0].Episodes[0].NoteCard);
+        Assert.Contains(direction, opened.FindFile(file.Id)!.NotePins);
+        editor.Undo();
+        Assert.Equal("기존 지시", editor.FindChapter("a")!.Episodes[0].Memo);
+    }
 }

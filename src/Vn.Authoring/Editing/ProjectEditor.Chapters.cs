@@ -197,6 +197,8 @@ public sealed partial class ProjectEditor
             {
                 Title = title ?? previous.Title,
                 Memo = memo ?? previous.Memo,
+                NoteCard = previous.NoteCard || (memo is not null && string.IsNullOrWhiteSpace(memo) &&
+                    HasDirectionPin(chapterId, episodeId)),
                 SceneId = sceneId?.Trim() ?? previous.SceneId
             };
             if (sceneId is not null)
@@ -391,7 +393,7 @@ public sealed partial class ProjectEditor
         Mutate(ProjectChangeKind.EpisodeNote, () => chapter.Episodes[index] = chapter.Episodes[index] with
         {
             Memo = wanted,
-            NoteCard = chapter.Episodes[index].NoteCard || wanted is not null
+            NoteCard = chapter.Episodes[index].NoteCard || wanted is not null || HasDirectionPin(chapterId, episodeId)
         });
     }
 

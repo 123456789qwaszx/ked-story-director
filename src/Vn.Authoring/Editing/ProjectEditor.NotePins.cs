@@ -32,6 +32,12 @@ public sealed partial class ProjectEditor
         }
     }
 
+    // 예전 파일에는 지시 본문만 있고 NoteCard가 없을 수 있다. 원문을 비워도 판에 붙인 카드는 유지한다.
+    private bool HasDirectionPin(string chapterId, string episodeId) =>
+        BoardOf(chapterId) is { NotePins.Count: > 0 } file &&
+        EpisodeNaming.CardFor(Project, chapterId, episodeId) is { } card &&
+        file.NotePins.Any(pin => pin.Target.Scope == NoteScope.Episode && pin.Target.Id == card.Id);
+
     private void PruneScenePins(ChapterDocument chapter) =>
         BoardOf(chapter.ChapterId)?.NotePins.RemoveAll(pin => pin.Target.Scope == NoteScope.Scene &&
             !ChapterSceneNotes.IsOwned(chapter.Episodes, pin.Target.Id));
