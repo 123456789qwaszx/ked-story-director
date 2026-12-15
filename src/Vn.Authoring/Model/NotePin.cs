@@ -16,6 +16,10 @@ public sealed record NoteTarget(NoteScope Scope, string Id)
 public sealed record NotePin(NoteTarget Target, double OffsetX, double OffsetY,
     double Width, double Height, BoardTone Tone, bool Visible = true)
 {
+    // 장면 팔레트 칸 또는 사용자 RGB. 값이 없으면 기존 주제색(Tone)을 그대로 쓴다.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? AccentColor { get; init; }
+
     internal static void Validate(StoryFile file, IEnumerable<NotePin> pins, ChapterDocument? chapter = null)
     {
         var seen = new HashSet<NoteTarget>();
@@ -23,6 +27,7 @@ public sealed record NotePin(NoteTarget Target, double OffsetX, double OffsetY,
         {
             if (pin?.Target is not { } target || string.IsNullOrWhiteSpace(target.Id) ||
                 !seen.Add(target) || !Enum.IsDefined(target.Scope) || !Enum.IsDefined(pin.Tone) ||
+                (pin.AccentColor is int color && !SceneColors.IsValid(color)) ||
                 !double.IsFinite(pin.OffsetX) || !double.IsFinite(pin.OffsetY) ||
                 Math.Abs(pin.OffsetX) > BoardSize.Maximum || Math.Abs(pin.OffsetY) > BoardSize.Maximum ||
                 !double.IsFinite(pin.Width) || !double.IsFinite(pin.Height) ||

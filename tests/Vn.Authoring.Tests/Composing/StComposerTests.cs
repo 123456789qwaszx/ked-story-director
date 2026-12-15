@@ -203,7 +203,7 @@ public sealed class StComposerTests : IDisposable
 
         Directory.CreateDirectory(Path.GetDirectoryName(st)!);
         File.WriteAllText(st, "지어낸 실행 파일");
-        Assert.Equal(st, outside.FindSt(out why));
+        Assert.Equal(st, outside.FindSt(out _));
     }
 
     [Fact]

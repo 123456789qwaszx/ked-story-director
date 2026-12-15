@@ -728,7 +728,7 @@ public partial class GraphEditorView
 
         if (narrowed)
         {
-            SayNarrowest(cards);
+            SayNarrowest();
         }
         else if (percent > ScriptFont.MaxLineSpacing)
         {
@@ -1068,7 +1068,7 @@ public partial class GraphEditorView
 
                 if (step < 0 && next == now)
                 {
-                    SayNarrowest([node]);
+                    SayNarrowest();
                 }
 
                 RestoreFormatFocus();
@@ -1084,7 +1084,7 @@ public partial class GraphEditorView
 
                 if (stopped)
                 {
-                    SayNarrowest(cards);
+                    SayNarrowest();
                 }
             }
 
@@ -1113,7 +1113,7 @@ public partial class GraphEditorView
     /// 가장 좁은 값에서 멈췄다고 말한다 — 「최소 줄 간격입니다」(2026-11-23 소유자 — 「이 카드의 글꼴, 크기에서는 줄 간격 135%가 가장 좁습니다 이 문구를,
     /// 그냥 최소 줄 간격입니다로 고쳐줘」). ⛔ 그 전에는 그 값과 까닭(숫자만 내려가고 화면은 그대로)을 말했다.
     /// </summary>
-    private void SayNarrowest(IReadOnlyList<DialogueNode> cards) => _session?.SetStatus(Ui.Format_ThisIsMinimumLineSpacing);
+    private void SayNarrowest() => _session?.SetStatus(Ui.Format_ThisIsMinimumLineSpacing);
 
     /// <summary>
     /// 입힐 칸에 초점과 고른 범위를 되돌린다 — 도구 막대를 쓴 뒤. 초점을 가져가는 도구가 다 닫혔으면 붙든 범위도 놓는다.

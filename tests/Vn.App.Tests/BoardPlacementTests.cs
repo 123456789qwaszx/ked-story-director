@@ -13,6 +13,25 @@ namespace Vn.App.Tests;
 public sealed class BoardPlacementTests
 {
     [Fact]
+    public void 새_카드는_빈_자리를_유지하고_판_끝에서는_옆이나_위로_피한다()
+    {
+        var limits = new Rect(50, 80, 950, 920);
+        var wanted = new Rect(100, 850, 200, 125);
+        Point Place(params Rect[] occupied) => BoardPlacement.FreeCardSpot(wanted, occupied, limits);
+
+        Assert.Equal(wanted.Position, Place(new Rect(500, 800, 300, 150)));
+        var item = new Rect(100, 830, 240, 140);
+        var beside = Place(item);
+        Assert.True(beside.X > item.Right);
+        Assert.Equal(wanted.Y, beside.Y);
+        Assert.True(limits.Contains(new Rect(beside, wanted.Size)));
+
+        var strip = new Rect(50, 810, 950, 190);
+        Assert.Equal(new Point(wanted.X, limits.Top), Place(strip));
+        Assert.Equal(wanted.Position, Place(limits));
+    }
+
+    [Fact]
     public void AlignByBoundsAndDistributeActualGapsInSpatialOrder()
     {
         Rect[] boxes = [new(600, 500, 150, 120), new(100, 50, 200, 100), new(320, 250, 100, 40)];

@@ -210,8 +210,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // Delete = [대본] 탭에서 고른 카드(에피소드 · 분기 카드)를 지운다(2026-11-18 소유자) — 묻지 않는다(되돌리기 한 칸). 글 칸에서는
-            //    가로채지 않는다 — 거기서 Delete는 글자 지우기다.
+            // 글 칸에서는 글자만, 대본 판에서는 선택한 카드·그룹·장면 메모·에피소드 지시만 지운다.
             if (PlatformKeys.IsDelete(args.Key) && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
                 ReferenceEquals(MainTabs.SelectedItem, GraphTabItem) &&
                 FocusManager?.GetFocusedElement() is not TextBox)
@@ -464,11 +463,13 @@ public partial class MainWindow : Window
     {
         void Apply()
         {
+            _displayDirty = null;
             ProjectRefreshPlan plan = ProjectRefreshPlanner.Plan(e.Kind, _session.SelectedNode, e.FromHistory);
 
             if (plan.RebuildGraph || ((plan.RebuildCard || plan.RefreshCardTitle) && e.NodeId is null))
             {
-                Graph.Rebuild();
+                if (e.FromHistory || e.Kind != ProjectChangeKind.Structure || !Graph.TryAppendScene())
+                    Graph.Rebuild();
             }
             else if (plan.RefreshCardTitle)
             {
@@ -481,6 +482,10 @@ public partial class MainWindow : Window
             {
                 // 한 카드의 줄만 바뀌었다 — 그 카드만 다시 짓는다(usability UX13).
                 Graph.RebuildCard(e.NodeId!);
+            }
+            else if (plan.RefreshBoardItems)
+            {
+                Graph.RefreshBoardItems();
             }
             else if (plan.RefreshGraphPositions)
             {
@@ -505,7 +510,7 @@ public partial class MainWindow : Window
             }
             else if (plan.RefreshSceneFrames)
             {
-                // 장면 이름표의 「메모」 표시만 — 판을 다시 짓지 않는다(에피소드 지시 · usability UX7).
+                // 장면 이름표의 「메모」 표시와 판에 펼친 메모를 함께 갱신한다.
                 Graph.RefreshSceneFrames();
             }
             else if (plan.RefreshAllCardWriting)
@@ -548,7 +553,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                if (plan.RefreshGraphPositions || plan.RefreshSceneFrames || plan.RebuildGraph)
+                if (plan.RefreshBoardItems || plan.RefreshGraphPositions || plan.RefreshSceneFrames || plan.RebuildGraph)
                 {
                     RefreshNoteSpace();
                 }
@@ -585,6 +590,9 @@ public partial class MainWindow : Window
 
     private void OnFileGraphStateChanged(object? sender, FileGraphStateChangedEventArgs e)
     {
+        // 새 챕터의 판은 묶음 안에서 이미 펼쳐진다. 바로 이어지는 구조 변경과 챕터 목록 갱신이 그 상태를 그린다.
+        if (Graph.AddingEpisode) return;
+
         void Apply()
         {
             RebuildFileList();
@@ -621,7 +629,7 @@ public partial class MainWindow : Window
         string? chapterId = null;
         string? failure = null;
 
-        _session.Editor.Batch(() =>
+        Graph.BatchEpisodeAddition(() =>
         {
             (chapterId, failure) = _session.CreateNamedChapter(null);
 
@@ -1014,6 +1022,10 @@ public partial class MainWindow : Window
             RefreshShell();
         });
 
+    // 선택과 상태 문구만 바뀔 때는 제목 표시를 위해 원고 전체를 다시 직렬화하지 않는다.
+    // 저장·열기·편집·실행 취소는 모두 OnSessionChanged에서 무효화한다. 실제 저장 판단은 세션이 맡는다.
+    private bool? _displayDirty;
+
     private void RefreshShell()
     {
         // 되돌릴 것 · 다시 할 것이 없으면 메뉴가 꺼진다 — 눌러도 아무 일이 없는 항목은 고장처럼 보인다.
@@ -1030,7 +1042,7 @@ public partial class MainWindow : Window
             : Ui.Main_NoCurrentFile;
         StatusText.Text = _session.StatusMessage;
 
-        bool dirty = _session.IsDirty;
+        bool dirty = _displayDirty ??= _session.IsDirty;
         DirtyText.Text = dirty ? Ui.Main_UnsavedChanges : string.Empty;
 
         Title = dirty ? $"* {BaseTitle} — {name}" : $"{BaseTitle} — {name}";

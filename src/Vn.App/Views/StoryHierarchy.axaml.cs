@@ -172,6 +172,10 @@ internal sealed record HierarchyRow(
     string? Find = null,
     int SceneColor = 0)
 {
+    // 줄을 재사용할 때 접기 화살표와 마지막 에피소드의 삭제 가능 여부도 같아야 한다.
+    public bool Expanded { get; init; }
+    public bool LastEpisode { get; init; }
+
     public HierarchyPick Pick => new(Kind, ChapterId, SceneId, EpisodeId, NodeId);
 }
 
@@ -248,7 +252,7 @@ public partial class StoryHierarchy : UserControl
         // 빈 자리의 차림표 — 줄 위에서 우클릭하면 그 줄의 차림표가 먼저 뜨고, 빈 데서 눌렀을 때만 여기까지 온다.
         _emptyAreaMenu = new ContextMenu
         {
-            ItemsSource = new[] { MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row: null, anchor: TreeScroll) }
+            ItemsSource = new[] { MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row: null) }
         };
         TreeScroll.ContextMenu = _emptyAreaMenu;
 
@@ -277,7 +281,7 @@ public partial class StoryHierarchy : UserControl
 
         bool ended = Searching && query.Length == 0;
         _query = query;
-        Refresh();
+        Refresh(allowInsert: false);
 
         // 찾기를 걷으면 고른 줄이 보이게 — 찾다가 누른 줄이 접힘이 돌아온 그루 어디에 섰는지 바로 보인다.
         if (ended && Selection is { } pick)
@@ -362,8 +366,8 @@ public partial class StoryHierarchy : UserControl
     /// <summary>어느 줄을 골랐다(사람이 눌렀을 때만 — <see cref="Show"/>로 밖에서 고른 것은 알리지 않는다).</summary>
     internal event Action<HierarchyPick>? Picked;
 
-    /// <summary>줄의 우클릭 차림표에서 무엇을 하자고 했다 — 그 줄과, 차림을 띄울 과녁(그 줄의 컨트롤)과 함께.</summary>
-    internal event Action<HierarchyCommand, HierarchyRow, Control>? CommandRequested;
+    /// <summary>우클릭 메뉴에서 선택한 명령과 대상 줄을 알린다.</summary>
+    internal event Action<HierarchyCommand, HierarchyRow>? CommandRequested;
 
     /// <summary>
     /// 이름을 고쳐 달라고 했다(줄을 두 번 눌러 새 이름을 적고 Enter). 여기서 고치지 않는다 — 챕터 개명은 판 · 조건 배관을,
@@ -549,9 +553,9 @@ public partial class StoryHierarchy : UserControl
         rows.Add(new HierarchyRow(
             HierarchyKind.Project, ProjectKey, null, null, null,
             string.IsNullOrWhiteSpace(_projectTitle) ? Ui.Side_Project : _projectTitle,
-            Detail: Ui.Board_Speakers, Depth: 0, IsSceneRoot: false, HasWarning: false));
+            Detail: Ui.Board_Speakers, Depth: 0, IsSceneRoot: false, HasWarning: false) { Expanded = IsExpanded(ProjectKey) });
 
-        if (!IsExpanded(ProjectKey))
+        if (!rows[^1].Expanded)
         {
             return rows;
         }
@@ -577,9 +581,9 @@ public partial class StoryHierarchy : UserControl
             HierarchyKind.Chapter, key, chapterId, null, null, ShowEpisodeTitles ? chapter.Model.ShownName : chapterId,
             Detail: ShowEpisodeTitles ? null : NameBeside(chapterId, chapter.Model.DisplayName),
             Depth: 1, IsSceneRoot: false, HasWarning: chapter.HasErrors,
-            Find: Findable(chapterId, chapter.Model.DisplayName, chapter.Model.ShownName)));
+            Find: Findable(chapterId, chapter.Model.DisplayName, chapter.Model.ShownName)) { Expanded = IsExpanded(key) });
 
-        if (!IsExpanded(key))
+        if (!rows[^1].Expanded)
         {
             return;
         }
@@ -600,16 +604,19 @@ public partial class StoryHierarchy : UserControl
                 }.OfType<string>()) is { Length: > 0 } sceneDetail ? sceneDetail : null,
                 Depth: 2, IsSceneRoot: false, HasWarning: scene.HasSplitEntry,
                 Find: Findable(scene.SceneId, scene.DisplayName),
-                SceneColor: SceneColors.ColorOf(sceneColors, scene.SceneId)));
+                SceneColor: SceneColors.ColorOf(sceneColors, scene.SceneId)) { Expanded = IsExpanded(sceneKey) });
 
-            if (!IsExpanded(sceneKey))
+            if (!rows[^1].Expanded)
             {
                 continue;
             }
 
             foreach (ChapterEpisode episode in scene.Episodes)
             {
-                rows.Add(EpisodeRow(chapterId, scene, episode, depth: 3));
+                rows.Add(EpisodeRow(chapterId, scene, episode, depth: 3) with
+                {
+                    LastEpisode = ChapterMinimum.IsLastEpisode(chapter.Model.Episodes, episode.EpisodeId)
+                });
                 AddBranches(rows, chapter, scene, episode, depth: 4);
             }
         }
@@ -727,15 +734,33 @@ public partial class StoryHierarchy : UserControl
         };
     }
 
-    /// <summary>보이는 줄이 그대로면(이름 · 표식까지) 칠만 하고, 바뀌었으면 다시 세운다.</summary>
-    private void Refresh()
+    /// <summary>기존 줄이 그대로면 칠만 하고, 중간에 새 줄만 생겼으면 그 줄만 만든다.</summary>
+    private void Refresh(bool allowInsert = true)
     {
         List<HierarchyRow> rows = BuildRows();
 
-        if (rows.Count > 0 && rows.SequenceEqual(_rows) && RowHost.Children.Count == _rows.Count && _renamingKey is null)
+        if (_rows.Count > 0 && RowHost.Children.Count == _rows.Count && _renamingKey is null && RenameBox is null)
         {
-            Paint();
-            return;
+            int added = rows.Count - _rows.Count;
+            if (added == 0 && rows.SequenceEqual(_rows))
+            {
+                Paint();
+                return;
+            }
+
+            if (allowInsert && added > 0 && !Searching && _dragKey is null)
+            {
+                int at = 0;
+                while (at < _rows.Count && _rows[at] == rows[at]) at++;
+                if (_rows.Skip(at).SequenceEqual(rows.Skip(at + added)))
+                {
+                    _rows.InsertRange(at, rows.GetRange(at, added));
+                    for (int i = at; i < at + added; i++)
+                        RowHost.Children.Insert(i, Build(rows[i]));
+                    Paint();
+                    return;
+                }
+            }
         }
 
         Draw(rows);
@@ -895,7 +920,7 @@ public partial class StoryHierarchy : UserControl
         // 분기 카드 줄은 고르기만 한다 — 만들고 지우고 이름을 고치는 것은 [대본] 판의 일이다.
         if (!ReadOnly && row.Kind != HierarchyKind.Branch)
         {
-            button.ContextMenu = Menu(row, button);
+            button.ContextMenu = Menu(row);
             WireDrag(button, row);
 
             // 두 번 눌러 이름 고치기 — 고르기가 줄을 다시 세우지 않으므로(칠만 한다) 둘째 누름이 같은 단추에 떨어진다.
@@ -1032,14 +1057,14 @@ public partial class StoryHierarchy : UserControl
     /// 이름 바꾸기, 에피소드 줄 = 이름 바꾸기 · 에피소드 지우기. 챕터 · 장면은 줄을 고르고 [대본] 툴바의 [삭제]로 지운다(⛔ 차림표의 「챕터 지우기」 ·
     /// 「장면 지우기」는 같은 날 걷혔다). ⛔ 그 전에는 「챕터 추가 · 장면 추가」가 어느 줄에서나 같은 자리에 섰다.
     /// </summary>
-    private ContextMenu Menu(HierarchyRow row, Control anchor)
+    private ContextMenu Menu(HierarchyRow row)
     {
         List<Control> items = row.Kind switch
         {
-            HierarchyKind.Project => [MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row, anchor)],
+            HierarchyKind.Project => [MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row)],
             HierarchyKind.Chapter =>
             [
-                MenuItemFor(Ui.Board_AddScene, HierarchyCommand.AddScene, row, anchor),
+                MenuItemFor(Ui.Board_AddScene, HierarchyCommand.AddScene, row),
                 new Separator(),
                 RenameItem(row)
             ],
@@ -1047,16 +1072,16 @@ public partial class StoryHierarchy : UserControl
             // 에피소드는 늘 장면에 속한다 — 장면 줄에서만 더한다(그 장면에 길 없이 선다).
             HierarchyKind.Scene =>
             [
-                MenuItemFor(Ui.Board_AddEpisode, HierarchyCommand.AddEpisode, row, anchor),
-                MenuItemFor(Ui.Notes_AddSceneMemo, HierarchyCommand.AddSceneMemo, row, anchor),
-                MenuItemFor(Ui.Author_AddFrame, HierarchyCommand.AddSceneGroup, row, anchor),
+                MenuItemFor(Ui.Board_AddEpisode, HierarchyCommand.AddEpisode, row),
+                MenuItemFor(Ui.Notes_AddSceneMemo, HierarchyCommand.AddSceneMemo, row),
+                MenuItemFor(Ui.Author_AddFrame, HierarchyCommand.AddSceneGroup, row),
                 new Separator(),
                 RenameItem(row)
             ],
             HierarchyKind.Episode =>
             [
                 RenameItem(row),
-                LastEpisodeKept(MenuItemFor(Ui.Board_DeleteEpisode2, HierarchyCommand.DeleteEpisode, row, anchor), row)
+                LastEpisodeKept(MenuItemFor(Ui.Board_DeleteEpisode2, HierarchyCommand.DeleteEpisode, row), row)
             ],
             _ => []
         };
@@ -1064,11 +1089,11 @@ public partial class StoryHierarchy : UserControl
         return new ContextMenu { ItemsSource = items };
     }
 
-    private MenuItem MenuItemFor(string header, HierarchyCommand command, HierarchyRow? row, Control anchor)
+    private MenuItem MenuItemFor(string header, HierarchyCommand command, HierarchyRow? row)
     {
         var item = new MenuItem { Header = header, FontSize = Skin.Font(11), Tag = command };
         item.Click += (_, _) => UiGuard.Run(null, Ui.Side_HierarchyMenu, () =>
-            CommandRequested?.Invoke(command, row ?? ProjectRow(), anchor));
+            CommandRequested?.Invoke(command, row ?? ProjectRow()));
 
         return item;
     }
@@ -1076,8 +1101,7 @@ public partial class StoryHierarchy : UserControl
     /// <summary>챕터의 마지막 에피소드면 「에피소드 지우기」를 끈다 — 챕터에는 에피소드 하나가 늘 남는다(2026-11-18 · <see cref="ChapterMinimum"/>).</summary>
     private MenuItem LastEpisodeKept(MenuItem item, HierarchyRow row)
     {
-        if (_chapters.FirstOrDefault(chapter => string.Equals(chapter.ChapterId, row.ChapterId, StringComparison.Ordinal)) is { } entry &&
-            ChapterMinimum.IsLastEpisode(entry.Model.Episodes, row.EpisodeId!))
+        if (row.LastEpisode)
         {
             item.IsEnabled = false;
             ToolTip.SetTip(item, ChapterMinimum.LastEpisodeReason);
@@ -1227,7 +1251,7 @@ public partial class StoryHierarchy : UserControl
             Tag = "fold:" + row.Key,
             Child = new TextBlock
             {
-                Text = leaf ? row.IsSceneRoot ? "⌂" : "·" : IsExpanded(row.Key) ? "▼" : "▶",
+                Text = leaf ? row.IsSceneRoot ? "⌂" : "·" : row.Expanded ? "▼" : "▶",
                 FontSize = leaf && row.IsSceneRoot ? 12 : 10,
                 Opacity = leaf ? row.IsSceneRoot ? 0.8 : 0.35 : 0.75,
                 HorizontalAlignment = HorizontalAlignment.Center,

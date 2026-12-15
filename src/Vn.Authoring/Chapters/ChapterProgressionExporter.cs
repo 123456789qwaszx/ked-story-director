@@ -38,12 +38,8 @@ public static class ChapterProgressionExporter
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    /// <param name="project">
-    /// 연출 그래프의 배선을 읽을 프로젝트. 없으면 판에서 오는 값(대사 엔트리 이름)이 빈
-    /// 문자열이 된다 — 챕터 모델만으로 부르는 자리(테스트·CLI)가 그대로 살아 있어야 한다.
-    /// 여기의 검증은 <b>챕터 모델만</b> 본다(판과의 교차 검증은 하지 않는다) — 판까지 보는
-    /// 관문은 <see cref="ChapterExportService"/>가 <see cref="ExportValidated"/>로 지난다.
-    /// </param>
+    /// <summary>챕터 모델을 검증해 진행 JSON으로 내보낸다. 판과의 교차 검증은 <see cref="ChapterExportService"/>가 맡는다.</summary>
+    /// <param name="project">기존 호출과 호환되는 인자. 대사 엔트리 이름은 에피소드 ID로 정한다.</param>
     public static ChapterExportResult Export(ChapterGraphModel chapter, StoryProject? project = null)
     {
         ArgumentNullException.ThrowIfNull(chapter);
@@ -69,7 +65,7 @@ public static class ChapterProgressionExporter
             return new ChapterExportResult(null, validation);
         }
 
-        string json = SerializeUnchecked(chapter, project);
+        string json = SerializeUnchecked(chapter);
 
         if (CoreRefusals(chapter, json) is { Count: > 0 } refusals)
         {
@@ -82,10 +78,9 @@ public static class ChapterProgressionExporter
     }
 
     /// <summary>저작 중 프리뷰를 코어 모델로 투영한다. 최종 검증은 별도로 유지한다.</summary>
-    internal static string SerializeUnchecked(ChapterGraphModel chapter, StoryProject? project = null)
+    private static string SerializeUnchecked(ChapterGraphModel chapter)
     {
         ArgumentNullException.ThrowIfNull(chapter);
-        var via = ChapterBoard.For(project, chapter.ChapterId);
 
         var payload = new ChapterJson
         {
@@ -95,7 +90,7 @@ public static class ChapterProgressionExporter
             StartEpisodeId = chapter.StartEpisode?.EpisodeId ?? string.Empty,
             // 순서는 챕터에 적힌 순서 그대로다.
             Stats = chapter.Stats.Select(Stat).ToList(),
-            Nodes = chapter.Episodes.Select(episode => Node(chapter, episode, via)).ToList()
+            Nodes = chapter.Episodes.Select(episode => Node(chapter, episode)).ToList()
         };
 
         return ChapterExportBytes.Normalize(JsonSerializer.Serialize(payload, Options));
@@ -233,8 +228,7 @@ public static class ChapterProgressionExporter
     internal static string DialogueEntryIdOf(ChapterEpisode episode) =>
         YarnNaming.StoryNodeTitleOf(episode.EpisodeId);
 
-    private static NodeJson Node(
-        ChapterGraphModel chapter, ChapterEpisode episode, ChapterBoard via) => new()
+    private static NodeJson Node(ChapterGraphModel chapter, ChapterEpisode episode) => new()
     {
         EpisodeId = episode.EpisodeId,
         // 끝 카드의 "마지막 에피소드" 줄이다. 비면 에피소드 이름(EpisodeId) — 빈 줄보다 낫다.

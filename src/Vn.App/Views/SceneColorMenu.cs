@@ -60,11 +60,13 @@ internal static class SceneColorMenu
     /// <summary>RGB를 장면 색 값으로(<see cref="SceneColors.Custom"/>).</summary>
     internal static int ColorOf(WriterRgb rgb) => SceneColors.Custom((rgb.R << 16) | (rgb.G << 8) | rgb.B);
 
-    /// <summary>이 프로젝트의 장면들이 RGB로 고른 색(챕터 · 적힌 차례).</summary>
+    /// <summary>프로젝트의 장면, 그룹, 메모와 지시에 쓴 RGB.</summary>
     internal static IEnumerable<WriterRgb> UsedInProject(StoryProject project) =>
         project.Chapters
             .SelectMany(chapter => chapter.SceneNotes)
             .Select(note => note.Color)
+            .Concat(project.Files.SelectMany(file => file.BoardItems.Select(item => item.AccentColor)
+                .Concat(file.NotePins.Select(pin => pin.AccentColor))))
             .OfType<int>()
             .Where(SceneColors.IsCustom)
             .Select(RgbOf)
@@ -133,6 +135,19 @@ internal static class SceneColorMenu
             });
         }
 
+        Remember(color);
+        string? name = color is int slot ? NameOf(slot) : null;
+        session.SetStatus((scenes.Count, name) switch
+        {
+            (1, null) => string.Format(Ui.SceneColor_BackToAuto, scenes[0].Name),
+            (1, { } picked) => string.Format(Ui.SceneColor_Set, scenes[0].Name, picked, Josa.으로(picked)),
+            (_, null) => Plural.Format(Ui.SceneColor_ManyBackToAuto, scenes.Count),
+            (_, { } picked) => Plural.Format(Ui.SceneColor_SetMany, scenes.Count, picked, Josa.으로(picked))
+        });
+    }
+
+    internal static void Remember(int? color)
+    {
         // RGB로 고른 색은 최근 고른 색의 맨 앞으로 — 색 차림의 「이 프로젝트에 쓴 색」 맨 앞에 선다.
         if (color is int custom && SceneColors.IsCustom(custom))
         {
@@ -145,14 +160,5 @@ internal static class SceneColorMenu
                 Recent.RemoveAt(Recent.Count - 1);
             }
         }
-
-        string? name = color is int slot ? NameOf(slot) : null;
-        session.SetStatus((scenes.Count, name) switch
-        {
-            (1, null) => string.Format(Ui.SceneColor_BackToAuto, scenes[0].Name),
-            (1, { } picked) => string.Format(Ui.SceneColor_Set, scenes[0].Name, picked, Josa.으로(picked)),
-            (_, null) => Plural.Format(Ui.SceneColor_ManyBackToAuto, scenes.Count),
-            (_, { } picked) => Plural.Format(Ui.SceneColor_SetMany, scenes.Count, picked, Josa.으로(picked))
-        });
     }
 }

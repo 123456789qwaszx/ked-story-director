@@ -326,8 +326,7 @@ public sealed partial class ProjectEditor
 
     /// <summary>
     /// 장면 항목 하나를 고친다 — <paramref name="text"/>가 null이면 글을, <paramref name="setName"/>이 거짓이면 이름을,
-    /// <paramref name="setColor"/>가 거짓이면 색을 그대로 둔다. 모두 비면 항목을 지운다. 글자라 <c>NodeMetadata</c>로 알린다 — 인스펙터를 다시 세우면
-    /// 쓰던 칸이 사라진다.
+    /// <paramref name="setColor"/>가 거짓이면 색을 그대로 둔다. 모두 비면 항목을 지운다. 메모 본문은 이름·색과 구분해 알린다.
     /// </summary>
     private void UpdateSceneEntry(
         string chapterId, string sceneId, string? text, string? name, bool setName, int? color = null, bool setColor = false)
@@ -357,7 +356,7 @@ public sealed partial class ProjectEditor
             return;
         }
 
-        Mutate(ProjectChangeKind.NodeMetadata, () =>
+        Mutate(setName || setColor ? ProjectChangeKind.NodeMetadata : ProjectChangeKind.SceneMemo, () =>
         {
             if (ChapterSceneNotes.IsBlank(wanted))
             {

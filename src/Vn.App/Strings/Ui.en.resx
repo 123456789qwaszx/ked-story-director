@@ -1763,9 +1763,6 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
   <data name="Side_Starts" xml:space="preserve">
     <value>{0}~{1} · starts {2}</value>
   </data>
-  <data name="Side_Summary" xml:space="preserve">
-    <value>Summary</value>
-  </data>
   <data name="Side_DeletedSceneEpisodesBranchCards" xml:space="preserve">
     <value>Deleted scene “{0}” — {1:episode|episodes}, {2:branch card|branch cards}. Undo (Ctrl+Z) brings it back.</value>
   </data>
@@ -2941,9 +2938,6 @@ Chapters · scenes · episodes are added, deleted and edited in the [Script] tab
   <data name="Structure_CreateAndEditThemHere" xml:space="preserve">
     <value>Create and edit them here. There are two types — Number (integer) (a value that goes up and down, like affection or score: initial · min · max) and On/Off (a value switched on or off, like did · didn't: initial only). A stat is called by one key — condition expressions and the text on the game screen (the game decides it by key) both use this key. Dialogue doesn't read stats. The key is the statKey that goes into Yarn as is, so write it in English — start with a letter and use only letters · digits · _ (e.g. courage · met_harin). Hangul · spaces · symbols aren't accepted. Add one by typing a key in the box below the table and pressing [＋ Add] (or Enter); edit the key in the row's key box. ⚠ The key is the name stored in saves, so changing it returns that stat to its initial value in playthroughs already saved. [✕] shows where it's used, if anywhere, and asks once more.</value>
   </data>
-  <data name="Structure_CopiesWholeListBelowTo" xml:space="preserve">
-    <value>Copies the whole list below to the clipboard. If you only need one line, you can select it by dragging.</value>
-  </data>
   <data name="App_LogCreateMainWindow" xml:space="preserve">
     <value>Creating the main window</value>
   </data>
@@ -3316,4 +3310,5 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Notes_NewGroup" xml:space="preserve"><value>Group {0}</value></data>
   <data name="Notes_More" xml:space="preserve"><value>Memo settings</value></data>
   <data name="Notes_DeleteMemo" xml:space="preserve"><value>Delete memo</value></data>
+  <data name="Board_DeleteSceneMemoTip" xml:space="preserve"><value>Deletes only the selected scene note. Undo restores it.</value></data>
 </root>

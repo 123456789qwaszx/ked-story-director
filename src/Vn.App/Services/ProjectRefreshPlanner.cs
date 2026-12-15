@@ -43,6 +43,12 @@ internal static class ProjectRefreshPlanner
 
         return kind switch
         {
+            ProjectChangeKind.BoardItems => new ProjectRefreshPlan(
+                RebuildGraph: false,
+                RefreshGraphPositions: false,
+                RebuildInspector: false,
+                RefreshBoardItems: true),
+
             ProjectChangeKind.Layout => new ProjectRefreshPlan(
                 RebuildGraph: false,
                 RefreshGraphPositions: true,
@@ -66,9 +72,9 @@ internal static class ProjectRefreshPlanner
                 RefreshGraphPositions: false,
                 RebuildInspector: false),
 
-            // 에피소드 지시 — 장면 이름표와 판에 표시한 원문만 다시 그린다(테두리 · 이름표 — 카드 · 철도는 그대로).
+            // 장면 메모와 에피소드 지시 — 장면 이름표와 판에 표시한 원문만 다시 그린다(테두리 · 이름표 — 카드 · 철도는 그대로).
             // 장면 메모 공간은 제가 고친 것을 제자리에서 고쳐 두었다(usability UX7 · ⛔ NodeMetadata — 판을 통째로 다시 지었다).
-            ProjectChangeKind.EpisodeNote => new ProjectRefreshPlan(
+            ProjectChangeKind.EpisodeNote or ProjectChangeKind.SceneMemo => new ProjectRefreshPlan(
                 RebuildGraph: false,
                 RefreshGraphPositions: false,
                 RebuildInspector: false,
@@ -138,4 +144,5 @@ internal readonly record struct ProjectRefreshPlan(
     bool RefreshCardTitle = false,
     bool RedrawChoices = false,
     bool RefreshBranchConditions = false,
-    bool RefreshWriterMarks = false);
+    bool RefreshWriterMarks = false,
+    bool RefreshBoardItems = false);

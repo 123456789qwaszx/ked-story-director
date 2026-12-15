@@ -31,65 +31,6 @@ public partial class MainWindow
         Heading(Ui.SceneColor_Menu);
 
         var row = new WrapPanel { Orientation = Orientation.Horizontal, Tag = SceneColorRowTag };
-        var buttons = new List<(int? Color, Button Button)>();
-
-        void Ring(int? picked)
-        {
-            foreach ((int? color, Button button) in buttons)
-            {
-                button.BorderBrush = color == picked ? Skin.Selection.Brush() : Brushes.Transparent;
-            }
-        }
-
-        Button Make(int? color)
-        {
-            Control content = color is int slot
-                ? SceneColorMenu.Dot(slot, 14)
-                : new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 4,
-                    Children =
-                    {
-                        SceneColorMenu.Dot(shown, 8),
-                        new TextBlock { Text = Ui.SceneColor_Auto, FontSize = Skin.Font(10), VerticalAlignment = VerticalAlignment.Center }
-                    }
-                };
-
-            var button = new Button
-            {
-                Content = content,
-                Padding = new Thickness(color is null ? 8 : 5, 4),
-                Margin = new Thickness(0, 0, 4, 4),
-                MinHeight = 0,
-                BorderThickness = new Thickness(2),
-                Background = Brushes.Transparent,
-                Tag = SceneColorMenu.ItemTag + (color switch
-                {
-                    null => "auto",
-                    int customColor when SceneColors.IsCustom(customColor) => "custom",
-                    int number => number.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                })
-            };
-            ToolTip.SetTip(button, color is int tipped ? SceneColorMenu.NameOf(tipped) : string.Format(Ui.SceneColor_AutoNow, SceneColorMenu.NameOf(shown)));
-            button.Click += (_, _) => UiGuard.Run(_session, Ui.SceneColor_Menu, () =>
-            {
-                SceneColorMenu.Apply(_session, [(chapterId, sceneId, name)], color);
-                Ring(color);
-            });
-
-            buttons.Add((color, button));
-            return button;
-        }
-
-        row.Children.Add(Make(null));
-
-        for (int color = 1; color <= SceneColors.Count; color++)
-        {
-            row.Children.Add(Make(color));
-        }
-
-        // 「직접 고르기 (RGB)…」 — 색 차림(정해 둔 색 · 이 프로젝트에 쓴 색 · RGB). 직접 고르기는 그 장면의 지금 색에서 시작한다.
         var rgbButton = new Button
         {
             Content = new TextBlock { Text = Ui.SceneColor_ChooseRgb, FontSize = Skin.Font(10), VerticalAlignment = VerticalAlignment.Center },
@@ -97,43 +38,31 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 4, 4),
             MinHeight = 0,
             BorderThickness = new Thickness(2),
-            Background = Brushes.Transparent,
-            Tag = SceneColorMenu.ItemTag + "rgb"
+            Background = Brushes.Transparent
         };
         ToolTip.SetTip(rgbButton, Ui.SceneColor_ChooseRgbTip);
-        row.Children.Add(rgbButton);
-
-        // RGB로 고른 색의 단추 — 하나, 지금 고른 RGB(다섯 색 뒤 · 「직접 고르기」 앞). 다른 RGB를 고르면 갈아 끼운다.
-        Button? custom = null;
-
-        void ShowCustom(int? color)
+        var palette = new InspectorColorRow(row, SceneColorMenu.ItemTag, 4, rgbButton);
+        void Apply(int? color, bool keepCustom) => UiGuard.Run(_session, Ui.SceneColor_Menu, () =>
         {
-            if (custom is not null)
+            SceneColorMenu.Apply(_session, [(chapterId, sceneId, name)], color);
+            palette.Refresh(color, keepCustom);
+        });
+
+        var auto = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            Children =
             {
-                row.Children.Remove(custom);
-                buttons.RemoveAll(item => ReferenceEquals(item.Button, custom));
-                custom = null;
+                SceneColorMenu.Dot(shown, 8),
+                new TextBlock { Text = Ui.SceneColor_Auto, FontSize = Skin.Font(10), VerticalAlignment = VerticalAlignment.Center }
             }
-
-            if (color is int rgb && SceneColors.IsCustom(rgb))
-            {
-                custom = Make(rgb);
-                row.Children.Insert(row.Children.IndexOf(rgbButton), custom);
-            }
-        }
-
-        rgbButton.Flyout = SceneColorMenu.Chooser(
-            _session,
-            () => SceneColorMenu.ColorNow(_session, chapterId, sceneId),
-            color => UiGuard.Run(_session, Ui.SceneColor_Menu, () =>
-            {
-                SceneColorMenu.Apply(_session, [(chapterId, sceneId, name)], color);
-                ShowCustom(color);
-                Ring(color);
-            }));
-
-        ShowCustom(chosen);
-        Ring(chosen);
+        };
+        palette.AddPreset("auto", auto, string.Format(Ui.SceneColor_AutoNow, SceneColorMenu.NameOf(shown)),
+            () => true, () => Apply(null, keepCustom: true), padding: 8);
+        // 팔레트 칸을 눌러도 앞서 고른 RGB 단추는 남긴다. 색 차림에서 자동을 누르면 걷는다.
+        palette.Picked += (color, fromChooser) => Apply(color, keepCustom: !fromChooser);
+        palette.AddPalette(_session, () => SceneColorMenu.ColorNow(_session, chapterId, sceneId), chosen);
         _sheet.Children.Add(row);
     }
 }

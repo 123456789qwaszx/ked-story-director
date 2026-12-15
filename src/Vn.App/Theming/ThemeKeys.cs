@@ -83,32 +83,6 @@ internal sealed record ThemeKey(string Name, ThemeValueKind Kind, ThemeKeyGroup 
 /// </summary>
 internal static class ThemeKeys
 {
-    /// <summary>묶음의 이름 — 화면 언어로.</summary>
-    public static string GroupName(ThemeKeyGroup group) => (group, Services.UiLanguage.Current == Services.UiLanguage.English) switch
-    {
-        (ThemeKeyGroup.Favorites, false) => "자주 바꾸는 것",
-        (ThemeKeyGroup.Favorites, true) => "Most often changed",
-        (ThemeKeyGroup.Window, false) => "창 · 위 띠 · 글꼴",
-        (ThemeKeyGroup.Window, true) => "Window, top bar and fonts",
-        (ThemeKeyGroup.Controls, false) => "단추 · 탭 · 글 칸",
-        (ThemeKeyGroup.Controls, true) => "Buttons, tabs and text boxes",
-        (ThemeKeyGroup.Board, false) => "[대본] 판 — 바탕 · 테두리 · 이름표",
-        (ThemeKeyGroup.Board, true) => "[Script] board — background, frames and labels",
-        (ThemeKeyGroup.Cards, false) => "[대본] 카드",
-        (ThemeKeyGroup.Cards, true) => "[Script] cards",
-        (ThemeKeyGroup.Choices, false) => "선택지 · 길",
-        (ThemeKeyGroup.Choices, true) => "Choices and paths",
-        (ThemeKeyGroup.Structure, false) => "[구성] 판",
-        (ThemeKeyGroup.Structure, true) => "[Structure] board",
-        (ThemeKeyGroup.Status, false) => "상태 색 — 고름 · 오류 · 경고",
-        (ThemeKeyGroup.Status, true) => "Status colours — selection, errors, warnings",
-        (ThemeKeyGroup.Other, false) => "그 밖의 색",
-        (ThemeKeyGroup.Other, true) => "Other colours",
-        (ThemeKeyGroup.Shapes, false) => "모양 · 크기",
-        (ThemeKeyGroup.Shapes, true) => "Shapes and sizes",
-        _ => group.ToString()
-    };
-
     /// <summary>모든 이름 — 묶음 차례, 묶음 안에서는 적은 차례.</summary>
     public static IReadOnlyList<ThemeKey> All { get; } =
     [

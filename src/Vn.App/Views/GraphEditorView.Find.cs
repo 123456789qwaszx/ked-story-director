@@ -36,9 +36,6 @@ public partial class GraphEditorView
     /// <summary>지금 찾은 것들 — 시험이 본다.</summary>
     internal IReadOnlyList<FindHit> FindHits => _findHits;
 
-    /// <summary>지금 가 있는 찾은 것의 차례(0부터) — 없으면 -1.</summary>
-    internal int FindIndex => _findIndex;
-
     private void WireFind()
     {
         FindBox.TextChanged += (_, _) => UiGuard.Run(_session, Ui.Main_Find, () => RunFind(fresh: true));

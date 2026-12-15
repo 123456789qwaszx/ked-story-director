@@ -135,6 +135,17 @@ public sealed class SceneColorPickTests : IDisposable
         Assert.Equal(Skin.Selection, ((ISolidColorBrush)custom.BorderBrush!).Color);
         Assert.Equal(row.Children.IndexOf(rgb) - 1, row.Children.IndexOf(custom));
 
+        // 팔레트와 자동을 오가도 원래의 RGB 단추를 그대로 다시 누를 수 있다.
+        foreach (string key in new[] { "2", "auto" })
+        {
+            Click(row.Children.OfType<Button>().Single(b => Equals(b.Tag, SceneColorMenu.ItemTag + key)));
+            Assert.Contains(custom, row.Children);
+            Assert.Equal(Colors.Transparent, ((ISolidColorBrush)custom.BorderBrush!).Color);
+            Click(custom);
+            Assert.Contains(custom, row.Children);
+            Assert.Equal(blue, Chosen(session, "hall"));
+        }
+
         // 다시 열면 — 직접 고르기는 그 색에서, 「이 프로젝트에 쓴 색」의 맨 앞이 그 색이다.
         rgb.Flyout!.ShowAt(rgb);
         Dispatcher.UIThread.RunJobs();
@@ -145,6 +156,7 @@ public sealed class SceneColorPickTests : IDisposable
         // 「자동」은 고른 색을 걷는다.
         Click(chooser.Content.GetLogicalDescendants().OfType<Button>().Single(button => Equals(button.Content, Ui.SceneColor_Auto)));
         Assert.Null(Chosen(session, "hall"));
+        Assert.DoesNotContain(custom, row.Children);
 
         window.Close();
     });

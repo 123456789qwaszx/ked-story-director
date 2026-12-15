@@ -180,7 +180,7 @@ public static class ConditionFlowResolver
                 precedingDepth);
         }
 
-        IReadOnlyList<ConditionBranch> branches = Complete(node, builders);
+        IReadOnlyList<ConditionBranch> branches = Complete(builders);
         var byOpenLine = branches.ToDictionary(branch => branch.OpenLineId, StringComparer.Ordinal);
 
         var lines = new List<ResolvedLine>(script.Lines.Count);
@@ -279,9 +279,7 @@ public static class ConditionFlowResolver
             : BranchAnchor.ForLine(root, taken);
     }
 
-    private static IReadOnlyList<ConditionBranch> Complete(
-        DialogueNode node,
-        List<BranchBuilder> builders)
+    private static IReadOnlyList<ConditionBranch> Complete(List<BranchBuilder> builders)
     {
         var branches = new List<ConditionBranch>(builders.Count);
 

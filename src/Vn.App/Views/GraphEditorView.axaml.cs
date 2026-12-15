@@ -956,7 +956,10 @@ public partial class GraphEditorView : UserControl
         Chapter,
         Scene,
         Episode,
-        BranchCard
+        BranchCard,
+        Frame,
+        SceneMemo,
+        EpisodeDirection
     }
 
     /// <summary>
@@ -981,12 +984,22 @@ public partial class GraphEditorView : UserControl
         }
     }
 
-    /// <summary>고른 카드가 먼저다(에피소드 · 분기 카드), 없으면 요약이 선 챕터 · 장면 — 그것이 아직 있을 때만.</summary>
-    private DeleteTarget TargetToDelete()
+    // 메모를 고를 때 인스펙터에는 장면도 함께 뜬다. 보드 선택이 있으면 장면으로 넘어가지 않는다.
+    private DeleteTarget TargetToDelete(out Part? selected)
     {
-        if (_session is null || _pickedItems.Count > 0)
+        selected = null;
+        if (_session is null) return DeleteTarget.None;
+        if (_pickedItems.Count > 0)
         {
-            return DeleteTarget.None;
+            if (_pickedItems.Count != 1 || _multiSelected.Count != 0) return DeleteTarget.None;
+            selected = ShownItems().FirstOrDefault(part => _pickedItems.Contains(part.Id));
+            return selected switch
+            {
+                { Pin.Target.Scope: NoteScope.Scene } => DeleteTarget.SceneMemo,
+                { Pin.Target.Scope: NoteScope.Episode } => DeleteTarget.EpisodeDirection,
+                { Item.Kind: BoardItemKind.Frame } => DeleteTarget.Frame,
+                _ => DeleteTarget.None
+            };
         }
 
         if (_session.SelectedNode is DialogueNode card)
@@ -1025,7 +1038,7 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        DeleteTarget target = TargetToDelete();
+        DeleteTarget target = TargetToDelete(out _);
         string? kept = KeptReason(target);
 
         // 챕터의 마지막 에피소드 · 장면이면 꺼진 「삭제 불가」 — 툴팁이 까닭을 말한다(2026-11-18 소유자 · ChapterMinimum). ⛔ 처음에는 「에피소드 삭제」 ·
@@ -1037,6 +1050,9 @@ public partial class GraphEditorView : UserControl
             DeleteTarget.Scene => Ui.Board_DeleteScene,
             DeleteTarget.Episode => Ui.Board_DeleteEpisode,
             DeleteTarget.BranchCard => Ui.Board_DeleteBranchCard,
+            DeleteTarget.Frame => string.Format(Ui.Author_Remove, Ui.Author_Frame),
+            DeleteTarget.SceneMemo => string.Format(Ui.Author_Remove, Ui.Notes_SceneNote),
+            DeleteTarget.EpisodeDirection => string.Format(Ui.Author_Remove, Ui.Notes_EpisodeDirection),
             _ => Ui.Board_Delete
         };
         ToolTip.SetTip(DeleteButton, kept ?? target switch
@@ -1045,6 +1061,9 @@ public partial class GraphEditorView : UserControl
             DeleteTarget.Scene => Ui.Board_DeletesSelectedSceneSEpisodes,
             DeleteTarget.Episode => Ui.Board_DeletesSelectedEpisodeAlongWith,
             DeleteTarget.BranchCard => Ui.Board_DeletesBranchCardBranchPoints,
+            DeleteTarget.Frame => Ui.Author_RemoveFrame,
+            DeleteTarget.SceneMemo => Ui.Board_DeleteSceneMemoTip,
+            DeleteTarget.EpisodeDirection => Ui.Notes_DeletesThisEpisodeSDirection,
             _ => Ui.Board_SelectChapterSceneEpisodeIn
         });
     }
@@ -1195,6 +1214,7 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
+        var cards = _cards.ToDictionary(card => card.NodeId, StringComparer.Ordinal);
         // 펼친 판의 카드와 그 판 안의 접은 장면 상자(2026-10-30)를 함께 감싼다 — 장면을 다 접어도 챕터 박스는 선다.
         foreach (IGrouping<string, GraphItemProjection> group in _projection.Items
                      .Where(item => item is ExpandedNodeProjection or CollapsedSceneProjection)
@@ -1206,7 +1226,7 @@ public partial class GraphEditorView : UserControl
             {
                 Rect? rect = item switch
                 {
-                    ExpandedNodeProjection node when FindCard(node.NodeId) is { } card => FrameRectOf(node, card),
+                    ExpandedNodeProjection node when cards.TryGetValue(node.NodeId, out var card) => FrameRectOf(node, card),
                     CollapsedSceneProjection scene when FindSceneProxy(scene.FileId, scene.SceneId) is { } proxy =>
                         ProxyRect(proxy),
                     _ => null
@@ -1263,7 +1283,7 @@ public partial class GraphEditorView : UserControl
             // 접었다 — PDF 9장 "체크해제하면 표형태").
             string frameFileId = group.Key;
             List<string> chapterCards = group.OfType<ExpandedNodeProjection>()
-                .Where(node => FindCard(node.NodeId) is not null)
+                .Where(node => cards.ContainsKey(node.NodeId))
                 .Select(node => node.NodeId)
                 .ToList();
             label.PointerPressed += (_, args) => OnFrameLabelPressed(
@@ -1280,7 +1300,7 @@ public partial class GraphEditorView : UserControl
 
             // 챕터 안에 장면을 한 겹 더 (R6 S-3b) — 챕터 프레임 <b>뒤에</b> 더해야 그 위에
             // 깔린다(아래 Insert가 목록 순서대로 넣는다).
-            DrawSceneFrames(group.Key, group.OfType<ExpandedNodeProjection>(), area);
+            DrawSceneFrames(group.Key, group.OfType<ExpandedNodeProjection>(), area, cards);
         }
 
         // 접힌 판(챕터)의 표에도 펼쳤을 때와 같은 챕터 이름표 — 표의 위 바깥에 선다(<see cref="FoldedChapterLabel"/>).
@@ -1345,7 +1365,9 @@ public partial class GraphEditorView : UserControl
     /// 그 장면을 고른다 — 자리를 <see cref="_sceneAreas"/>에 적어 두고 범위 선택이 아무것도 못 잡았을 때 찾는다(2026-11-17).
     /// </summary>
     /// <param name="chapterArea">그 챕터의 테두리(판 자리) — 장면 이름표는 이 안에 선다(<see cref="PlaceFrameLabels"/>).</param>
-    private void DrawSceneFrames(string fileId, IEnumerable<ExpandedNodeProjection> nodes, Rect chapterArea)
+    /// <param name="cards">이번에 테두리를 그릴 때 한 번만 만든 카드 색인.</param>
+    private void DrawSceneFrames(string fileId, IEnumerable<ExpandedNodeProjection> nodes, Rect chapterArea,
+        IReadOnlyDictionary<string, NodeCard> cards)
     {
         if (_session?.Project.Files.FirstOrDefault(file =>
                 string.Equals(file.Id, fileId, StringComparison.Ordinal)) is not { } board)
@@ -1371,29 +1393,25 @@ public partial class GraphEditorView : UserControl
             }
         }
 
-        List<ExpandedNodeProjection> all = nodes.ToList();
-
         // 분기 카드는 집(부르는 에피소드)의 장면에 든다 — 저장하지 않고 연결에서 읽는다(2026-11-17).
         var homeOf = ChapterBranchCards.HomesOf(_session.Project, chapter.ChapterId)
             .ToDictionary(home => home.Card.Id, home => home.EpisodeId, StringComparer.Ordinal);
 
-        string? SceneEpisodeOf(ExpandedNodeProjection node) =>
-            IsBranchCard(node.NodeId) ? homeOf.GetValueOrDefault(node.NodeId) : EpisodeOf(node);
+        // 장면마다 챕터의 모든 카드를 다시 훑지 않도록 한 번만 나눈다.
+        var byScene = nodes.ToLookup(node =>
+        {
+            string? episodeId = IsBranchCard(node.NodeId) ? homeOf.GetValueOrDefault(node.NodeId) : EpisodeOf(node);
+            return episodeId is null ? null : sceneOf.GetValueOrDefault(episodeId);
+        });
 
         foreach (ChapterScene scene in scenes)
         {
             Rect? bounds = null;
             var members = new List<string>();
 
-            foreach (ExpandedNodeProjection node in all)
+            foreach (ExpandedNodeProjection node in byScene[scene])
             {
-                if (SceneEpisodeOf(node) is not { } episodeId ||
-                    !sceneOf.TryGetValue(episodeId, out ChapterScene? owner) ||
-                    !ReferenceEquals(owner, scene) ||
-                    FindCard(node.NodeId) is not { } card)
-                {
-                    continue;
-                }
+                if (!cards.TryGetValue(node.NodeId, out var card)) continue;
 
                 Rect rect = FrameRectOf(node, card);
                 bounds = bounds is { } current ? current.Union(rect) : rect;
@@ -2376,28 +2394,38 @@ public partial class GraphEditorView : UserControl
     private static (double X, double Y) ArrivalJunction(Rect target) =>
         (target.X + target.Width / 2, target.Y - RailArrivalRise);
 
-    /// <summary>
-    /// 카드 아래로 레일(선택지 칩)이 차지하는 깊이 — 프레임이 카드만이 아니라 레일까지 감싸게 한다 (D3).
-    /// 에피소드 카드가 아니면(칩이 없으면) 0이다.
-    /// </summary>
-    private double RailDepthOf(string nodeId)
+    // 테두리에는 선택지 칸이 하나라도 보이는지만 필요하다. 현재 카드의 포트에서 확인한다.
+    // 칸 순서와 아직 잇지 않은 문구는 선택지를 그리거나 편집할 때 SlotsOf에서 처리한다.
+    private bool HasVisibleChoice(ExpandedNodeProjection node)
     {
-        // 칸은 한 줄이다(가로로 나란히 · 2026-11-26) — 칸의 수와 상관없이 깊이가 같다. 칸의 글자 크기 · 두 줄로 접힌 문구는 철도가 그을 때 잰 깊이로 든다.
-        if (ShownSlotsOf(nodeId).Count == 0)
+        bool hideEmpty = _session?.HiddenChoiceNodeIds.Contains(node.NodeId) == true;
+        foreach (var port in node.OutputPorts)
         {
-            return 0;
+            if (port.ChoicePort is { } choice && (!hideEmpty || !choice.IsEmpty)) return true;
         }
 
-        return Math.Max(RailFirstDrop + 20, _railReach.TryGetValue(nodeId, out (double Width, double Depth) reach) ? reach.Depth : 0);
+        return false;
     }
 
-    /// <summary>프레임이 감쌀 한 카드의 자리 — 카드와 그 아래 레일까지. 선택지 칸이 카드보다 오른쪽으로 뻗었으면 그 폭까지다(<see cref="_railReach"/>).</summary>
-    private Rect FrameRectOf(ExpandedNodeProjection node, NodeCard card) =>
-        new(
-            node.Position.X,
-            node.Position.Y,
-            Math.Max(card.Visual.Width, _railReach.TryGetValue(node.NodeId, out (double Width, double Depth) reach) ? reach.Width : 0),
-            CardHeightOf(card) + RailDepthOf(node.NodeId));
+    /// <summary>장면 테두리와 자동 배치에 쓰는 카드 크기. 아래로 또는 오른쪽으로 뻗은 선택지 칸까지 감싼다.</summary>
+    private Rect FrameRectOf(ExpandedNodeProjection node, NodeCard card)
+    {
+        var reach = _railReach.GetValueOrDefault(node.NodeId);
+        double depth = HasVisibleChoice(node) ? Math.Max(RailFirstDrop + 20, reach.Depth) : 0;
+        return new Rect(node.Position.X, node.Position.Y,
+            Math.Max(card.Visual.Width, reach.Width), CardHeightOf(card) + depth);
+    }
+
+    private IEnumerable<(string NodeId, Rect Bounds)> VisibleCardBounds()
+    {
+        if (_projection is null) yield break;
+        var cards = _cards.ToDictionary(card => card.NodeId, StringComparer.Ordinal);
+        foreach (var node in _projection.Items.OfType<ExpandedNodeProjection>())
+        {
+            if (cards.TryGetValue(node.NodeId, out var card))
+                yield return (node.NodeId, FrameRectOf(node, card));
+        }
+    }
 
     /// <summary>
     /// 도착 포트 (2026-08-15 소유자) — 들어오는 가지들이 도착 카드 앞의 접점 하나로 모인다.
@@ -3155,7 +3183,7 @@ public partial class GraphEditorView : UserControl
         if (_session?.Project.FindFileContainingNode(nodeId)?.NotePins.Any(pin =>
             pin.Target.Scope == NoteScope.Episode && pin.Target.Id == nodeId) == true)
         {
-            DrawBoardItems();
+            DrawBoardItems(reuse: true);
         }
 
         CardTitleRefreshCount++;
@@ -3530,19 +3558,22 @@ public partial class GraphEditorView : UserControl
     /// <summary>조건 표만 다시 단 번 — 시험이 본다.</summary>
     internal int BranchConditionRefreshCount { get; private set; }
 
-    /// <summary>
-    /// 챕터 · 장면 테두리와 이름표만 다시 긋는다 — 카드 · 철도는 그대로다(철도는 따라가기만 하고, 아무것도 움직이지 않았으니 다시 긋지 않는다).
-    /// 장면 이름표의 「메모」 표시가 에피소드 지시를 따른다(usability UX7).
-    /// </summary>
+    // 본문은 장면 이름표의 「메모」 표시에도 쓰인다. 표시만 고쳤을 때는 영역이 달라진 경우에만 테두리를 고친다.
     internal void RefreshSceneFrames()
     {
         SceneFrameDrawCount++;
-        DrawChapterFrames(followRails: true);
-        if (_session?.Project.Files.Any(file => file.NotePins.Count > 0) == true ||
-            _itemVisuals.Keys.Any(key => key.StartsWith("pin:", StringComparison.Ordinal)))
-        {
-            DrawBoardItems();
-        }
+        RefreshBoardItems(refreshLabels: true);
+    }
+
+    internal void RefreshBoardItems(bool refreshLabels = false)
+    {
+        bool boundsChanged = DrawBoardItems(reuse: true);
+        if (boundsChanged)
+            ApplyBoardSize();
+        if (boundsChanged || refreshLabels)
+            DrawChapterFrames(followRails: true);
+        if (boundsChanged)
+            RefreshMinimap();
     }
 
     /// <summary>테두리 · 이름표만 다시 그은 번 — 시험이 「판을 다시 짓지 않았다」를 본다.</summary>
@@ -3570,29 +3601,25 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        bool boardChanged = ApplyBoardSize();
+        ApplyBoardSize();
 
         // 끌기 · 크기 바꾸기를 적은 직후의 갱신은 철도를 통째로 긋지 않고 따라간다 — 움직이거나 크기가 바뀐 카드에 기대는 묶음만 다시 긋는다
         // (FollowRails). ⛔ 크기는 2026-11-19까지 통째로 그어 에피소드 160개에서 끌어 놓기 0.8초 · 「글에 맞춤」 0.5초였다(usability UX8).
         PlaceVisuals(_projection, followRails: _committingDrag || _committingResize);
 
         DrawBoardItems();
-        if (boardChanged)
-        {
-            RefreshMinimap();   // 미니맵 배율이 판 크기를 따른다
-        }
     }
 
     /// <summary>
-    /// 판 크기를 프로젝트에 맞춘다 — <see cref="StoryProject.Board"/>, 그려지는 카드가 그보다 바깥이면 그 카드까지(안전장치). 바뀌었으면 참.
+    /// 판 크기를 프로젝트에 맞춘다 — <see cref="StoryProject.Board"/>, 그려지는 카드가 그보다 바깥이면 그 카드까지(안전장치).
     /// 크기 바꾸기(<see cref="ProjectEditor.SetBoardSize"/>)는 자리 변경(Layout)이라 <see cref="RefreshPositions"/>로, 되돌리기는 다시 그리기로 온다 —
     /// 둘 다 여기를 지난다.
     /// </summary>
-    private bool ApplyBoardSize()
+    private void ApplyBoardSize()
     {
         if (_session is null)
         {
-            return false;
+            return;
         }
 
         double width = _session.Project.Board.Width;
@@ -3613,14 +3640,13 @@ public partial class GraphEditorView : UserControl
 
         if (width == _boardWidth && height == _boardHeight)
         {
-            return false;
+            return;
         }
 
         _boardWidth = width;
         _boardHeight = height;
         GraphCanvas.Width = width;
         GraphCanvas.Height = height;
-        return true;
     }
 
     /// <summary>지금 선 카드들의 크기가 프로젝트의 것과 다른가 — 폭과 글 칸 높이.</summary>
@@ -4870,7 +4896,7 @@ public partial class GraphEditorView : UserControl
     private bool IsBranchCard(string nodeId) =>
         _session?.Project.FindNode(nodeId) is DialogueNode { IsBranchCard: true };
 
-    private NodeCard BuildCard(ExpandedNodeProjection node)
+    private NodeCard BuildCard(ExpandedNodeProjection node, int? insertAt = null)
     {
         bool sceneRoot = _sceneRootNodeIds.Contains(node.NodeId);
         bool branchCard = IsBranchCard(node.NodeId);
@@ -5079,7 +5105,10 @@ public partial class GraphEditorView : UserControl
 
         Canvas.SetLeft(card, node.Position.X);
         Canvas.SetTop(card, node.Position.Y);
-        GraphCanvas.Children.Add(card);
+        if (insertAt is int layer)
+            GraphCanvas.Children.Insert(layer, card);
+        else
+            GraphCanvas.Children.Add(card);
 
         for (int index = 0; index < inCard.Count; index++)
         {
@@ -5142,7 +5171,7 @@ public partial class GraphEditorView : UserControl
     /// 보이는 글은 <see cref="WorkingDialoguePreview.ScenarioText"/>, 넣는 길은 <see cref="ApplyWriting"/>이다.
     ///
     /// ⚠ 칸 안의 손짓을 카드와 판이 가로채지 않는다 — 누르기는 TextBox가 받아 끝내므로 끌기가 시작되지
-    ///   않는다(<see cref="InWritingBox"/>). 휠은 칸 위에서도 판의 것이다(<see cref="WheelBelongsToBox"/> · 2026-11-25).
+    ///   않는다. 휠 동작은 <see cref="WheelBelongsToBox"/>에서 정한다.
     /// </summary>
     private TextBox BuildWritingBox(string nodeId)
     {
@@ -5956,10 +5985,6 @@ public partial class GraphEditorView : UserControl
         box.BorderBrush = Skin.Danger.Brush();
         ToolTip.SetTip(box, problem);
     }
-
-    /// <summary>이 누름 · 휠이 글 칸 안에서 났는가(선택지 문구 칸도 글 칸이다).</summary>
-    private static bool InWritingBox(object? source) =>
-        (source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not null;
 
     /// <summary>판을 다시 그리기 전, 초점이 있던 글 칸 — 노드 · 글 · 커서 · 칸 안의 스크롤 자리. 넣지 않은 글이면 <see cref="Dirty"/>다.</summary>
     private sealed record WritingFocus(string NodeId, string Text, int SelectionStart, int SelectionEnd, bool Dirty, Vector Scroll);
@@ -7707,12 +7732,7 @@ public partial class GraphEditorView : UserControl
     }
 
     /// <summary>
-    /// <b>이 휠이 판 위의 칸의 것인가</b> — <b>카드 글 칸은 휠을 먹지 않는다</b>(2026-11-25 소유자 — 「글 내부 스크롤을 쓰는 경우가 거의 없는데 비해서,
-    /// 종종 글을 쓰다가 확대를 하려고 … 글 내부 스크롤에 걸려서 확대 축소가 안 되니 불편 … 세로 글 맞춤 기능이 추가 됨에 따라서 글을 쓰는 와중이더라도
-    /// 드래그 혹은 터치패드 쪽에서도 확대 축소가 되도록」). 쓰는 중인 칸 · 고른 카드의 칸 위에서도 휠 · 트랙패드는 칸 밖과 같이 판의 것이다(배율, 「휠로
-    /// 판 옮기기」면 옮기기). 넘치는 글은 칸의 스크롤 막대를 끌거나 세로 글 맞춤을 켜서 본다. 카드 글 칸이 아닌 칸(적고 있는 선택지 문구 칸)은 초점을
-    /// 쥐었을 때만 칸의 것이다. ⛔ 2026-11-17 ~ 11-25에는 고른 카드의 글 칸 · 초점을 쥔 칸 위의 휠이 칸의 것이라(칸이 스크롤하고 판은 그대로) 쓰다가
-    /// 확대하려면 칸 밖으로 포인터를 옮겨야 했다. 그 전에는 모든 글 칸이 휠을 먹었다.
+    /// 카드 글 칸은 설정을 켜고 글이 넘칠 때, 나머지 글 칸은 초점을 가질 때만 휠을 받는다.
     /// </summary>
     private bool WheelBelongsToBox(object? source)
     {
@@ -8884,85 +8904,6 @@ public partial class GraphEditorView : UserControl
         !ReferenceEquals(visual, manager.Child);
 
     /// <summary>
-    /// 누른 자리(카드의 왼위)에 에피소드 카드를 세운다 — <paramref name="sceneId"/>의 장면에, 없으면 새 장면(「새 장면」)과 함께. 카드 · 장면 이름이 한 되돌리기
-    /// 칸이고(<see cref="AddEpisodeCard"/>와 같은 명령), 세운 카드를 고른다.
-    /// </summary>
-    private void AddEpisodeAt(string chapterId, string? sceneId, Point at)
-    {
-        if (_session?.Editor.FindChapter(chapterId) is not { } chapter ||
-            CreateEpisodeCard(chapterId, sceneId, ClampNodeX(at.X), ClampNodeY(at.Y)) is not { } made)
-        {
-            return;
-        }
-
-        _session.Select(made.Card.Id);
-        _session.SetStatus(made.SceneMade is not null
-            ? string.Format(Ui.Board_CreatedSceneAndAddedEpisode, NewNames.Scene)
-            : string.Format(Ui.Board_AddedEpisodeToSceneWhere, (ChapterSceneNotes.NameOf(chapter.SceneNotes, sceneId!) is { Length: > 0 } named ? named : sceneId)));
-    }
-
-    /// <summary>
-    /// 새 챕터의 첫 장면 · 첫 에피소드(2026-11-18 소유자 — 「새로운 챕터를 만들 때, 1개의 장면과 1개의 에피소드는 같이」) — 셸의 「챕터 추가」가 챕터와
-    /// 같은 되돌리기 칸 안에서 부른다. 카드는 판 우클릭이면 누른 자리, 아니면 판의 모든 카드 오른쪽(<see cref="NewChapterSpot"/>)에 선다.
-    /// </summary>
-    internal void AddFirstEpisode(string chapterId, Point? at)
-    {
-        // 누른 자리가 카드의 왼위다(2026-12-04 소유자 — 「우클릭 한 곳이 아니라 그것보다 조금 왼쪽에 생성되는 게 불편함」 · ⛔ 그 전에는 카드 폭의 반만큼
-        // 왼쪽 · 20 위에 섰다).
-        (double x, double y) = at is { } point
-            ? (ClampNodeX(point.X), ClampNodeY(point.Y))
-            : NewChapterSpot();
-
-        CreateEpisodeCard(chapterId, sceneId: null, x, y);
-    }
-
-    /// <summary>새 챕터의 첫 카드가 설 자리 — 판의 모든 카드 오른쪽, 맨 위 카드와 같은 높이. 챕터들은 한 판에 서므로 겹치지 않게 비켜 선다.</summary>
-    private (double X, double Y) NewChapterSpot()
-    {
-        List<DialogueNode> cards = _session!.Project.Files.SelectMany(file => file.Nodes).OfType<DialogueNode>().ToList();
-
-        if (cards.Count == 0)
-        {
-            return (ClampNodeX(NewChapterGap / 2), ClampNodeY(NewChapterGap / 2));
-        }
-
-        double right = cards.Max(card => card.Layout.X + (card.Layout.Width ?? CardWidth));
-        return (ClampNodeX(right + NewChapterGap), ClampNodeY(cards.Min(card => card.Layout.Y)));
-    }
-
-    /// <summary>새 챕터가 앞 챕터들의 카드에서 비켜 서는 거리 — 챕터 · 장면 테두리와 이름표가 들어가고도 남는다.</summary>
-    private const double NewChapterGap = 240;
-
-    /// <summary>
-    /// 그 자리에 에피소드 카드를 세운다 — <paramref name="sceneId"/>의 장면에, 없으면 새 장면(「새 장면」)과 함께. 카드 · 장면 이름이 한 되돌리기
-    /// 칸이다([＋ 에피소드]와 같은 명령). 고르지는 않는다 — 부른 쪽이 정한다.
-    /// </summary>
-    private (DialogueNode Card, string? SceneMade)? CreateEpisodeCard(string chapterId, string? sceneId, double x, double y)
-    {
-        if (_session?.Editor.FindChapter(chapterId) is not { } chapter ||
-            EpisodeNaming.BoardOf(_session.Project, chapterId) is not { } board)
-        {
-            return null;
-        }
-
-        string? sceneMade = null;
-        DialogueNode? created = null;
-
-        _session.Editor.Batch(() =>
-        {
-            string scene = sceneId ?? (sceneMade = NewNames.NextSceneId(chapter));
-            created = _session.Editor.AddDialogueNode(board.Id, scene, x, y, title: NewNames.Episode);
-
-            if (sceneMade is not null)
-            {
-                _session.Editor.SetSceneName(chapterId, sceneMade, NewNames.Scene);
-            }
-        });
-
-        return (created!, sceneMade);
-    }
-
-    /// <summary>
     /// 범위 선택을 놓았다. 작가 요소도 함께 골랐다면 배치용 무리로 둔다. 카드만 걸렸으면 끌기 시작한 자리에서 가장 가까운 카드를
     /// 고른다 — 함께 걸친 선은 고르지 않는다. 카드 없이 선만 걸렸으면 <b>놓은 자리(포인터)에서 가장 가까운 선 하나</b>를
     /// 고른다. 인스펙터는 고른 것을 보인다.
@@ -9086,41 +9027,6 @@ public partial class GraphEditorView : UserControl
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// 장면에 세울 새 카드의 자리 — 그 장면 테두리의 오른쪽 옆, 위를 맞춰. 다른 카드와 겹치면 아래로 비킨다. 테두리가 없으면
-    /// (접은 장면) null — 보고 있는 곳에 세운다.
-    /// </summary>
-    private (double X, double Y)? PlaceBesideScene(string fileId, string sceneId)
-    {
-        if (_sceneAreas.FirstOrDefault(item =>
-                string.Equals(item.FileId, fileId, StringComparison.Ordinal) &&
-                string.Equals(item.SceneId, sceneId, StringComparison.Ordinal)) is not { SceneId: not null } found)
-        {
-            return null;
-        }
-
-        // 테두리는 카드에서 SceneFramePad만큼 나와 있다 — 새 카드가 들어가면 테두리가 그만큼 넓어진다.
-        double x = found.Area.Right - SceneFramePad.Right + 40;
-        double y = found.Area.Y + SceneFramePad.Top;
-        List<Rect> taken = _cards
-            .Select(card => new Rect(Canvas.GetLeft(card.Visual), Canvas.GetTop(card.Visual), card.Visual.Width, CardHeightOf(card)))
-            .ToList();
-
-        for (int attempt = 0; attempt < 40; attempt++)
-        {
-            var wanted = new Rect(x - 20, y - 20, CardDefaults.Width + 40, CardDefaults.WritingHeight + 112);
-
-            if (!taken.Any(wanted.Intersects))
-            {
-                break;
-            }
-
-            y += 60;
-        }
-
-        return (ClampNodeX(x), ClampNodeY(y));
     }
 
     /// <summary>실행 선의 굵기 — 고른 선만 굵다.</summary>
@@ -9762,187 +9668,49 @@ public partial class GraphEditorView : UserControl
         }
     }
 
-    /// <summary>
-    /// <b>[＋ 에피소드]</b> — 에피소드는 늘 챕터와 장면에 속한다(2026-11-17 소유자 · scene-required E1).
-    /// 챕터는 지금 판(활성 판)의 챕터다 — 활성 판이 없으면(챕터가 하나도 없을 때) 단추가 꺼져 있다(<see cref="Rebuild"/>). 첫 챕터는 판
-    /// 한가운데 [＋ 첫 챕터 만들기]나 「챕터 추가」로 세운다(first-chapter F1).
-    /// 장면은 고른 장면(인스펙터에 장면 요약이 서 있다) → 고른 카드의 장면(분기 카드면 그 집의 장면) → <b>새 장면</b> 차례로 정한다(빈
-    /// 챕터도). 이미 있는 장면이면 그 장면 테두리 옆에(접은 장면이면 보고 있는 곳에), 새 장면이면 보고 있는 화면 가운데에 선다. 장면 ·
-    /// 카드가 되돌리기 한 칸이다.
-    /// ⛔ 2026-11-01~11-17에는 장면을 안 고르면 장면 없는 에피소드(「챕터 직속」)가 섰다. ⛔ 챕터가 없을 때 챕터 + 장면을 함께 세우던
-    /// 갈래(<see cref="TargetChapter"/>)는 남아 있지만 단추가 꺼져 있어 닿지 않는다.
-    /// </summary>
-    private void AddEpisodeCard()
+    private void DeleteSelected() => DeleteSelection(keyboard: false);
+
+    // Delete는 한 항목을 바로 지운다. 챕터·장면은 기존처럼 상단 단추에서만 확인 후 지운다.
+    internal bool DeleteSelectedCard() => DeleteSelection(keyboard: true);
+
+    private bool DeleteSelection(bool keyboard)
     {
-        if (_session is null)
-        {
-            return;
-        }
-
-        string? failure = null;
-        string? chapterMade = null;
-        string? sceneMade = null;
-        string? sceneName = null;
-        DialogueNode? created = null;
-
-        _session.Editor.Batch(() =>
-        {
-            if (TargetChapter(out failure, out chapterMade) is not { } chapter ||
-                EpisodeNaming.BoardOf(_session.Project, chapter.ChapterId) is not { } board)
-            {
-                return;
-            }
-
-            // 지금 보고 있는 곳에 만든다 (GB-4) — 큰 판에서 "만들었는데 안 보임"을 없앤다.
-            // 연속 생성은 계단으로 밀려 정확히 겹치지 않는다.
-            double stagger = (board.Nodes.Count % 5) * 26;
-            double x = ClampNodeX(
-                ((GraphScroll.Offset.X + (GraphScroll.Viewport.Width / 2)) / _zoom) - (CardDefaults.Width / 2) + stagger);
-            double y = ClampNodeY(
-                ((GraphScroll.Offset.Y + (GraphScroll.Viewport.Height / 2)) / _zoom) - 90 + stagger);
-
-            string sceneId;
-
-            if (SceneForNewCard(chapter, board) is { } existing)
-            {
-                sceneId = existing;
-
-                // 그 장면 테두리 옆에 선다 — 장면에 들어간 것이 보인다.
-                if (PlaceBesideScene(board.Id, sceneId) is { } beside)
-                {
-                    (x, y) = beside;
-                }
-            }
-            else
-            {
-                sceneId = sceneMade = NewNames.NextSceneId(chapter);
-            }
-
-            // 작가는 ID를 보지 않으므로 처음 제목을 붙인다(display-names N2).
-            created = _session.Editor.AddDialogueNode(board.Id, sceneId, x, y, title: NewNames.Episode);
-
-            if (sceneMade is not null)
-            {
-                _session.Editor.SetSceneName(chapter.ChapterId, sceneMade, NewNames.Scene);
-            }
-
-            sceneName = ChapterSceneNotes.NameOf(chapter.SceneNotes, sceneId) is { Length: > 0 } named ? named : sceneId;
-        });
-
-        if (created is null)
-        {
-            _session.SetStatus(failure ?? Ui.Board_CouldnTFindChapterTo);
-            return;
-        }
-
-        _session.Select(created.Id);
-        _session.SetStatus(
-            chapterMade is not null
-                ? string.Format(Ui.Board_CreatedChapterAndSceneAnd, NewNames.Chapter, NewNames.Scene)
-                : sceneMade is not null
-                    ? string.Format(Ui.Board_CreatedSceneAndAddedEpisode2, NewNames.Scene)
-                    : string.Format(Ui.Board_AddedEpisodeToScene, sceneName));
-    }
-
-    /// <summary>
-    /// 새 카드가 설 챕터 — 지금 판의 챕터, 아니면 첫 챕터. 챕터가 하나도 없으면 「새 챕터」를 세운다(<paramref name="chapterMade"/>).
-    /// </summary>
-    private ChapterDocument? TargetChapter(out string? failure, out string? chapterMade)
-    {
-        failure = null;
-        chapterMade = null;
-
-        if (_session!.ActiveFile is { } active)
-        {
-            return EpisodeNaming.ChapterOfBoard(_session.Project, active);
-        }
-
-        if (_session.Project.Chapters.FirstOrDefault() is { } first)
-        {
-            _session.SelectFile(_session.EnsureChapterBoard(first.ChapterId));
-            return first;
-        }
-
-        (string? chapterId, string? refused) = _session.CreateNamedChapter(NewNames.Chapter);
-        failure = refused;
-        chapterMade = chapterId;
-
-        return chapterId is null ? null : _session.Editor.FindChapter(chapterId);
-    }
-
-    /// <summary>
-    /// 이미 있는 장면 가운데 새 카드가 들 곳 — 고른 장면, 아니면 고른 카드의 장면(분기 카드면 그 집의 장면). 없으면 null(새 장면을 세운다).
-    /// </summary>
-    private string? SceneForNewCard(ChapterDocument chapter, StoryFile board)
-    {
-        if (NewNodeScene is { } target &&
-            string.Equals(target.ChapterId, chapter.ChapterId, StringComparison.Ordinal) &&
-            chapter.Episodes.Any(episode => string.Equals(episode.SceneId, target.SceneId, StringComparison.Ordinal)))
-        {
-            return target.SceneId;
-        }
-
-        if (_session!.SelectedNode is not DialogueNode selected ||
-            !board.Nodes.Contains(selected))
-        {
-            return null;
-        }
-
-        string? episodeId = selected.IsBranchCard
-            ? ChapterBranchCards.HomesOf(_session.Project, chapter.ChapterId)
-                .FirstOrDefault(home => home.Card.Id == selected.Id)?.EpisodeId
-            : EpisodeNaming.EpisodeFor(chapter, selected)?.EpisodeId;
-
-        return episodeId is null
-            ? null
-            : chapter.Episodes.FirstOrDefault(episode => string.Equals(episode.EpisodeId, episodeId, StringComparison.Ordinal))?.SceneId;
-    }
-
-    private void DeleteSelected()
-    {
-        if (_session is null)
-        {
-            return;
-        }
-
+        if (_session is null) return false;
         if (SeveralPicked)
         {
             _session.SetStatus(SeveralPickedReason);
-            return;
+            return true;
         }
 
-        DeleteTarget target = TargetToDelete();
-
-        // 단추는 그때 꺼져 있다 — 다시 그리기 전에 눌렸을 때를 위해 한 번 더 본다.
+        DeleteTarget target = TargetToDelete(out Part? selected);
         if (KeptReason(target) is { } kept)
         {
             _session.SetStatus(kept);
-            return;
+            return true;
         }
 
         switch (target)
         {
-            // 챕터 · 장면은 셸이 묻고 지운다 — 챕터 지우기(판 · 진행 JSON)와 장면 지우기는 셸의 일이다.
-            case DeleteTarget.Chapter or DeleteTarget.Scene:
+            case DeleteTarget.Frame or DeleteTarget.SceneMemo or DeleteTarget.EpisodeDirection:
+                RemoveBoardPart(selected!);
+                return true;
+            case DeleteTarget.Chapter or DeleteTarget.Scene when !keyboard:
                 RemoveRequested?.Invoke(_summaryPick!, DeleteButton);
-                return;
-
-            // 분기 카드는 에피소드가 아니다(2026-11-17) — 카드만 지운다. 부르던 분기점은 이어지지 않은 채 남는다. 되돌리기 한 번에 돌아온다.
+                return true;
             case DeleteTarget.BranchCard:
                 RemoveSelectedBranchCard();
-                return;
-
-            // ⭐ <b>판의 카드는 에피소드 아니면 분기 카드다</b> (R7 P-6 · 2026-11-17 분기 카드). 에피소드 카드를 지우는 것은 <b>에피소드를
-            //    지우는 일</b>이고, 하이어아키의 「에피소드 지우기」와 같은 길을 지나야 한다 — 2026-09-18까지는 카드만 걷어 <b>대본 없는 반쪽
-            //    에피소드</b>가 남았다(만들기는 합쳐 놓고 지우기는 안 합친 자리였다).
-            //
-            // ⚠ <b>여기서 묻는다.</b> 하이어아키의 「에피소드 지우기」는 이름이 이미 무엇을 지우는지 말하지만, 여기서 사람은 <b>카드를
-            //    지운다고 생각하고</b> 누른다 — 지워지는 것은 카드 하나가 아니라 에피소드와 그 간선이다.
+                return true;
             case DeleteTarget.Episode:
             {
                 DialogueNode card = (DialogueNode)_session.SelectedNode!;
                 ChapterDocument chapter = EpisodeNaming.ChapterOf(_session.Project, card);
                 string episodeId = EpisodeNaming.EpisodeIdOf(card);
+
+                if (keyboard)
+                {
+                    DeleteEpisodeOfCard(chapter.ChapterId, episodeId);
+                    return true;
+                }
 
                 DeleteConfirmButton = ConfirmFlyout.Show(
                     DeleteButton,
@@ -9951,51 +9719,35 @@ public partial class GraphEditorView : UserControl
                     Ui.Board_Delete,
                     () => DeleteEpisodeOfCard(chapter.ChapterId, episodeId),
                     closed: () => DeleteConfirmButton = null);
-                return;
-            }
-        }
-    }
-
-    /// <summary>
-    /// <b>Delete 키</b>(2026-11-18 소유자 — 「특정 에피소드를 누른 상태에서 DELETE를 누르면 그 에피소드가 지워지도록」) — 고른 카드를 <b>묻지 않고</b>
-    /// 지운다: 에피소드면 에피소드째(간선 · 픽스처 참조까지 — [삭제]의 「에피소드 삭제」와 같은 길), 분기 카드면 그 카드. 되돌리기 한 칸이고 상태줄이
-    /// 말한다. 챕터 · 장면은 하지 않는다 — 여럿이 함께 사라지는 일은 [삭제]로 한 번 확인한다.
-    /// </summary>
-    /// <returns>지웠으면 참 — 셸이 키를 처리한 것으로 적는다.</returns>
-    internal bool DeleteSelectedCard()
-    {
-        // 하이어아키에서 여러 줄을 골랐으면 Delete 키도 지우지 않는다 — 키는 받고 까닭을 말한다.
-        if (SeveralPicked && _session is not null)
-        {
-            _session.SetStatus(SeveralPickedReason);
-            return true;
-        }
-
-        DeleteTarget target = TargetToDelete();
-
-        // 챕터의 마지막 에피소드는 남는다 — 키는 받되 까닭을 말한다(2026-11-18 · ChapterMinimum).
-        if (KeptReason(target) is { } kept)
-        {
-            _session!.SetStatus(kept);
-            return true;
-        }
-
-        switch (target)
-        {
-            case DeleteTarget.BranchCard:
-                RemoveSelectedBranchCard();
-                return true;
-
-            case DeleteTarget.Episode:
-            {
-                DialogueNode card = (DialogueNode)_session!.SelectedNode!;
-                DeleteEpisodeOfCard(EpisodeNaming.ChapterOf(_session.Project, card).ChapterId, EpisodeNaming.EpisodeIdOf(card));
                 return true;
             }
-
             default:
                 return false;
         }
+    }
+
+    private void RemoveBoardPart(Part part)
+    {
+        // 상단 단추로 편집 중인 글을 지워도 실행 취소는 마지막 원문까지 복원한다.
+        ReleaseWritingFocus();
+        if (_session?.Project.FindFile(part.File.Id) != part.File) return;
+        var editor = _session.Editor;
+        if (part.Pin is { } pin)
+        {
+            if (ResolvePin(part.File, pin) is not { } view) return;
+            if (view.EpisodeId is { } episode)
+                editor.RemoveEpisodeNoteCard(part.File.Name, episode);
+            else
+                editor.DeleteSceneMemo(part.File.Name, pin.Target);
+        }
+        else
+        {
+            editor.RemoveBoardItem(part.File.Id, part.Id);
+        }
+
+        ClearItemSelection();
+        BoardItemPicked?.Invoke();
+        RefreshDeleteButton();
     }
 
     private void RemoveSelectedBranchCard()

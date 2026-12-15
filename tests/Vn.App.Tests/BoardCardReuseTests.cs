@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Path = System.IO.Path;
@@ -125,6 +126,102 @@ public sealed class BoardCardReuseTests : IDisposable
         Assert.True(busy.IsFocused);
         Assert.Equal(3, busy.SelectionStart);
 
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 장면과_챕터_추가시_기존_선택지와_메모를_유지하고_구성은_한번만_갱신한다(bool addChapter) => HeadlessUi.Run(() =>
+    {
+        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        var graph = window.FindControl<GraphEditorView>("Graph")!;
+        var structure = window.FindControl<ChapterGraphView>("ChapterGraph")!;
+        var tree = graph.HierarchyView;
+        var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+        var file = session.Project.Files[0];
+        session.Editor.AddEdge("ch01", "root", "a", optionLabel: "간다");
+        var group = session.Editor.AddBoardItem(file.Id, BoardItemKind.Frame, "그룹", "", BoardTone.Blue,
+            100, 100, 500, 300, [Card(session, "root")], "opening");
+        var target = new NoteTarget(NoteScope.Scene, "opening");
+        session.Editor.EditSceneMemo("ch01", target, "메모");
+        session.Editor.SetNotePin(file.Id, new NotePin(target, 2000, 90, 310, 140, BoardTone.Blue));
+        session.Select(null);
+        tree.Fold(StoryHierarchy.ProjectKey, false);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        graph.RefreshPositions();
+        Dispatcher.UIThread.RunJobs();
+
+        var frame = canvas.Children.OfType<Grid>().Single(g => g.Tag as string == group.Id);
+        var memo = canvas.Children.OfType<Grid>().Single(g => g.Tag as string == $"pin:{file.Id}:Scene:opening");
+        var otherRow = tree.RowButton(StoryHierarchy.ChapterKey("ch02"))!;
+        var oldCards = Cards(graph);
+        var rails = graph.RailVisuals.ToArray();
+        int drawings = graph.RailDrawCount;
+        int reloads = structure.ReloadCount;
+        var key = addChapter ? StoryHierarchy.ProjectKey : StoryHierarchy.ChapterKey("ch01");
+        var menu = ((IEnumerable<object>)tree.RowButton(key)!.ContextMenu!.ItemsSource!).OfType<MenuItem>()
+            .Single(item => (string?)item.Header == (addChapter ? "챕터 추가" : "장면 추가"));
+        menu.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(otherRow, tree.RowButton(StoryHierarchy.ChapterKey("ch02")));
+        Assert.Equal(reloads + 1, structure.ReloadCount);
+        Assert.Equal(drawings, graph.RailDrawCount);
+        Assert.Equal([("root", "간다")], graph.ArrivalsInto("a"));
+        Assert.All(rails, rail => Assert.Contains(rail, graph.RailVisuals));
+        Assert.All(oldCards, card => Assert.Contains(card, canvas.Children));
+        var added = Assert.Single(Cards(graph).Except(oldCards));
+        Assert.Contains(frame, canvas.Children);
+        Assert.True(canvas.Children.IndexOf(frame) < canvas.Children.IndexOf(added));
+        Assert.True(canvas.Children.IndexOf(added) < canvas.Children.IndexOf(memo));
+
+        if (addChapter)
+        {
+            Assert.True(Canvas.GetLeft(added) > Canvas.GetLeft(memo) + memo.Width);
+            var chapter = session.Project.Chapters.Single(c => c.ChapterId is not ("ch01" or "ch02"));
+            Same(graph, "챕터 추가");
+            window.FindControl<TabControl>("MainTabs")!.SelectedIndex = MainTab.Structure;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(chapter.ChapterId, structure.FindControl<TextBox>("ChapterIdBox")!.Text);
+            var first = Assert.Single(chapter.Episodes);
+            string name = session.ShowIds ? first.EpisodeId : first.ShownTitle;
+            Assert.Contains(structure.FindControl<Canvas>("GraphCanvas")!.GetVisualDescendants().OfType<TextBlock>(),
+                b => b.Tag as string == ChapterGraphView.CardNameTag && b.Text == name);
+        }
+        else
+        {
+            // 새 카드에 선택지를 달아도 전체를 다시 그리지 않는다.
+            var episode = EpisodeNaming.EpisodeIdOf(session.Project.FindDialogue((string)added.Tag!)!);
+            session.Editor.AddEdge("ch01", episode, "b", optionLabel: "이동");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(drawings, graph.RailDrawCount);
+            Assert.Equal([(episode, "이동")], graph.ArrivalsInto("b"));
+            Same(graph, "장면 추가 후 선택지 연결");
+        }
+
+        window.Close();
+    });
+
+    [Fact]
+    public void 저장_상태_표시는_되돌리기와_다시_실행과_저장을_따라간다() => HeadlessUi.Run(() =>
+    {
+        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        var dirty = window.FindControl<TextBlock>("DirtyText")!;
+        Assert.Equal("", dirty.Text);
+        session.Editor.UpdateEpisode("ch01", "a", title: "새 제목");
+        session.Select(Card(session, "a"));
+        Assert.False(string.IsNullOrEmpty(dirty.Text));
+        session.Editor.Undo();
+        Assert.Equal("", dirty.Text);
+        session.Editor.Redo();
+        Assert.False(string.IsNullOrEmpty(dirty.Text));
+        session.Save();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", dirty.Text);
         window.Close();
     });
 

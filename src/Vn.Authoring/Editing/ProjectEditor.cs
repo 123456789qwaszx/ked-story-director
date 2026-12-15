@@ -566,7 +566,7 @@ public sealed partial class ProjectEditor
             return;
         }
 
-        Mutate(ProjectChangeKind.Layout, () =>
+        Mutate(moves.Count == 0 ? ProjectChangeKind.BoardItems : ProjectChangeKind.Layout, () =>
         {
             if (board is not null && next is not null)
             {
@@ -1404,7 +1404,14 @@ public sealed partial class ProjectEditor
         // 덜 그려서 낡은 화면이 남는 것보다 한 번 더 그리는 편이 낫다. 노드가 섞여도 모른다(null) — 한 카드만 다시 지으면 다른 카드가 낡는다.
         if (_batchDepth > 0)
         {
-            _batchKind = _batchKind is null || _batchKind == kind ? kind : ProjectChangeKind.Structure;
+            // 카드와 메모를 함께 옮긴 묶음은 기존 좌표 갱신으로 둘 다 처리한다.
+            _batchKind = (_batchKind, kind) switch
+            {
+                (null, _) => kind,
+                (ProjectChangeKind.BoardItems, ProjectChangeKind.Layout) or
+                (ProjectChangeKind.Layout, ProjectChangeKind.BoardItems) => ProjectChangeKind.Layout,
+                _ => _batchKind == kind ? kind : ProjectChangeKind.Structure
+            };
             _batchNodeId = !_batchRaised ? nodeId : string.Equals(_batchNodeId, nodeId, StringComparison.Ordinal) ? nodeId : null;
             _batchRaised = true;
 

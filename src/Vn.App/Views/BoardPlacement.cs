@@ -31,6 +31,45 @@ internal static class BoardPlacement
         return new Vector(Axis(anchor.X, delta.X), Axis(anchor.Y, delta.Y));
     }
 
+    // 먼저 원래 열의 바로 아래에서 찾는다. 아래쪽이 막히면 가까운 열부터 본다.
+    internal static Point FreeCardSpot(Rect wanted, IEnumerable<Rect> occupied, Rect limits)
+    {
+        // 장애물 아래에는 새 장면 이름표가 들어갈 자리를 남긴다.
+        var gap = new Thickness(24, 24, 24, 64);
+        var boxes = occupied.Select(rect => rect.Inflate(gap)).OrderBy(rect => rect.Top).ToArray();
+
+        Point? Below(double x, double y)
+        {
+            if (x < limits.Left || x + wanted.Width > limits.Right) return null;
+            y = Math.Max(y, limits.Top);
+            foreach (var box in boxes)
+            {
+                if (box.Top >= y + wanted.Height) break;
+                if (box.Bottom > y && box.Right > x && box.Left < x + wanted.Width)
+                {
+                    y = box.Bottom;
+                }
+            }
+
+            return y + wanted.Height <= limits.Bottom ? new Point(x, y) : null;
+        }
+
+        if (Below(wanted.X, wanted.Y) is { } spot) return spot;
+
+        var columns = boxes.SelectMany(box => new[] { box.Right, box.Left - wanted.Width })
+            .Append(wanted.X).Append(limits.Left).Distinct().OrderBy(x => Math.Abs(x - wanted.X)).ToArray();
+        foreach (double y in new[] { wanted.Y, limits.Top })
+        {
+            foreach (double x in columns)
+            {
+                if (Below(x, y) is { } free) return free;
+            }
+        }
+
+        // 여백까지 들어가는 자리가 없으면 기존 자동 배치 결과를 보존한다.
+        return wanted.Position;
+    }
+
     internal static Point[] Plan(IReadOnlyList<Rect> boxes, Placement command)
     {
         var positions = boxes.Select(rect => rect.TopLeft).ToArray();

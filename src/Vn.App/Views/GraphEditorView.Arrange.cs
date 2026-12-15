@@ -188,24 +188,7 @@ public partial class GraphEditorView
     }
 
     /// <summary>판에 그려진 카드마다 차지하는 폭 · 높이 — 카드와 그 아래 선택지 칸까지(테두리가 감싸는 자리와 같다 · <see cref="FrameRectOf"/>).</summary>
-    private Dictionary<string, (double Width, double Height)> MeasuredFootprints()
-    {
-        var sizes = new Dictionary<string, (double Width, double Height)>(StringComparer.Ordinal);
-
-        if (_projection is null)
-        {
-            return sizes;
-        }
-
-        foreach (ExpandedNodeProjection node in _projection.Items.OfType<ExpandedNodeProjection>())
-        {
-            if (FindCard(node.NodeId) is { } card)
-            {
-                Avalonia.Rect rect = FrameRectOf(node, card);
-                sizes[node.NodeId] = (rect.Width, rect.Height);
-            }
-        }
-
-        return sizes;
-    }
+    private Dictionary<string, (double Width, double Height)> MeasuredFootprints() =>
+        VisibleCardBounds().ToDictionary(card => card.NodeId, card => (card.Bounds.Width, card.Bounds.Height),
+            StringComparer.Ordinal);
 }

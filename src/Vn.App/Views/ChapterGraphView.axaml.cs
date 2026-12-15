@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using Vn.App.Services;
 using Vn.App.Theming;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Editing;
 using Vn.Authoring.Text;
 using Vn.App.Strings;
 using Vn.Authoring.Strings;
@@ -65,7 +66,12 @@ public partial class ChapterGraphView : UserControl
     internal event Action<IReadOnlyList<ChapterEntry>>? EntriesReloaded;
 
     /// <summary>프로젝트를 다시 읽어 판을 다시 세운다. 셸이 챕터를 만들거나 지운 직후 부른다.</summary>
-    internal void Refresh() => Reload();
+    internal void Refresh()
+    {
+        // 챕터를 만들거나 지운 직후에는 셸이 최신 목록을 바로 쓴다. 예약된 읽기도 이 한 번으로 끝낸다.
+        _reloadQueued = false;
+        Reload();
+    }
 
     /// <summary>
     /// 판을 실제로 다시 만든 횟수. <see cref="ValidationComputeCount"/>와 같은 종류의 창이다 —
@@ -659,11 +665,11 @@ public partial class ChapterGraphView : UserControl
         _session = session;
         _reportScope = default;
         _centerSheet = true;   // 새 세션의 판 — 가운데에 놓는다
-        // 작가용 글 서식만 바뀐 것은 다시 읽지 않는다 — [구성]에 보이지 않고 내보내기에도 나가지 않는다(writer-formatting). 되돌리기 · 다시 실행은 프로젝트가
-        // 통째로 새것이라 다시 읽는다.
+        // 판 표시만 바뀌면 앞서 예약한 본문 내보내기는 그대로 두고 새 작업은 예약하지 않는다.
+        // 실행 취소와 다시 실행은 프로젝트 객체를 교체하므로 구성도 다시 읽는다.
         _sessionChanged = (_, args) =>
         {
-            if (args.Kind != Vn.Authoring.Editing.ProjectChangeKind.WriterMarks || args.FromHistory)
+            if (args.FromHistory || args.Kind is not (ProjectChangeKind.WriterMarks or ProjectChangeKind.BoardItems))
             {
                 QueueReload();
             }
@@ -695,7 +701,7 @@ public partial class ChapterGraphView : UserControl
     }
 
     /// <summary>세션 구독을 끊을 수 있도록 들고 있는다 — 람다를 바로 걸면 뗄 수가 없다.</summary>
-    private EventHandler<Vn.Authoring.Editing.ProjectChangedEventArgs>? _sessionChanged;
+    private EventHandler<ProjectChangedEventArgs>? _sessionChanged;
     private EventHandler? _hideEmptyChanged;
     private EventHandler? _showIdsChanged;
     private EventHandler? _speakersChanged;
@@ -777,6 +783,7 @@ public partial class ChapterGraphView : UserControl
 
         Dispatcher.UIThread.Post(() =>
         {
+            if (!_reloadQueued) return;
             _reloadQueued = false;
             Reload();
         });
@@ -3200,7 +3207,7 @@ public partial class ChapterGraphView : UserControl
         // 판의 왼쪽 · 위로도 끈다 — 놓으면 판이 그쪽으로 넓어진다(판은 가장 왼쪽 · 위 카드를 기준으로 감싼다 · DisplayPlacement). 끄는 동안 판 밖의
         // 카드는 바깥 위에 선다(usability UX25 · ⛔ 맨 왼쪽 · 맨 위 카드는 판 가장자리에서 막혀 판을 그쪽으로 넓힐 수 없었다).
         // 무리는 모양을 지킨 채 함께 민다.
-        if (_groupStart is { } group)
+        if (_groupStart is not null)
         {
             _groupDelta = new Vector(position.X - _groupGrab.X, position.Y - _groupGrab.Y);
             _dragMoved = true;

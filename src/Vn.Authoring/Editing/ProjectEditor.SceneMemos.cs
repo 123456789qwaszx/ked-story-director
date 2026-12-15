@@ -45,7 +45,7 @@ public sealed partial class ProjectEditor
         var updated = note.Additional[part] with { Text = text.Trim() };
         if (updated != note.Additional[part])
         {
-            Mutate(ProjectChangeKind.NodeMetadata, () => chapter.SceneNotes[index] = note with
+            Mutate(ProjectChangeKind.SceneMemo, () => chapter.SceneNotes[index] = note with
             {
                 Additional = note.Additional.SetItem(part, updated)
             });

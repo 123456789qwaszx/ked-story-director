@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
+using Vn.Authoring.Model;
 
 namespace Vn.App.Theming;
 
@@ -267,6 +268,15 @@ internal static class Skin
             4 => SceneTint4,
             5 => SceneTint5,
             _ => SceneTint1
+        };
+
+    internal static Color BoardAccent(BoardTone tone, int? color) => color is int picked
+        ? SceneMarkOf(picked)
+        : tone switch
+        {
+            BoardTone.Green => Success,
+            BoardTone.Amber => Warning,
+            _ => Accent
         };
 
     /// <summary>그 장면 색의 점(이름표 · 하이어아키 · [구성] 꼬리표 · 띠) — 팔레트 칸(1 ~ 5 · 밖이면 1)이나 RGB로 고른 색(<see cref="CustomSceneMark"/>).</summary>
