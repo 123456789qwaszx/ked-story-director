@@ -47,7 +47,10 @@ public static class ChapterAutoEdgeCheck
                 diagnostics.Add(new ChapterDiagnostic(
                     ChapterDiagnosticSeverity.Error, code, path, ChapterSheetNames.Edges,
                     null,
-                    message));
+                    message)
+                {
+                    Choice = (edge.FromEpisodeId, edge.ToEpisodeId, edge.OptionLabel?.Trim() ?? "")
+                });
 
             if (outgoing.GetValueOrDefault(edge.FromEpisodeId) != 1)
             {

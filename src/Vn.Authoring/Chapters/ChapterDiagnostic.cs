@@ -161,6 +161,11 @@ public sealed record ChapterDiagnostic(
     /// </summary>
     public string? Help { get; init; }
 
+    // 보고에서 편집할 곳으로 갈 때만 쓴다. 문구나 번역에서 이름을 역으로 추측하지 않는다.
+    public string? NodeId { get; init; }
+    public string? OrphanSceneId { get; init; }
+    public (string From, string To, string Label)? Choice { get; init; }
+
     /// <summary>
     /// "챕터 · 자리 — 메시지" 한 줄. 상태줄·목록이 그대로 쓴다.
     ///

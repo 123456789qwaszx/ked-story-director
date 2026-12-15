@@ -88,7 +88,7 @@ public static class ChapterSceneNotes
                 EpisodeId: null,
                 string.Format(Msg.Diag_NoteOfSceneHasNo, note.Name?.Trim() ?? note.SceneId) +
                 (string.IsNullOrWhiteSpace(note.Text) ? ". " : $"(「{Lead(note.Text)}」). ") +
-                Msg.Diag_BringSceneBackOrDelete))
+                Msg.Diag_BringSceneBackOrDelete) { OrphanSceneId = note.SceneId })
             .ToList();
 
     /// <summary>메모의 첫머리 한 줄 — 길면 자른다.</summary>

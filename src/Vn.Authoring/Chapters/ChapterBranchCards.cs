@@ -94,7 +94,7 @@ public static class ChapterBranchCards
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,
                     null,
-                    string.Format(Msg.Diag_NoBranchPointCallsBranch, EpisodeNaming.BranchLabelOf(branch))));
+                    string.Format(Msg.Diag_NoBranchPointCallsBranch, EpisodeNaming.BranchLabelOf(branch))) { NodeId = branch.Id });
             }
             else if (!played.Contains(branch.Id))
             {
@@ -104,7 +104,7 @@ public static class ChapterBranchCards
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,
                     at,
-                    string.Format(Msg.Diag_WhichCallsBranchCardCan, EpisodeNaming.BranchLabelOf(branch), string.Join("」 · 「", callers.Select(caller => Shown(chapter, caller))))));
+                    string.Format(Msg.Diag_WhichCallsBranchCardCan, EpisodeNaming.BranchLabelOf(branch), string.Join("」 · 「", callers.Select(caller => Shown(chapter, caller))))) { NodeId = branch.Id });
             }
 
             // ③ Yarn 노드 이름이 겹친다 — 에피소드의 대사 노드 · 다른 분기 카드.
@@ -118,7 +118,7 @@ public static class ChapterBranchCards
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,
                     at,
-                    string.Format(Msg.Diag_YarnNodeNameOfBranch, EpisodeNaming.BranchLabelOf(branch), title, Josa.이가(title), owner, Josa.과와(owner))));
+                    string.Format(Msg.Diag_YarnNodeNameOfBranch, EpisodeNaming.BranchLabelOf(branch), title, Josa.이가(title), owner, Josa.과와(owner))) { NodeId = branch.Id });
             }
             else
             {
@@ -134,7 +134,7 @@ public static class ChapterBranchCards
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,
                     at,
-                    string.Format(Msg.Diag_BranchCardHasNoLines, EpisodeNaming.BranchLabelOf(branch))));
+                    string.Format(Msg.Diag_BranchCardHasNoLines, EpisodeNaming.BranchLabelOf(branch))) { NodeId = branch.Id });
             }
 
             // ④ 분기 카드 안의 분기 — 분기점(이어졌든 아니든). 판이 그 카드에 그리는 포트 그대로다.
@@ -146,7 +146,7 @@ public static class ChapterBranchCards
                     chapter.SourcePath,
                     ChapterSheetNames.Episodes,
                     at,
-                    string.Format(Msg.Diag_BranchCardHasBranchInside, EpisodeNaming.BranchLabelOf(branch))));
+                    string.Format(Msg.Diag_BranchCardHasBranchInside, EpisodeNaming.BranchLabelOf(branch))) { NodeId = branch.Id });
             }
         }
     }

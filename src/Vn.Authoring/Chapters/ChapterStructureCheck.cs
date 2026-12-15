@@ -81,7 +81,7 @@ public static class ChapterStructureCheck
             if (string.IsNullOrWhiteSpace(edge.FromEpisodeId) || string.IsNullOrWhiteSpace(edge.ToEpisodeId))
             {
                 diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.EdgeEndpointBlank,
-                    path, Msg.Diag_PathNeedsBothSourceAnd));
+                    path, Msg.Diag_PathNeedsBothSourceAnd, edge));
                 continue;
             }
 
@@ -93,7 +93,7 @@ public static class ChapterStructureCheck
             foreach (StatDelta delta in edge.StatChanges.Where(delta => !statKeys.Contains(delta.Key)))
             {
                 diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.StatKeyUnknown,
-                    path, string.Format(Msg.Diag_StatChangeOnPathIsn, edge.FromEpisodeId, edge.ToEpisodeId, delta.Key)));
+                    path, string.Format(Msg.Diag_StatChangeOnPathIsn, edge.FromEpisodeId, edge.ToEpisodeId, delta.Key), edge));
             }
 
             // 문구는 반드시 있다 — "보이지 않는 기본"은 없다(문구 없는 길은 명시한 자동 진행뿐 · 그 규칙은 ChapterAutoEdgeCheck가 본다).
@@ -102,7 +102,7 @@ public static class ChapterStructureCheck
             if (edge.HasNoOptionLabel && !edge.Auto)
             {
                 diagnostics.Add(Edge(ChapterDiagnosticSeverity.Warning, ChapterDiagnosticCode.OptionLabelBlank,
-                    path, string.Format(Msg.Diag_PathHasNoChoiceText, edge.FromEpisodeId, edge.ToEpisodeId, MissingChoiceText.For(edge.ToEpisodeId))));
+                    path, string.Format(Msg.Diag_PathHasNoChoiceText, edge.FromEpisodeId, edge.ToEpisodeId, MissingChoiceText.For(edge.ToEpisodeId)), edge));
             }
         }
 
@@ -133,7 +133,7 @@ public static class ChapterStructureCheck
         if (!known.Contains(episodeId))
         {
             diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.EdgeEndpointUnknown,
-                path, string.Format(Msg.Diag_OfPathIsnTEpisode, edge.FromEpisodeId, edge.ToEpisodeId, field, episodeId)));
+                path, string.Format(Msg.Diag_OfPathIsnTEpisode, edge.FromEpisodeId, edge.ToEpisodeId, field, episodeId), edge));
         }
     }
 
@@ -144,7 +144,7 @@ public static class ChapterStructureCheck
         if (!string.IsNullOrEmpty(label) && !known.Contains(label))
         {
             diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.ConditionLabelUndefined,
-                path, string.Format(Msg.Diag_OfPathIsnTAmong, edge.FromEpisodeId, edge.ToEpisodeId, field, label)));
+                path, string.Format(Msg.Diag_OfPathIsnTAmong, edge.FromEpisodeId, edge.ToEpisodeId, field, label), edge));
         }
     }
 
@@ -199,13 +199,13 @@ public static class ChapterStructureCheck
                 if (isBool && !delta.IsSet)
                 {
                     diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.StatValueNotInteger,
-                        path, string.Format(Msg.Diag_PathIsOnOffStat, edge.FromEpisodeId, edge.ToEpisodeId, delta.Key)));
+                        path, string.Format(Msg.Diag_PathIsOnOffStat, edge.FromEpisodeId, edge.ToEpisodeId, delta.Key), edge));
                 }
 
                 if (!isBool && delta.IsSet)
                 {
                     diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.StatValueNotInteger,
-                        path, string.Format(Msg.Diag_PathIsIntegerStatSo, edge.FromEpisodeId, edge.ToEpisodeId, delta.Key)));
+                        path, string.Format(Msg.Diag_PathIsIntegerStatSo, edge.FromEpisodeId, edge.ToEpisodeId, delta.Key), edge));
                 }
             }
 
@@ -216,7 +216,7 @@ public static class ChapterStructureCheck
                          .Where(group => group.Count() > 1))
             {
                 diagnostics.Add(Edge(ChapterDiagnosticSeverity.Error, ChapterDiagnosticCode.StatValueNotInteger,
-                    path, string.Format(Msg.Diag_PathSetsTwiceWriteIt, edge.FromEpisodeId, edge.ToEpisodeId, repeated.Key)));
+                    path, string.Format(Msg.Diag_PathSetsTwiceWriteIt, edge.FromEpisodeId, edge.ToEpisodeId, repeated.Key), edge));
             }
         }
     }
@@ -230,6 +230,9 @@ public static class ChapterStructureCheck
 
     private static ChapterDiagnostic Edge(
         ChapterDiagnosticSeverity severity, ChapterDiagnosticCode code, string path,
-        string message) =>
-        new(severity, code, path, ChapterSheetNames.Edges, EpisodeId: null, message);
+        string message, ChapterEdge? edge = null) =>
+        new(severity, code, path, ChapterSheetNames.Edges, EpisodeId: null, message)
+        {
+            Choice = edge is null ? null : (edge.FromEpisodeId, edge.ToEpisodeId, edge.OptionLabel?.Trim() ?? "")
+        };
 }
