@@ -956,7 +956,10 @@ public partial class GraphEditorView : UserControl
         Chapter,
         Scene,
         Episode,
-        BranchCard
+        BranchCard,
+        Frame,
+        SceneMemo,
+        EpisodeDirection
     }
 
     /// <summary>
@@ -981,12 +984,22 @@ public partial class GraphEditorView : UserControl
         }
     }
 
-    /// <summary>고른 카드가 먼저다(에피소드 · 분기 카드), 없으면 요약이 선 챕터 · 장면 — 그것이 아직 있을 때만.</summary>
-    private DeleteTarget TargetToDelete()
+    // 메모를 고를 때 인스펙터에는 장면도 함께 뜬다. 보드 선택이 있으면 장면으로 넘어가지 않는다.
+    private DeleteTarget TargetToDelete(out Part? selected)
     {
-        if (_session is null || _pickedItems.Count > 0)
+        selected = null;
+        if (_session is null) return DeleteTarget.None;
+        if (_pickedItems.Count > 0)
         {
-            return DeleteTarget.None;
+            if (_pickedItems.Count != 1 || _multiSelected.Count != 0) return DeleteTarget.None;
+            selected = ShownItems().FirstOrDefault(part => _pickedItems.Contains(part.Id));
+            return selected switch
+            {
+                { Pin.Target.Scope: NoteScope.Scene } => DeleteTarget.SceneMemo,
+                { Pin.Target.Scope: NoteScope.Episode } => DeleteTarget.EpisodeDirection,
+                { Item.Kind: BoardItemKind.Frame } => DeleteTarget.Frame,
+                _ => DeleteTarget.None
+            };
         }
 
         if (_session.SelectedNode is DialogueNode card)
@@ -1025,7 +1038,7 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        DeleteTarget target = TargetToDelete();
+        DeleteTarget target = TargetToDelete(out _);
         string? kept = KeptReason(target);
 
         // 챕터의 마지막 에피소드 · 장면이면 꺼진 「삭제 불가」 — 툴팁이 까닭을 말한다(2026-11-18 소유자 · ChapterMinimum). ⛔ 처음에는 「에피소드 삭제」 ·
@@ -1037,6 +1050,9 @@ public partial class GraphEditorView : UserControl
             DeleteTarget.Scene => Ui.Board_DeleteScene,
             DeleteTarget.Episode => Ui.Board_DeleteEpisode,
             DeleteTarget.BranchCard => Ui.Board_DeleteBranchCard,
+            DeleteTarget.Frame => string.Format(Ui.Author_Remove, Ui.Author_Frame),
+            DeleteTarget.SceneMemo => string.Format(Ui.Author_Remove, Ui.Notes_SceneNote),
+            DeleteTarget.EpisodeDirection => string.Format(Ui.Author_Remove, Ui.Notes_EpisodeDirection),
             _ => Ui.Board_Delete
         };
         ToolTip.SetTip(DeleteButton, kept ?? target switch
@@ -1045,6 +1061,9 @@ public partial class GraphEditorView : UserControl
             DeleteTarget.Scene => Ui.Board_DeletesSelectedSceneSEpisodes,
             DeleteTarget.Episode => Ui.Board_DeletesSelectedEpisodeAlongWith,
             DeleteTarget.BranchCard => Ui.Board_DeletesBranchCardBranchPoints,
+            DeleteTarget.Frame => Ui.Author_RemoveFrame,
+            DeleteTarget.SceneMemo => Ui.Board_DeleteSceneMemoTip,
+            DeleteTarget.EpisodeDirection => Ui.Notes_DeletesThisEpisodeSDirection,
             _ => Ui.Board_SelectChapterSceneEpisodeIn
         });
     }
@@ -9898,51 +9917,49 @@ public partial class GraphEditorView : UserControl
             : chapter.Episodes.FirstOrDefault(episode => string.Equals(episode.EpisodeId, episodeId, StringComparison.Ordinal))?.SceneId;
     }
 
-    private void DeleteSelected()
-    {
-        if (_session is null)
-        {
-            return;
-        }
+    private void DeleteSelected() => DeleteSelection(keyboard: false);
 
+    // Delete는 한 항목을 바로 지운다. 챕터·장면은 기존처럼 상단 단추에서만 확인 후 지운다.
+    internal bool DeleteSelectedCard() => DeleteSelection(keyboard: true);
+
+    private bool DeleteSelection(bool keyboard)
+    {
+        if (_session is null) return false;
         if (SeveralPicked)
         {
             _session.SetStatus(SeveralPickedReason);
-            return;
+            return true;
         }
 
-        DeleteTarget target = TargetToDelete();
-
-        // 단추는 그때 꺼져 있다 — 다시 그리기 전에 눌렸을 때를 위해 한 번 더 본다.
+        DeleteTarget target = TargetToDelete(out Part? selected);
         if (KeptReason(target) is { } kept)
         {
             _session.SetStatus(kept);
-            return;
+            return true;
         }
 
         switch (target)
         {
-            // 챕터 · 장면은 셸이 묻고 지운다 — 챕터 지우기(판 · 진행 JSON)와 장면 지우기는 셸의 일이다.
-            case DeleteTarget.Chapter or DeleteTarget.Scene:
+            case DeleteTarget.Frame or DeleteTarget.SceneMemo or DeleteTarget.EpisodeDirection:
+                RemoveBoardPart(selected!);
+                return true;
+            case DeleteTarget.Chapter or DeleteTarget.Scene when !keyboard:
                 RemoveRequested?.Invoke(_summaryPick!, DeleteButton);
-                return;
-
-            // 분기 카드는 에피소드가 아니다(2026-11-17) — 카드만 지운다. 부르던 분기점은 이어지지 않은 채 남는다. 되돌리기 한 번에 돌아온다.
+                return true;
             case DeleteTarget.BranchCard:
                 RemoveSelectedBranchCard();
-                return;
-
-            // ⭐ <b>판의 카드는 에피소드 아니면 분기 카드다</b> (R7 P-6 · 2026-11-17 분기 카드). 에피소드 카드를 지우는 것은 <b>에피소드를
-            //    지우는 일</b>이고, 하이어아키의 「에피소드 지우기」와 같은 길을 지나야 한다 — 2026-09-18까지는 카드만 걷어 <b>대본 없는 반쪽
-            //    에피소드</b>가 남았다(만들기는 합쳐 놓고 지우기는 안 합친 자리였다).
-            //
-            // ⚠ <b>여기서 묻는다.</b> 하이어아키의 「에피소드 지우기」는 이름이 이미 무엇을 지우는지 말하지만, 여기서 사람은 <b>카드를
-            //    지운다고 생각하고</b> 누른다 — 지워지는 것은 카드 하나가 아니라 에피소드와 그 간선이다.
+                return true;
             case DeleteTarget.Episode:
             {
                 DialogueNode card = (DialogueNode)_session.SelectedNode!;
                 ChapterDocument chapter = EpisodeNaming.ChapterOf(_session.Project, card);
                 string episodeId = EpisodeNaming.EpisodeIdOf(card);
+
+                if (keyboard)
+                {
+                    DeleteEpisodeOfCard(chapter.ChapterId, episodeId);
+                    return true;
+                }
 
                 DeleteConfirmButton = ConfirmFlyout.Show(
                     DeleteButton,
@@ -9951,51 +9968,35 @@ public partial class GraphEditorView : UserControl
                     Ui.Board_Delete,
                     () => DeleteEpisodeOfCard(chapter.ChapterId, episodeId),
                     closed: () => DeleteConfirmButton = null);
-                return;
-            }
-        }
-    }
-
-    /// <summary>
-    /// <b>Delete 키</b>(2026-11-18 소유자 — 「특정 에피소드를 누른 상태에서 DELETE를 누르면 그 에피소드가 지워지도록」) — 고른 카드를 <b>묻지 않고</b>
-    /// 지운다: 에피소드면 에피소드째(간선 · 픽스처 참조까지 — [삭제]의 「에피소드 삭제」와 같은 길), 분기 카드면 그 카드. 되돌리기 한 칸이고 상태줄이
-    /// 말한다. 챕터 · 장면은 하지 않는다 — 여럿이 함께 사라지는 일은 [삭제]로 한 번 확인한다.
-    /// </summary>
-    /// <returns>지웠으면 참 — 셸이 키를 처리한 것으로 적는다.</returns>
-    internal bool DeleteSelectedCard()
-    {
-        // 하이어아키에서 여러 줄을 골랐으면 Delete 키도 지우지 않는다 — 키는 받고 까닭을 말한다.
-        if (SeveralPicked && _session is not null)
-        {
-            _session.SetStatus(SeveralPickedReason);
-            return true;
-        }
-
-        DeleteTarget target = TargetToDelete();
-
-        // 챕터의 마지막 에피소드는 남는다 — 키는 받되 까닭을 말한다(2026-11-18 · ChapterMinimum).
-        if (KeptReason(target) is { } kept)
-        {
-            _session!.SetStatus(kept);
-            return true;
-        }
-
-        switch (target)
-        {
-            case DeleteTarget.BranchCard:
-                RemoveSelectedBranchCard();
-                return true;
-
-            case DeleteTarget.Episode:
-            {
-                DialogueNode card = (DialogueNode)_session!.SelectedNode!;
-                DeleteEpisodeOfCard(EpisodeNaming.ChapterOf(_session.Project, card).ChapterId, EpisodeNaming.EpisodeIdOf(card));
                 return true;
             }
-
             default:
                 return false;
         }
+    }
+
+    private void RemoveBoardPart(Part part)
+    {
+        // 상단 단추로 편집 중인 글을 지워도 실행 취소는 마지막 원문까지 복원한다.
+        ReleaseWritingFocus();
+        if (_session?.Project.FindFile(part.File.Id) != part.File) return;
+        var editor = _session.Editor;
+        if (part.Pin is { } pin)
+        {
+            if (ResolvePin(part.File, pin) is not { } view) return;
+            if (view.EpisodeId is { } episode)
+                editor.RemoveEpisodeNoteCard(part.File.Name, episode);
+            else
+                editor.DeleteSceneMemo(part.File.Name, pin.Target);
+        }
+        else
+        {
+            editor.RemoveBoardItem(part.File.Id, part.Id);
+        }
+
+        ClearItemSelection();
+        BoardItemPicked?.Invoke();
+        RefreshDeleteButton();
     }
 
     private void RemoveSelectedBranchCard()

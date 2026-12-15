@@ -9,7 +9,7 @@ namespace Vn.App.Views;
 
 public partial class GraphEditorView
 {
-    // 카드의 고유 선택/서식 동작은 그대로 둔다. 작가 요소는 시작점, 대사, 삭제 대상이 될 수 없다.
+    // 판의 메모·그룹 선택을 이야기 카드와 따로 추적한다.
     private readonly HashSet<string> _pickedItems = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Border> _itemOutlines = new(StringComparer.Ordinal);
     private PlacementDrag? _placementDrag;
@@ -62,8 +62,17 @@ public partial class GraphEditorView
         return parts;
     }
 
+    private bool _hadItemSelection;
+
     private void HighlightItems()
     {
+        // 메모에서 다른 메모로 옮겨도 세션의 SelectedNode는 계속 null이다.
+        if (_hadItemSelection || _pickedItems.Count > 0)
+        {
+            _hadItemSelection = _pickedItems.Count > 0;
+            RefreshDeleteButton();
+        }
+
         foreach ((string id, Border outline) in _itemOutlines)
         {
             outline.IsVisible = _pickedItems.Contains(id);

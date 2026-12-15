@@ -210,8 +210,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // Delete = [대본] 탭에서 고른 카드(에피소드 · 분기 카드)를 지운다(2026-11-18 소유자) — 묻지 않는다(되돌리기 한 칸). 글 칸에서는
-            //    가로채지 않는다 — 거기서 Delete는 글자 지우기다.
+            // 글 칸에서는 글자만, 대본 판에서는 선택한 카드·그룹·장면 메모·에피소드 지시만 지운다.
             if (PlatformKeys.IsDelete(args.Key) && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
                 ReferenceEquals(MainTabs.SelectedItem, GraphTabItem) &&
                 FocusManager?.GetFocusedElement() is not TextBox)

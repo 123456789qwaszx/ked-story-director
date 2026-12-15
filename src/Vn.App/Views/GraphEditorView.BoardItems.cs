@@ -358,6 +358,7 @@ public partial class GraphEditorView
         if (buttons.IsRightButtonPressed) return;
 
         ReleaseWritingFocus();
+        WritingFocusSink.Focus();
         if (!resize && PlatformKeys.HasCommand(args.KeyModifiers))
         {
             TogglePart(item.Id, card: false);

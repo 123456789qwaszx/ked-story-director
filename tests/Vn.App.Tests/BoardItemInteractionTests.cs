@@ -75,6 +75,118 @@ public sealed class BoardItemInteractionTests : IDisposable
         }
     });
 
+    [Theory]
+    [InlineData("group", true)]
+    [InlineData("group", false)]
+    [InlineData("scene", true)]
+    [InlineData("scene", false)]
+    [InlineData("additional", true)]
+    [InlineData("additional", false)]
+    [InlineData("direction", true)]
+    [InlineData("direction", false)]
+    public void HeaderSelectionDeletesOnlyThatItemAndUndoRestoresIt(string kind, bool keyboard) => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var delete = graph.FindControl<Button>("DeleteButton")!;
+            var editor = session.Editor;
+            var file = session.Project.Files[0];
+            session.SetFileExpanded(file.Id, true);
+            var owner = EpisodeNaming.CardFor(session.Project, "ch01", "root")!;
+            var other = EpisodeNaming.CardFor(session.Project, "ch01", "a")!;
+            var frame = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "그룹", "", BoardTone.Green,
+                3000, 3000, 500, 300, [owner.Id], "opening");
+            var first = new NoteTarget(NoteScope.Scene, "opening");
+            editor.EditSceneMemo("ch01", first, "첫 메모");
+            var second = editor.AddSceneMemo("ch01", "opening");
+            editor.EditSceneMemo("ch01", second, "둘째 메모");
+            var direction = new NoteTarget(NoteScope.Episode, owner.Id);
+            editor.UpdateEpisodeMemo("ch01", "root", "지시");
+            foreach (var note in new[] { first, second, direction })
+                editor.SetNotePin(file.Id, new NotePin(note, 80, 90, 310, 140, BoardTone.Blue));
+
+            session.Select(other.Id);
+            Settle();
+            var target = kind switch { "scene" => first, "additional" => second, _ => direction };
+            string id = kind == "group" ? frame.Id : $"pin:{file.Id}:{target.Scope}:{target.Id}" +
+                (target.MemoId is null ? "" : ":" + target.MemoId);
+            var visual = canvas.Children.OfType<Grid>().Single(g => Equals(g.Tag, id));
+            LeftClick(window, visual.Children[kind == "group" ? 1 : 0], new Point(15, 10));
+            var label = kind switch
+            {
+                "group" => Ui.Author_Frame, "direction" => Ui.Notes_EpisodeDirection, _ => Ui.Notes_SceneNote
+            };
+            Assert.True(delete.IsEnabled);
+            Assert.Equal(string.Format(Ui.Author_Remove, label), delete.Content);
+            var before = editor.Revision;
+            if (keyboard) window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            else delete.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle();
+            Assert.Equal(before + 1, editor.Revision);
+            Assert.False(delete.IsEnabled);
+            Assert.Null(window.RemoveConfirmButton);
+            Assert.NotNull(session.Project.FindNode(owner.Id));
+            Assert.NotNull(session.Project.FindNode(other.Id));
+            Assert.Equal(kind == "group" ? 0 : 1, file.BoardItems.Count);
+            Assert.Equal(kind == "group" ? 3 : 2, file.NotePins.Count);
+            if (kind != "group") Assert.DoesNotContain(file.NotePins, p => p.Target == target);
+            var chapter = editor.FindChapter("ch01")!;
+            Assert.Equal(kind == "scene" ? null : "첫 메모", ChapterSceneNotes.MemoText(chapter.SceneNotes, "opening", null));
+            Assert.Equal(kind == "additional" ? null : "둘째 메모", ChapterSceneNotes.MemoText(chapter.SceneNotes, "opening", second.MemoId));
+            Assert.Equal(kind != "direction", chapter.Episodes.Single(ep => ep.EpisodeId == "root").HasNoteCard);
+            editor.Undo();
+            Settle();
+            Assert.Single(session.Project.Files[0].BoardItems);
+            Assert.Equal(3, session.Project.Files[0].NotePins.Count);
+            Assert.Equal("지시", editor.FindChapter("ch01")!.Episodes.Single(ep => ep.EpisodeId == "root").Memo);
+            editor.Redo();
+            Settle();
+            Assert.Equal(kind == "group" ? 3 : 2, session.Project.Files[0].NotePins.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void DeleteInsideMemoEditsTextAndToolbarRemovalCanRestoreTheEdit() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            graph.AddSceneMemo("ch01", "opening");
+            Settle();
+            var file = session.Project.Files[0];
+            var visual = graph.FindControl<Canvas>("GraphCanvas")!.Children.OfType<Grid>()
+                .Single(g => Equals(g.Tag, $"pin:{file.Id}:Scene:opening"));
+            LeftClick(window, visual.Children[0], new Point(15, 70));
+            var box = Assert.Single(visual.Children.OfType<TextBox>());
+            Assert.True(box.IsFocused);
+            box.Text = "ABC";
+            box.UpdateLayout();
+            box.SelectionStart = 1;
+            box.SelectionEnd = 2;
+            window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
+            Settle();
+            Assert.Equal("AC", box.Text);
+            Assert.Single(file.NotePins);
+            graph.FindControl<Button>("DeleteButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle();
+            Assert.Empty(file.NotePins);
+            session.Editor.Undo();
+            Assert.Equal("AC", ChapterSceneNotes.MemoText(session.Editor.FindChapter("ch01")!.SceneNotes, "opening", null));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public void GroupTitleIsEditedInPlaceAndItsRightClickDoesNothing() => HeadlessUi.Run(() =>
     {
@@ -158,7 +270,7 @@ public sealed class BoardItemInteractionTests : IDisposable
             Assert.Equal(3140, card.Layout.Y, 1);
             Assert.Equal(3450, file.BoardItems[1].X, 1);
             Assert.Null(session.SelectedNodeId);
-            Assert.False(graph.DeleteSelectedCard());
+            Assert.True(graph.FindControl<Button>("DeleteButton")!.IsEnabled);
             var grip = Visual().Children.Last();
             Drag(grip.TranslatePoint(new Point(9, 9), window)!.Value);
             Assert.Equal(640, file.BoardItems[0].Width, 1);
@@ -222,7 +334,7 @@ public sealed class BoardItemInteractionTests : IDisposable
             edit.Text = "창밖으로 시선을 돌린다";
             KeyPress(edit, Key.Enter);
             Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
-            Assert.False(graph.DeleteSelectedCard());
+            Assert.True(graph.FindControl<Button>("DeleteButton")!.IsEnabled);
             long revision = editor.Revision;
             edit = Edit();
             Assert.Equal(Box().Text, edit.Text);

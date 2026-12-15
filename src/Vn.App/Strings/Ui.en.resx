@@ -3316,4 +3316,5 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Notes_NewGroup" xml:space="preserve"><value>Group {0}</value></data>
   <data name="Notes_More" xml:space="preserve"><value>Memo settings</value></data>
   <data name="Notes_DeleteMemo" xml:space="preserve"><value>Delete memo</value></data>
+  <data name="Board_DeleteSceneMemoTip" xml:space="preserve"><value>Deletes only the selected scene note. Undo restores it.</value></data>
 </root>
