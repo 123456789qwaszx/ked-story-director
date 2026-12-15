@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using Vn.Authoring.Chapters;
 using Vn.Authoring.Graph;
 using Vn.Authoring.Model;
@@ -67,10 +66,7 @@ public partial class GraphEditorView
         int index = fresh.Items.OfType<ExpandedNodeProjection>().TakeWhile(n => n != added).Count();
 
         // 기존 그룹은 연결선 아래, 메모는 카드 위에 둔다. 그대로인 메모 편집기까지 떼었다 붙이지 않는다.
-        var note = GraphCanvas.Children.OfType<Grid>().FirstOrDefault(control =>
-            control.Tag is string id && _itemVisuals.TryGetValue(id, out var view) &&
-            view.Root == control && view.Source.Item.Kind != BoardItemKind.Frame);
-        _cards.Insert(index, BuildCard(added, note is null ? null : GraphCanvas.Children.IndexOf(note)));
+        _cards.Insert(index, BuildCard(added, FirstNoteIndex()));
 
         // 새 선택지 칸도 기존 묶음과 같은 방식으로 등록해야 이후 연결·이동·높이 변경을 따라간다.
         var board = RailBoardOf(added.FileId);

@@ -125,12 +125,18 @@ public sealed class BoardRefreshTests : IDisposable
             Assert.Equal(left + 170, Canvas.GetLeft(Visual(memoId)));
             Check(() => editor.SetNotePin(file, pin with { Visible = false }));
             Assert.DoesNotContain(canvas.Children, c => c.Tag as string == memoId);
+            // 선택지 끌기처럼 판 맨 위에 임시 표시가 있어도 다시 펼친 메모의 순서가 같아야 한다.
+            var overlay = new Border();
+            canvas.Children.Add(overlay);
             Check(() => editor.SetNotePin(file, pin));
             int Index(string id) => canvas.Children.IndexOf(Visual(id));
             Assert.True(Index(first.Id) < Index(other.Id));
             Assert.True(Index(other.Id) < canvas.Children.IndexOf(rails[0]));
             Assert.True(canvas.Children.IndexOf(rails[^1]) < Index(memoId));
-            Assert.True(Index(memoId) < Index(memoId + ":" + extra.MemoId));
+            int extraIndex = Index(memoId + ":" + extra.MemoId);
+            Assert.True(Index(memoId) < extraIndex);
+            Assert.True(extraIndex < canvas.Children.IndexOf(overlay));
+            canvas.Children.Remove(overlay);
 
             editor.Undo();
             Dispatcher.UIThread.RunJobs();

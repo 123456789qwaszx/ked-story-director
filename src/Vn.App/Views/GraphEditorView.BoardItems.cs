@@ -206,6 +206,24 @@ public partial class GraphEditorView
         }
     }
 
+    // 메모 위에는 선택지 끌기 등의 임시 표시가 있을 수 있다. 뒤에서 실제 메모만 세어 첫 자리를 찾는다.
+    private int? FirstNoteIndex()
+    {
+        int remaining = _itemVisuals.Count - GroupCount;
+        for (int i = GraphCanvas.Children.Count - 1; remaining > 0 && i >= 0; i--)
+        {
+            if (GraphCanvas.Children[i] is Grid { Tag: string id } grid &&
+                _itemVisuals.TryGetValue(id, out var view) && view.Root == grid &&
+                view.Source.Item.Kind != BoardItemKind.Frame)
+            {
+                remaining--;
+                if (remaining == 0) return i;
+            }
+        }
+
+        return null;
+    }
+
     // 반환값은 테두리와 미니맵에 반영할 위치·크기·표시 여부가 달라졌는지 나타낸다.
     private bool DrawBoardItems(bool reuse = false)
     {
@@ -230,7 +248,7 @@ public partial class GraphEditorView
 
         // 테두리 다음에 그룹, 카드 위에 메모를 원고 순서대로 끼운다. 그대로인 편집기는 떼지 않는다.
         int behind = _frames.Count;
-        int front = GraphCanvas.Children.Count - (_itemVisuals.Count - GroupCount);
+        int front = FirstNoteIndex() ?? GraphCanvas.Children.Count;
         foreach (var source in visible.Values)
         {
             bool frame = source.Item.Kind == BoardItemKind.Frame;
