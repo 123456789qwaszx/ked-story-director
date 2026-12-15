@@ -639,6 +639,7 @@ public sealed partial class ProjectEditor
             double dx = cardX - card.Layout.X;
             double dy = cardY - card.Layout.Y;
 
+            DetachMember(fromBoard, card.Id);
             fromBoard.Nodes.Remove(card);
             toBoard.Nodes.Add(card);
             card.Layout.X = cardX;
@@ -652,6 +653,7 @@ public sealed partial class ProjectEditor
 
             foreach (DialogueNode branch in branches)
             {
+                DetachMember(fromBoard, branch.Id);
                 fromBoard.Nodes.Remove(branch);
                 toBoard.Nodes.Add(branch);
                 branch.Layout.X += dx;

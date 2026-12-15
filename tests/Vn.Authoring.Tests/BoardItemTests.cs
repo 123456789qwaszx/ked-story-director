@@ -104,4 +104,67 @@ public sealed class BoardItemTests
             file.BoardItems.RemoveAt(2);
         }
     }
+
+    [Fact]
+    public void MovingAGroupIsOneEditAndDeletingItLeavesMembersInPlace()
+    {
+        var project = Load();
+        var file = project.Files[0];
+        var editor = new ProjectEditor(project);
+        var card = file.Nodes[0];
+        var other = file.Nodes[1];
+        double x = card.Layout.X, y = card.Layout.Y, untouched = other.Layout.X;
+        var output = Delivery(project).ToArray();
+        var note = editor.AddBoardItem(file.Id, BoardItemKind.Note, "암호", "세 글자", BoardTone.Green, 40, 70, 220, 130);
+        var frame = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "도서관", "", BoardTone.Blue, 20, 20, 800, 600,
+            [note.Id, card.Id]);
+        string before = ProjectSnapshotCodec.Encode(project);
+        editor.UpdateBoardItem(file.Id, frame with { X = 120, Y = 90 });
+        Assert.Equal((x + 100, y + 70), (card.Layout.X, card.Layout.Y));
+        Assert.Equal(untouched, other.Layout.X);
+        Assert.Equal((140, 140), (file.BoardItems[0].X, file.BoardItems[0].Y));
+        Assert.Equal(output, Delivery(project).ToArray());
+        string moved = ProjectSnapshotCodec.Encode(project);
+        editor.Undo();
+        Assert.Equal(before, ProjectSnapshotCodec.Encode(editor.Project));
+        editor.Redo();
+        Assert.Equal(moved, ProjectSnapshotCodec.Encode(editor.Project));
+
+        editor.RemoveBoardItem(file.Id, frame.Id);
+        Assert.Equal(note.Id, Assert.Single(editor.Project.Files[0].BoardItems).Id);
+        Assert.Equal(x + 100, editor.Project.FindNode(card.Id)!.Layout.X);
+        editor.Undo();
+        editor.RemoveBoardItem(file.Id, note.Id);
+        Assert.Equal(card.Id, Assert.Single(Assert.Single(editor.Project.Files[0].BoardItems).Members));
+        editor.Undo();
+        Assert.Equal(moved, ProjectSnapshotCodec.Encode(editor.Project));
+    }
+
+    [Fact]
+    public void InvalidMembersDoNotPolluteHistoryAndMovingOrDeletingAnEpisodeDetachesIt()
+    {
+        var editor = new ProjectEditor(new StoryProject());
+        foreach (string chapter in new[] { "a", "b" })
+        {
+            editor.EnsureChapter(chapter);
+            editor.EnsureChapterBoard(chapter);
+            editor.AddEpisode(chapter, "first" + chapter, "입장", 0, 0, "start");
+        }
+
+        editor.AddEpisode("a", "second", "퇴장", 220, 0, "start");
+        var file = editor.Project.Files[0];
+        string id = file.Nodes[1].Id;
+        var frame = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "회상", "", BoardTone.Blue, 30, 30, 550, 560, [id]);
+        long revision = editor.Revision;
+        Assert.Throws<InvalidDataException>(() => editor.UpdateBoardItem(file.Id,
+            frame with { Members = [editor.Project.Files[1].Nodes[0].Id] }));
+        Assert.Equal(revision, editor.Revision);
+        editor.TransferEpisode("a", "second", "b", "start", "second", []);
+        Assert.Empty(file.BoardItems[0].Members);
+        editor.Undo();
+        Assert.Equal(id, Assert.Single(editor.Project.Files[0].BoardItems[0].Members));
+        editor.RemoveEpisode("a", "second");
+        Assert.Empty(editor.Project.Files[0].BoardItems[0].Members);
+        _ = ProjectSnapshotCodec.Encode(editor.Project);
+    }
 }
