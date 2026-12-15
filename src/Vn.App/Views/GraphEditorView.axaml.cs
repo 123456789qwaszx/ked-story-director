@@ -5163,7 +5163,7 @@ public partial class GraphEditorView : UserControl
     /// 보이는 글은 <see cref="WorkingDialoguePreview.ScenarioText"/>, 넣는 길은 <see cref="ApplyWriting"/>이다.
     ///
     /// ⚠ 칸 안의 손짓을 카드와 판이 가로채지 않는다 — 누르기는 TextBox가 받아 끝내므로 끌기가 시작되지
-    ///   않는다(<see cref="InWritingBox"/>). 휠은 칸 위에서도 판의 것이다(<see cref="WheelBelongsToBox"/> · 2026-11-25).
+    ///   않는다. 휠 동작은 <see cref="WheelBelongsToBox"/>에서 정한다.
     /// </summary>
     private TextBox BuildWritingBox(string nodeId)
     {
@@ -5977,10 +5977,6 @@ public partial class GraphEditorView : UserControl
         box.BorderBrush = Skin.Danger.Brush();
         ToolTip.SetTip(box, problem);
     }
-
-    /// <summary>이 누름 · 휠이 글 칸 안에서 났는가(선택지 문구 칸도 글 칸이다).</summary>
-    private static bool InWritingBox(object? source) =>
-        (source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not null;
 
     /// <summary>판을 다시 그리기 전, 초점이 있던 글 칸 — 노드 · 글 · 커서 · 칸 안의 스크롤 자리. 넣지 않은 글이면 <see cref="Dirty"/>다.</summary>
     private sealed record WritingFocus(string NodeId, string Text, int SelectionStart, int SelectionEnd, bool Dirty, Vector Scroll);
@@ -7728,12 +7724,7 @@ public partial class GraphEditorView : UserControl
     }
 
     /// <summary>
-    /// <b>이 휠이 판 위의 칸의 것인가</b> — <b>카드 글 칸은 휠을 먹지 않는다</b>(2026-11-25 소유자 — 「글 내부 스크롤을 쓰는 경우가 거의 없는데 비해서,
-    /// 종종 글을 쓰다가 확대를 하려고 … 글 내부 스크롤에 걸려서 확대 축소가 안 되니 불편 … 세로 글 맞춤 기능이 추가 됨에 따라서 글을 쓰는 와중이더라도
-    /// 드래그 혹은 터치패드 쪽에서도 확대 축소가 되도록」). 쓰는 중인 칸 · 고른 카드의 칸 위에서도 휠 · 트랙패드는 칸 밖과 같이 판의 것이다(배율, 「휠로
-    /// 판 옮기기」면 옮기기). 넘치는 글은 칸의 스크롤 막대를 끌거나 세로 글 맞춤을 켜서 본다. 카드 글 칸이 아닌 칸(적고 있는 선택지 문구 칸)은 초점을
-    /// 쥐었을 때만 칸의 것이다. ⛔ 2026-11-17 ~ 11-25에는 고른 카드의 글 칸 · 초점을 쥔 칸 위의 휠이 칸의 것이라(칸이 스크롤하고 판은 그대로) 쓰다가
-    /// 확대하려면 칸 밖으로 포인터를 옮겨야 했다. 그 전에는 모든 글 칸이 휠을 먹었다.
+    /// 카드 글 칸은 설정을 켜고 글이 넘칠 때, 나머지 글 칸은 초점을 가질 때만 휠을 받는다.
     /// </summary>
     private bool WheelBelongsToBox(object? source)
     {

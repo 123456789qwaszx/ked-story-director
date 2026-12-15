@@ -17,7 +17,7 @@ namespace Vn.App;
 /// </summary>
 public partial class MainWindow
 {
-    private void OnHierarchyCommand(HierarchyCommand command, HierarchyRow row, Control anchor)
+    private void OnHierarchyCommand(HierarchyCommand command, HierarchyRow row)
     {
         if (command == HierarchyCommand.AddChapter)
         {

@@ -129,12 +129,10 @@ public sealed class RenameCarriesReferencesTests
     public void 화자_개명은_되돌릴_수_있다()
     {
         World world = Build();
-        ScriptDocument script = world.Dialogue.Script;
-
         world.Editor.RenameSpeaker("라루", "라루엘");
         world.Editor.Undo();
 
-        script = world.Editor.Project.FindDialogue(world.Dialogue.Id)!.Script;   // 되돌리기는 프로젝트를 갈아 끼운다
+        ScriptDocument script = world.Editor.Project.FindDialogue(world.Dialogue.Id)!.Script;   // 되돌리기는 프로젝트를 갈아 끼운다
         Assert.Equal("라루", script.Text(world.LineId, script.PrimaryLocale).Speaker);
     }
 }

@@ -3206,7 +3206,7 @@ public partial class ChapterGraphView : UserControl
         // 판의 왼쪽 · 위로도 끈다 — 놓으면 판이 그쪽으로 넓어진다(판은 가장 왼쪽 · 위 카드를 기준으로 감싼다 · DisplayPlacement). 끄는 동안 판 밖의
         // 카드는 바깥 위에 선다(usability UX25 · ⛔ 맨 왼쪽 · 맨 위 카드는 판 가장자리에서 막혀 판을 그쪽으로 넓힐 수 없었다).
         // 무리는 모양을 지킨 채 함께 민다.
-        if (_groupStart is { } group)
+        if (_groupStart is not null)
         {
             _groupDelta = new Vector(position.X - _groupGrab.X, position.Y - _groupGrab.Y);
             _dragMoved = true;

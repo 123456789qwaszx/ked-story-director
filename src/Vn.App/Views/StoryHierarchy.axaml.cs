@@ -252,7 +252,7 @@ public partial class StoryHierarchy : UserControl
         // 빈 자리의 차림표 — 줄 위에서 우클릭하면 그 줄의 차림표가 먼저 뜨고, 빈 데서 눌렀을 때만 여기까지 온다.
         _emptyAreaMenu = new ContextMenu
         {
-            ItemsSource = new[] { MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row: null, anchor: TreeScroll) }
+            ItemsSource = new[] { MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row: null) }
         };
         TreeScroll.ContextMenu = _emptyAreaMenu;
 
@@ -366,8 +366,8 @@ public partial class StoryHierarchy : UserControl
     /// <summary>어느 줄을 골랐다(사람이 눌렀을 때만 — <see cref="Show"/>로 밖에서 고른 것은 알리지 않는다).</summary>
     internal event Action<HierarchyPick>? Picked;
 
-    /// <summary>줄의 우클릭 차림표에서 무엇을 하자고 했다 — 그 줄과, 차림을 띄울 과녁(그 줄의 컨트롤)과 함께.</summary>
-    internal event Action<HierarchyCommand, HierarchyRow, Control>? CommandRequested;
+    /// <summary>우클릭 메뉴에서 선택한 명령과 대상 줄을 알린다.</summary>
+    internal event Action<HierarchyCommand, HierarchyRow>? CommandRequested;
 
     /// <summary>
     /// 이름을 고쳐 달라고 했다(줄을 두 번 눌러 새 이름을 적고 Enter). 여기서 고치지 않는다 — 챕터 개명은 판 · 조건 배관을,
@@ -920,7 +920,7 @@ public partial class StoryHierarchy : UserControl
         // 분기 카드 줄은 고르기만 한다 — 만들고 지우고 이름을 고치는 것은 [대본] 판의 일이다.
         if (!ReadOnly && row.Kind != HierarchyKind.Branch)
         {
-            button.ContextMenu = Menu(row, button);
+            button.ContextMenu = Menu(row);
             WireDrag(button, row);
 
             // 두 번 눌러 이름 고치기 — 고르기가 줄을 다시 세우지 않으므로(칠만 한다) 둘째 누름이 같은 단추에 떨어진다.
@@ -1057,14 +1057,14 @@ public partial class StoryHierarchy : UserControl
     /// 이름 바꾸기, 에피소드 줄 = 이름 바꾸기 · 에피소드 지우기. 챕터 · 장면은 줄을 고르고 [대본] 툴바의 [삭제]로 지운다(⛔ 차림표의 「챕터 지우기」 ·
     /// 「장면 지우기」는 같은 날 걷혔다). ⛔ 그 전에는 「챕터 추가 · 장면 추가」가 어느 줄에서나 같은 자리에 섰다.
     /// </summary>
-    private ContextMenu Menu(HierarchyRow row, Control anchor)
+    private ContextMenu Menu(HierarchyRow row)
     {
         List<Control> items = row.Kind switch
         {
-            HierarchyKind.Project => [MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row, anchor)],
+            HierarchyKind.Project => [MenuItemFor(Ui.Board_AddChapter, HierarchyCommand.AddChapter, row)],
             HierarchyKind.Chapter =>
             [
-                MenuItemFor(Ui.Board_AddScene, HierarchyCommand.AddScene, row, anchor),
+                MenuItemFor(Ui.Board_AddScene, HierarchyCommand.AddScene, row),
                 new Separator(),
                 RenameItem(row)
             ],
@@ -1072,16 +1072,16 @@ public partial class StoryHierarchy : UserControl
             // 에피소드는 늘 장면에 속한다 — 장면 줄에서만 더한다(그 장면에 길 없이 선다).
             HierarchyKind.Scene =>
             [
-                MenuItemFor(Ui.Board_AddEpisode, HierarchyCommand.AddEpisode, row, anchor),
-                MenuItemFor(Ui.Notes_AddSceneMemo, HierarchyCommand.AddSceneMemo, row, anchor),
-                MenuItemFor(Ui.Author_AddFrame, HierarchyCommand.AddSceneGroup, row, anchor),
+                MenuItemFor(Ui.Board_AddEpisode, HierarchyCommand.AddEpisode, row),
+                MenuItemFor(Ui.Notes_AddSceneMemo, HierarchyCommand.AddSceneMemo, row),
+                MenuItemFor(Ui.Author_AddFrame, HierarchyCommand.AddSceneGroup, row),
                 new Separator(),
                 RenameItem(row)
             ],
             HierarchyKind.Episode =>
             [
                 RenameItem(row),
-                LastEpisodeKept(MenuItemFor(Ui.Board_DeleteEpisode2, HierarchyCommand.DeleteEpisode, row, anchor), row)
+                LastEpisodeKept(MenuItemFor(Ui.Board_DeleteEpisode2, HierarchyCommand.DeleteEpisode, row), row)
             ],
             _ => []
         };
@@ -1089,11 +1089,11 @@ public partial class StoryHierarchy : UserControl
         return new ContextMenu { ItemsSource = items };
     }
 
-    private MenuItem MenuItemFor(string header, HierarchyCommand command, HierarchyRow? row, Control anchor)
+    private MenuItem MenuItemFor(string header, HierarchyCommand command, HierarchyRow? row)
     {
         var item = new MenuItem { Header = header, FontSize = Skin.Font(11), Tag = command };
         item.Click += (_, _) => UiGuard.Run(null, Ui.Side_HierarchyMenu, () =>
-            CommandRequested?.Invoke(command, row ?? ProjectRow(), anchor));
+            CommandRequested?.Invoke(command, row ?? ProjectRow()));
 
         return item;
     }

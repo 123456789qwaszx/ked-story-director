@@ -217,8 +217,8 @@ public partial class MainWindow
         // 두 하이어아키의 차림표 · 이름 고치기는 같은 규칙 한 벌로 한다(HY4 — MainWindow.HierarchyEdit.cs).
         foreach (StoryHierarchy tree in new[] { ChapterGraph.HierarchyView, Graph.HierarchyView })
         {
-            tree.CommandRequested += (command, row, anchor) =>
-                UiGuard.Run(_session, Ui.Side_HierarchyMenu, () => OnHierarchyCommand(command, row, anchor));
+            tree.CommandRequested += (command, row) =>
+                UiGuard.Run(_session, Ui.Side_HierarchyMenu, () => OnHierarchyCommand(command, row));
             tree.RenameRequested += (row, name) =>
                 UiGuard.Run(_session, Ui.Board_Rename, () => OnHierarchyRename(tree, row, name));
             StoryHierarchy dropTree = tree;
@@ -854,21 +854,6 @@ public partial class MainWindow
         Opacity = Skin.Dim(0.65),
         TextWrapping = TextWrapping.Wrap
     });
-
-    private void Link(string text, string tag, Action onClick)
-    {
-        var button = new Button
-        {
-            Content = text,
-            FontSize = Skin.Font(11),
-            Padding = new Thickness(6, 2),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Tag = tag
-        };
-        button.Click += (_, _) => UiGuard.Run(_session, Ui.Side_Summary, onClick);
-        _sheet.Children.Add(button);
-    }
 
     /// <summary>
     /// 「[구성] 탭에서 …」 단추 — [구성] 탭으로 넘어가 그 하이어아키에서 같은 줄을 고른 것처럼 한다(프로젝트 → 「화자」 탭, 챕터 → 「조건 및 스탯」
