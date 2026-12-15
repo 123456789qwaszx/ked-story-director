@@ -483,6 +483,10 @@ public partial class MainWindow : Window
                 // 한 카드의 줄만 바뀌었다 — 그 카드만 다시 짓는다(usability UX13).
                 Graph.RebuildCard(e.NodeId!);
             }
+            else if (plan.RefreshBoardItems)
+            {
+                Graph.RefreshBoardItems();
+            }
             else if (plan.RefreshGraphPositions)
             {
                 // 좌표만 바뀌었다. 카드를 다시 만들면 드래그가 끊긴다.
@@ -506,7 +510,7 @@ public partial class MainWindow : Window
             }
             else if (plan.RefreshSceneFrames)
             {
-                // 장면 이름표의 「메모」 표시만 — 판을 다시 짓지 않는다(에피소드 지시 · usability UX7).
+                // 장면 이름표의 「메모」 표시와 판에 펼친 메모를 함께 갱신한다.
                 Graph.RefreshSceneFrames();
             }
             else if (plan.RefreshAllCardWriting)
@@ -549,7 +553,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                if (plan.RefreshGraphPositions || plan.RefreshSceneFrames || plan.RebuildGraph)
+                if (plan.RefreshBoardItems || plan.RefreshGraphPositions || plan.RefreshSceneFrames || plan.RebuildGraph)
                 {
                     RefreshNoteSpace();
                 }

@@ -67,11 +67,9 @@ public partial class GraphEditorView
         int index = fresh.Items.OfType<ExpandedNodeProjection>().TakeWhile(n => n != added).Count();
 
         // 기존 그룹은 연결선 아래, 메모는 카드 위에 둔다. 그대로인 메모 편집기까지 떼었다 붙이지 않는다.
-        var groups = _session.Project.Files.SelectMany(f => f.BoardItems)
-            .Where(i => i.Kind == BoardItemKind.Frame && _itemVisuals.ContainsKey(i.Id))
-            .Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
         var note = GraphCanvas.Children.OfType<Grid>().FirstOrDefault(control =>
-            control.Tag is string id && !groups.Contains(id) && _itemVisuals.GetValueOrDefault(id) == control);
+            control.Tag is string id && _itemVisuals.TryGetValue(id, out var view) &&
+            view.Root == control && view.Source.Item.Kind != BoardItemKind.Frame);
         _cards.Insert(index, BuildCard(added, note is null ? null : GraphCanvas.Children.IndexOf(note)));
 
         // 새 선택지 칸도 기존 묶음과 같은 방식으로 등록해야 이후 연결·이동·높이 변경을 따라간다.
@@ -80,8 +78,9 @@ public partial class GraphEditorView
         RecordRailGroup(new RailOrigin.FromCard(added.FileId, episode.EpisodeId),
             board.DepsFrom(added.NodeId, episode.EpisodeId), RailAnchors(),
             () => DrawRailsFromCard(board, episode.EpisodeId, new(StringComparer.Ordinal)));
+        int start = _frames.Count + GroupCount;
         for (int i = first; i < _railVisuals.Count; i++)
-            GraphCanvas.Children.Insert(_frames.Count + groups.Count + i, _railVisuals[i]);
+            GraphCanvas.Children.Insert(start + i, _railVisuals[i]);
 
         SettleRailsLater();
         _railReachChanged = false;   // 새 선택지의 폭은 이미 계산했다. 이 폭으로 처음부터 테두리를 그린다.

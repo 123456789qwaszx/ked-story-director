@@ -16,7 +16,12 @@ namespace Vn.App.Views;
 
 public partial class GraphEditorView
 {
-    private readonly Dictionary<string, Grid> _itemVisuals = new(StringComparer.Ordinal);
+    // 포인터 처리기가 잡아 둔 파일과 메모 원본까지 같을 때만 기존 컨트롤을 쓴다.
+    private sealed record ItemSource(StoryFile File, BoardItem Item, PinView? Linked = null);
+    private sealed record ItemView(ItemSource Source, Grid Root, Border Outline);
+    private readonly Dictionary<string, ItemView> _itemVisuals = new(StringComparer.Ordinal);
+    private Grid? ItemRoot(string id) => _itemVisuals.GetValueOrDefault(id)?.Root;
+    private int GroupCount => _itemVisuals.Values.Count(view => view.Source.Item.Kind == BoardItemKind.Frame);
     private bool _hideBoardItems;
     private ItemDrag? _itemDrag;
 
@@ -170,7 +175,7 @@ public partial class GraphEditorView
         area.Delta = delta;
         foreach (var item in area.Items)
         {
-            if (_itemVisuals.TryGetValue(item.Id, out Grid? visual))
+            if (ItemRoot(item.Id) is { } visual)
             {
                 Canvas.SetLeft(visual, item.X + delta.X);
                 Canvas.SetTop(visual, item.Y + delta.Y);
@@ -180,56 +185,78 @@ public partial class GraphEditorView
         return delta;
     }
 
-    private void DrawBoardItems()
+    private IEnumerable<ItemSource> VisibleItems()
     {
-        if (_session is null)
+        if (_session is null || _hideBoardItems)
         {
-            return;
+            yield break;
         }
 
-        foreach (Grid visual in _itemVisuals.Values)
+        foreach (var file in _session.Project.Files.Where(board => _session.ExpandedFileIds.Contains(board.Id)))
         {
-            GraphCanvas.Children.Remove(visual);
-        }
-
-        _itemVisuals.Clear();
-        _itemOutlines.Clear();
-        if (_hideBoardItems)
-        {
-            return;
-        }
-
-        int behind = _frames.Count;
-        foreach (StoryFile file in _session.Project.Files.Where(file => _session.ExpandedFileIds.Contains(file.Id)))
-        {
-            foreach (BoardItem item in VisibleBoardItems(file))
+            foreach (var item in VisibleBoardItems(file))
             {
-                Grid visual = ItemVisual(file, item);
-                _itemVisuals.Add(item.Id, visual);
-                if (item.Kind == BoardItemKind.Frame)
-                {
-                    GraphCanvas.Children.Insert(behind++, visual);
-                }
-                else
-                {
-                    GraphCanvas.Children.Add(visual);
-                }
+                yield return new ItemSource(file, item);
             }
 
-            foreach (var view in VisiblePins(file))
+            foreach (var pin in VisiblePins(file))
             {
-                var visual = ItemVisual(file, view.Item, view);
-                _itemVisuals.Add(view.Item.Id, visual);
-                GraphCanvas.Children.Add(visual);
+                yield return new ItemSource(file, pin.Item, pin);
+            }
+        }
+    }
+
+    // 반환값은 테두리와 미니맵에 반영할 위치·크기·표시 여부가 달라졌는지 나타낸다.
+    private bool DrawBoardItems(bool reuse = false)
+    {
+        var visible = VisibleItems().ToDictionary(source => source.Item.Id, StringComparer.Ordinal);
+        bool boundsChanged = visible.Count != _itemVisuals.Count;
+        foreach (var (id, old) in _itemVisuals.ToArray())
+        {
+            var current = visible.GetValueOrDefault(id);
+            if (reuse && old.Source == current)
+            {
+                continue;
+            }
+
+            if (current is null || ItemBounds(old.Source.Item) != ItemBounds(current.Item))
+            {
+                boundsChanged = true;
+            }
+
+            GraphCanvas.Children.Remove(old.Root);
+            _itemVisuals.Remove(id);
+        }
+
+        // 테두리 다음에 그룹, 카드 위에 메모를 원고 순서대로 끼운다. 그대로인 편집기는 떼지 않는다.
+        int behind = _frames.Count;
+        int front = GraphCanvas.Children.Count - (_itemVisuals.Count - GroupCount);
+        foreach (var source in visible.Values)
+        {
+            bool frame = source.Item.Kind == BoardItemKind.Frame;
+            int index = frame ? behind++ : front++;
+            if (_itemVisuals.ContainsKey(source.Item.Id))
+            {
+                continue;
+            }
+
+            var view = BuildItem(source);
+            _itemVisuals.Add(source.Item.Id, view);
+            GraphCanvas.Children.Insert(index, view.Root);
+            if (frame)
+            {
+                front++;
             }
         }
 
         _pickedItems.IntersectWith(_itemVisuals.Keys);
         HighlightItems();
+        return boundsChanged;
     }
 
-    private Grid ItemVisual(StoryFile file, BoardItem item, PinView? linked = null)
+    private ItemView BuildItem(ItemSource source)
     {
+        var (file, item, linked) = source;
         bool frame = item.Kind == BoardItemKind.Frame;
         Color color = Skin.BoardAccent(item.Tone, item.AccentColor);
         var root = new Grid { Tag = item.Id, ClipToBounds = true };
@@ -273,7 +300,6 @@ public partial class GraphEditorView
             CornerRadius = new CornerRadius(frame ? 10 : 6), IsHitTestVisible = false,
             IsVisible = _pickedItems.Contains(item.Id)
         };
-        _itemOutlines.Add(item.Id, outline);
         root.Children.Add(outline);
         root.Children.Add(grip);
         double HeaderBottom() => Math.Min(item.Height - 16,
@@ -298,7 +324,7 @@ public partial class GraphEditorView
             StartItemDrag(file, item, args, false, linked);
         };
         grip.PointerPressed += (_, args) => StartItemDrag(file, item, args, true, linked);
-        return root;
+        return new ItemView(source, root, outline);
     }
 
     private static void SetBounds(Grid visual, BoardItem item)
@@ -386,7 +412,7 @@ public partial class GraphEditorView
             item = saved;
         }
 
-        if (!_itemVisuals.TryGetValue(item.Id, out var root)) return;
+        if (ItemRoot(item.Id) is not { } root) return;
         var box = new TextBox
         {
             Tag = "inline:" + item.Id, Text = title ? item.Title : item.Body, FontFamily = FontFamily,
@@ -511,7 +537,7 @@ public partial class GraphEditorView
 
             foreach (BoardItem child in items)
             {
-                if (_itemVisuals.TryGetValue(child.Id, out Grid? view))
+                if (ItemRoot(child.Id) is { } view)
                 {
                     Canvas.SetLeft(view, child.X + move.X);
                     Canvas.SetTop(view, child.Y + move.Y);
@@ -521,7 +547,7 @@ public partial class GraphEditorView
             drag.Preview = item with { X = item.X + move.X, Y = item.Y + move.Y };
         }
 
-        if (_itemVisuals.TryGetValue(item.Id, out Grid? visual))
+        if (ItemRoot(item.Id) is { } visual)
         {
             SetBounds(visual, drag.Preview);
         }

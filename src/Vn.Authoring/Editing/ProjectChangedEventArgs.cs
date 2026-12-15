@@ -88,7 +88,10 @@ public enum ProjectChangeKind
     WriterMarks,
 
     /// <summary>대본 판의 그룹·독립 글·메모 표시만 바뀌었다. 카드 좌표와 챕터 원문은 그대로다.</summary>
-    BoardItems
+    BoardItems,
+
+    /// <summary>장면 메모의 본문만 바뀌었다. 이름·색·소속과 카드 배치는 그대로다.</summary>
+    SceneMemo
 }
 
 public sealed class ProjectChangedEventArgs : EventArgs

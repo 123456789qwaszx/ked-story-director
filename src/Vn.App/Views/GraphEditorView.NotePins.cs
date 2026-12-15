@@ -100,7 +100,7 @@ public partial class GraphEditorView
 
         foreach (PinView view in _session.Project.Files.SelectMany(VisiblePins))
         {
-            if (_itemVisuals.TryGetValue(view.Item.Id, out Grid? visual))
+            if (ItemRoot(view.Item.Id) is { } visual)
             {
                 SetBounds(visual, view.Item);
             }

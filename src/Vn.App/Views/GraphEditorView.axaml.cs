@@ -3173,7 +3173,7 @@ public partial class GraphEditorView : UserControl
         if (_session?.Project.FindFileContainingNode(nodeId)?.NotePins.Any(pin =>
             pin.Target.Scope == NoteScope.Episode && pin.Target.Id == nodeId) == true)
         {
-            DrawBoardItems();
+            DrawBoardItems(reuse: true);
         }
 
         CardTitleRefreshCount++;
@@ -3548,19 +3548,22 @@ public partial class GraphEditorView : UserControl
     /// <summary>조건 표만 다시 단 번 — 시험이 본다.</summary>
     internal int BranchConditionRefreshCount { get; private set; }
 
-    /// <summary>
-    /// 챕터 · 장면 테두리와 이름표만 다시 긋는다 — 카드 · 철도는 그대로다(철도는 따라가기만 하고, 아무것도 움직이지 않았으니 다시 긋지 않는다).
-    /// 장면 이름표의 「메모」 표시가 에피소드 지시를 따른다(usability UX7).
-    /// </summary>
+    // 본문은 장면 이름표의 「메모」 표시에도 쓰인다. 표시만 고쳤을 때는 영역이 달라진 경우에만 테두리를 고친다.
     internal void RefreshSceneFrames()
     {
         SceneFrameDrawCount++;
-        DrawChapterFrames(followRails: true);
-        if (_session?.Project.Files.Any(file => file.NotePins.Count > 0) == true ||
-            _itemVisuals.Keys.Any(key => key.StartsWith("pin:", StringComparison.Ordinal)))
-        {
-            DrawBoardItems();
-        }
+        RefreshBoardItems(refreshLabels: true);
+    }
+
+    internal void RefreshBoardItems(bool refreshLabels = false)
+    {
+        bool boundsChanged = DrawBoardItems(reuse: true);
+        if (boundsChanged)
+            ApplyBoardSize();
+        if (boundsChanged || refreshLabels)
+            DrawChapterFrames(followRails: true);
+        if (boundsChanged)
+            RefreshMinimap();
     }
 
     /// <summary>테두리 · 이름표만 다시 그은 번 — 시험이 「판을 다시 짓지 않았다」를 본다.</summary>
@@ -3588,29 +3591,25 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        bool boardChanged = ApplyBoardSize();
+        ApplyBoardSize();
 
         // 끌기 · 크기 바꾸기를 적은 직후의 갱신은 철도를 통째로 긋지 않고 따라간다 — 움직이거나 크기가 바뀐 카드에 기대는 묶음만 다시 긋는다
         // (FollowRails). ⛔ 크기는 2026-11-19까지 통째로 그어 에피소드 160개에서 끌어 놓기 0.8초 · 「글에 맞춤」 0.5초였다(usability UX8).
         PlaceVisuals(_projection, followRails: _committingDrag || _committingResize);
 
         DrawBoardItems();
-        if (boardChanged)
-        {
-            RefreshMinimap();   // 미니맵 배율이 판 크기를 따른다
-        }
     }
 
     /// <summary>
-    /// 판 크기를 프로젝트에 맞춘다 — <see cref="StoryProject.Board"/>, 그려지는 카드가 그보다 바깥이면 그 카드까지(안전장치). 바뀌었으면 참.
+    /// 판 크기를 프로젝트에 맞춘다 — <see cref="StoryProject.Board"/>, 그려지는 카드가 그보다 바깥이면 그 카드까지(안전장치).
     /// 크기 바꾸기(<see cref="ProjectEditor.SetBoardSize"/>)는 자리 변경(Layout)이라 <see cref="RefreshPositions"/>로, 되돌리기는 다시 그리기로 온다 —
     /// 둘 다 여기를 지난다.
     /// </summary>
-    private bool ApplyBoardSize()
+    private void ApplyBoardSize()
     {
         if (_session is null)
         {
-            return false;
+            return;
         }
 
         double width = _session.Project.Board.Width;
@@ -3631,14 +3630,13 @@ public partial class GraphEditorView : UserControl
 
         if (width == _boardWidth && height == _boardHeight)
         {
-            return false;
+            return;
         }
 
         _boardWidth = width;
         _boardHeight = height;
         GraphCanvas.Width = width;
         GraphCanvas.Height = height;
-        return true;
     }
 
     /// <summary>지금 선 카드들의 크기가 프로젝트의 것과 다른가 — 폭과 글 칸 높이.</summary>

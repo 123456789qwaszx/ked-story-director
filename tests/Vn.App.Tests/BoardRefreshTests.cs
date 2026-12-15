@@ -70,4 +70,79 @@ public sealed class BoardRefreshTests : IDisposable
             window.Close();
         }
     });
+
+    [Fact]
+    public void 그룹과_메모만_바꾸면_다른_그룹과_선택지_연결을_유지한다() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            Grid Visual(string id) => canvas.Children.OfType<Grid>().Single(g => g.Tag as string == id);
+            var editor = session.Editor;
+            string file = session.Project.Files[0].Id;
+            editor.AddEdge("ch01", "root", "a", optionLabel: "간다");
+            var first = editor.AddBoardItem(file, BoardItemKind.Frame, "첫 그룹", "", BoardTone.Blue,
+                1500, 100, 400, 230, sceneId: "opening");
+            var other = editor.AddBoardItem(file, BoardItemKind.Frame, "다른 그룹", "", BoardTone.Green,
+                2400, 100, 400, 230, sceneId: "hall");
+            var target = new NoteTarget(NoteScope.Scene, "opening");
+            var extra = editor.AddSceneMemo("ch01", "opening");
+            var pin = new NotePin(target, 10, 530, 400, 200, BoardTone.Blue);
+            editor.SetNotePin(file, pin);
+            editor.SetNotePin(file, pin with { Target = extra, OffsetX = 470 });
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            graph.RefreshPositions();
+            Dispatcher.UIThread.RunJobs();
+
+            string memoId = $"pin:{file}:Scene:opening";
+            var untouched = Visual(other.Id);
+            var rails = graph.RailVisuals.ToArray();
+            int drawings = graph.RailDrawCount;
+            void Check(Action edit)
+            {
+                edit();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Same(untouched, Visual(other.Id));
+                Assert.Equal(drawings, graph.RailDrawCount);
+                Assert.Equal([("root", "간다")], graph.ArrivalsInto("a"));
+                Assert.All(rails, rail => Assert.Contains(rail, graph.RailVisuals));
+            }
+
+            var original = Visual(memoId);
+            Check(() => editor.UpdateBoardItem(file, first with { X = 1650, AccentColor = 3 }));
+            Assert.Equal(1650, Canvas.GetLeft(Visual(first.Id)));
+            Assert.Same(original, Visual(memoId));
+            Check(() => editor.EditSceneMemo("ch01", extra, "두 번째"));
+            Assert.Same(original, Visual(memoId));
+            Check(() => editor.EditSceneMemo("ch01", target, "첫 번째"));
+            Assert.NotSame(original, Visual(memoId));
+            double left = Canvas.GetLeft(Visual(memoId));
+            Check(() => editor.SetNotePin(file, pin with { OffsetX = 180 }));
+            Assert.Equal(left + 170, Canvas.GetLeft(Visual(memoId)));
+            Check(() => editor.SetNotePin(file, pin with { Visible = false }));
+            Assert.DoesNotContain(canvas.Children, c => c.Tag as string == memoId);
+            Check(() => editor.SetNotePin(file, pin));
+            int Index(string id) => canvas.Children.IndexOf(Visual(id));
+            Assert.True(Index(first.Id) < Index(other.Id));
+            Assert.True(Index(other.Id) < canvas.Children.IndexOf(rails[0]));
+            Assert.True(canvas.Children.IndexOf(rails[^1]) < Index(memoId));
+            Assert.True(Index(memoId) < Index(memoId + ":" + extra.MemoId));
+
+            editor.Undo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.DoesNotContain(canvas.Children, c => c.Tag as string == memoId);
+            editor.Redo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(left, Canvas.GetLeft(Visual(memoId)));
+            Assert.NotSame(untouched, Visual(other.Id));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }
