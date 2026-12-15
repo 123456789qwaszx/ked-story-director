@@ -10,15 +10,20 @@ namespace Vn.Authoring.Serialization;
 public static class StoryFileJson
 {
     // 실제로 쓴 기능에 맞춘 최소 버전. 구판에서 모르는 데이터를 버리고 덮어쓰지 않게 한다.
-    public const int CurrentFormatVersion = 6;
+    public const int CurrentFormatVersion = 7;
+    private const int SceneItemVersion = 6;
     private const int PinVersion = 5;
     private const int ItemVersion = 4;
     private const int NarrativeVersion = 3;
 
-    private static int VersionFor(StoryFile file) =>
-        file.BoardItems.Any(i => i.SceneId is not null) || file.NotePins.Any(p => p.Target.MemoId is not null)
-            ? CurrentFormatVersion : file.NotePins.Count > 0 ? PinVersion :
-                file.BoardItems.Count > 0 ? ItemVersion : NarrativeVersion;
+    private static int VersionFor(StoryFile file)
+    {
+        if (file.BoardItems.Any(i => i.AccentColor.HasValue) || file.NotePins.Any(p => p.AccentColor.HasValue))
+            return CurrentFormatVersion;
+        if (file.BoardItems.Any(i => i.SceneId is not null) || file.NotePins.Any(p => p.Target.MemoId is not null))
+            return SceneItemVersion;
+        return file.NotePins.Count > 0 ? PinVersion : file.BoardItems.Count > 0 ? ItemVersion : NarrativeVersion;
+    }
 
     private static readonly JsonSerializerOptions ItemOptions = new()
     {

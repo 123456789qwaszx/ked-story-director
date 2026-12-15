@@ -231,12 +231,7 @@ public partial class GraphEditorView
     private Grid ItemVisual(StoryFile file, BoardItem item, PinView? linked = null)
     {
         bool frame = item.Kind == BoardItemKind.Frame;
-        Color color = item.Tone switch
-        {
-            BoardTone.Green => Skin.Success,
-            BoardTone.Amber => Skin.Warning,
-            _ => Skin.Accent
-        };
+        Color color = Skin.BoardAccent(item.Tone, item.AccentColor);
         var root = new Grid { Tag = item.Id, ClipToBounds = true };
         SetBounds(root, item);
         if (frame)

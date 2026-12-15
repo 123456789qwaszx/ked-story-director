@@ -309,21 +309,84 @@ public partial class MainWindow
         return button;
     }
 
-    private Control TonePicker(BoardTone current, Action<BoardTone> choose)
+    // 원래 세 색은 테마를 따른다. 장면 팔레트와 RGB도 장면 색과 같은 표시·선택 규칙을 쓴다.
+    private Control AccentPicker(BoardTone tone, int? accent, Action<BoardTone, int?> choose)
     {
-        var picker = new ComboBox
+        var row = new WrapPanel { Tag = "board-tone", HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 280 };
+        var swatches = new List<(BoardTone? Tone, int? Color, Button Button)>();
+
+        void Select(BoardTone next, int? color) => UiGuard.Run(_session, Ui.Author_Color, () =>
         {
-            Tag = "board-tone", ItemsSource = new[] { Ui.Author_Blue, Ui.Author_Green, Ui.Author_Amber },
-            SelectedIndex = (int)current, MinWidth = 105, FontSize = Skin.Font(11)
-        };
-        picker.SelectionChanged += (_, _) =>
+            choose(next, color);
+            tone = next;
+            accent = color;
+            SceneColorMenu.Remember(color);
+            Refresh();
+        });
+
+        Button Swatch(BoardTone? preset, int? color, string name, string key)
         {
-            if (picker.SelectedIndex >= 0) UiGuard.Run(_session, Ui.Author_Color, () => choose((BoardTone)picker.SelectedIndex));
+            var button = new Button
+            {
+                Tag = "board-tone:" + key,
+                Content = color is int slot ? SceneColorMenu.Dot(slot, 14) : new Avalonia.Controls.Shapes.Ellipse
+                {
+                    Width = 14, Height = 14, Fill = Skin.BoardAccent(preset!.Value, null).Brush()
+                },
+                Padding = new Thickness(5, 4), Margin = new Thickness(0, 0, 2, 4),
+                MinHeight = 0, BorderThickness = new Thickness(2), Background = Brushes.Transparent
+            };
+            ToolTip.SetTip(button, name);
+            button.Click += (_, _) => Select(preset ?? tone, color);
+            swatches.Add((preset, color, button));
+            return button;
+        }
+
+        int Current()
+        {
+            if (accent is int color) return color;
+            var mark = Skin.BoardAccent(tone, null);
+            return SceneColors.Custom((mark.R << 16) | (mark.G << 8) | mark.B);
+        }
+
+        var rgb = new Button
+        {
+            Content = Ui.SceneColor_ChooseRgb, Tag = "board-tone:rgb", FontSize = Skin.Font(10),
+            Padding = new Thickness(8, 4), MinHeight = 0
         };
+        Button? custom = null;
+        rgb.Flyout = SceneColorMenu.Chooser(_session, Current, color => Select(tone, color));
+        row.Children.Add(Swatch(BoardTone.Blue, null, Ui.Author_Blue, "blue"));
+        row.Children.Add(Swatch(BoardTone.Green, null, Ui.Author_Green, "green"));
+        row.Children.Add(Swatch(BoardTone.Amber, null, Ui.Author_Amber, "amber"));
+        for (int slot = 1; slot <= SceneColors.Count; slot++)
+            row.Children.Add(Swatch(null, slot, SceneColorMenu.NameOf(slot), slot.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        row.Children.Add(rgb);
+        void Refresh()
+        {
+            if (custom is not null)
+            {
+                row.Children.Remove(custom);
+                swatches.RemoveAll(s => s.Button == custom);
+                custom = null;
+            }
+            if (accent is int picked && SceneColors.IsCustom(picked))
+            {
+                custom = Swatch(null, picked, SceneColorMenu.NameOf(picked), "custom");
+                row.Children.Insert(row.Children.IndexOf(rgb), custom);
+            }
+            foreach (var s in swatches)
+            {
+                bool active = s.Color == accent && (s.Tone is null || s.Tone == tone);
+                s.Button.BorderBrush = active ? Skin.Selection.Brush() : Brushes.Transparent;
+            }
+        }
+
+        Refresh();
         return new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8,
-            Children = { new TextBlock { Text = Ui.Author_Color, VerticalAlignment = VerticalAlignment.Center }, picker }
+            Spacing = 5, Children = { new TextBlock { Text = Ui.Author_Color, FontSize = Skin.Font(12) }, row }
         };
     }
 
@@ -341,8 +404,11 @@ public partial class MainWindow
 
         if (file.NotePins.Find(p => p.Target == target) is { } pin)
         {
-            panel.Children.Add(TonePicker(pin.Tone, tone =>
-                Apply(() => _session.Editor.SetNotePin(file.Id, pin with { Tone = tone }))));
+            panel.Children.Add(AccentPicker(pin.Tone, pin.AccentColor, (tone, color) => Apply(() =>
+            {
+                if (_session.Project.FindFile(file.Id)?.NotePins.Find(p => p.Target == target) is { } latest)
+                    _session.Editor.SetNotePin(file.Id, latest with { Tone = tone, AccentColor = color });
+            })));
             panel.Children.Add(SmallButton(Ui.Author_FitText, "memo-fit", () => Apply(() => Graph.FitPin(file, pin))));
         }
 
@@ -409,7 +475,8 @@ public partial class MainWindow
             WireNote(body, Ui.Author_Body, () => Latest()?.Body, value => Update(i => i with { Body = value }), null);
             _sheet.Children.Add(body);
         }
-        _sheet.Children.Add(TonePicker(item.Tone, tone => Update(i => i with { Tone = tone })));
+        _sheet.Children.Add(AccentPicker(item.Tone, item.AccentColor,
+            (tone, color) => Update(i => i with { Tone = tone, AccentColor = color })));
         if (!frame)
             _sheet.Children.Add(SmallButton(Ui.Author_FitText, "item-fit", () =>
             {

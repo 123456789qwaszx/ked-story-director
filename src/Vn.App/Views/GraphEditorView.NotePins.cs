@@ -67,7 +67,10 @@ public partial class GraphEditorView
         string key = $"pin:{file.Id}:{target.Scope}:{target.Id}" + (target.MemoId is null ? "" : ":" + target.MemoId);
         var item = new BoardItem(key, BoardItemKind.Note, title, body,
             pin.Tone, Math.Clamp(anchor.X + pin.OffsetX, 0, BoardSize.Maximum - pin.Width),
-            Math.Clamp(anchor.Y + pin.OffsetY, 0, BoardSize.Maximum - pin.Height), pin.Width, pin.Height, []);
+            Math.Clamp(anchor.Y + pin.OffsetY, 0, BoardSize.Maximum - pin.Height), pin.Width, pin.Height, [])
+        {
+            AccentColor = pin.AccentColor
+        };
         return new PinView(pin, sceneId, episodeId, anchor, item);
     }
 

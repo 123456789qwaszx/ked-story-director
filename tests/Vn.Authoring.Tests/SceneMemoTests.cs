@@ -18,6 +18,45 @@ public class SceneMemoTests
     }
 
     [Fact]
+    public void CustomAccentsUseBoardVersionSevenOnlyWhenNeededAndSurviveTransfer()
+    {
+        var (editor, file) = Setup();
+        var frame = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "배경", "", BoardTone.Green,
+            100, 200, 460, 310, sceneId: "opening");
+        var target = new NoteTarget(NoteScope.Scene, "opening");
+        var pin = new NotePin(target, 320, 400, 340, 145, BoardTone.Amber);
+        editor.SetNotePin(file.Id, pin);
+        string old = StoryFileJson.Write(file);
+        Assert.Contains("\"formatVersion\": 6", old);
+        Assert.DoesNotContain("accentColor", old);
+
+        editor.UpdateBoardItem(file.Id, frame with { AccentColor = 5 });
+        Assert.Contains("\"formatVersion\": 7", StoryFileJson.Write(file));
+        int rgb = SceneColors.Custom(0xAB24FE);
+        editor.SetNotePin(file.Id, pin with { AccentColor = rgb });
+        string saved = StoryFileJson.Write(file);
+        var opened = StoryFileJson.Read(saved);
+        Assert.Equal(5, opened.BoardItems.Single().AccentColor);
+        Assert.Equal(rgb, opened.NotePins.Single().AccentColor);
+        Assert.Equal(saved, StoryFileJson.Write(opened));
+        Assert.Throws<InvalidDataException>(() => StoryFileJson.Read(saved.Replace("\"formatVersion\": 7", "\"formatVersion\": 6")));
+        Assert.Throws<InvalidDataException>(() => editor.UpdateBoardItem(file.Id, frame with { AccentColor = 6 }));
+        Assert.Throws<InvalidDataException>(() => editor.SetNotePin(file.Id, pin with { AccentColor = -1 }));
+        Assert.Equal(saved, StoryFileJson.Write(file));
+
+        editor.SendSceneMemo("a", target, "first");
+        var sent = Assert.Single(file.NotePins);
+        Assert.Equal(NoteScope.Episode, sent.Target.Scope);
+        Assert.Equal(rgb, sent.AccentColor);
+        editor.Undo();
+        Assert.Equal(saved, StoryFileJson.Write(editor.Project.Files.Single()));
+        editor.UpdateBoardItem(file.Id, frame);
+        Assert.Contains("\"formatVersion\": 7", StoryFileJson.Write(editor.Project.Files.Single()));
+        editor.SetNotePin(file.Id, pin);
+        Assert.Equal(old, StoryFileJson.Write(editor.Project.Files.Single()));
+    }
+
+    [Fact]
     public void IndependentNotesRoundTripAndFollowOnlyTheirOwner()
     {
         var (editor, file) = Setup();

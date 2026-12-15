@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Vn.App.Theming;
 using Vn.Authoring.Chapters;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -180,6 +182,100 @@ public sealed class BoardItemInteractionTests : IDisposable
             Assert.Empty(file.NotePins);
             session.Editor.Undo();
             Assert.Equal("AC", ChapterSceneNotes.MemoText(session.Editor.FindChapter("ch01")!.SceneNotes, "opening", null));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData("group")]
+    [InlineData("scene")]
+    [InlineData("direction")]
+    public void AccentPaletteAndRgbChangeOnlyTheSelectedItem(string kind) => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var file = session.Project.Files[0];
+            var editor = session.Editor;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            bool group = kind == "group";
+            var owner = EpisodeNaming.CardFor(session.Project, "ch01", "root")!;
+            var target = kind == "direction" ? new NoteTarget(NoteScope.Episode, owner.Id)
+                : new NoteTarget(NoteScope.Scene, "opening");
+            string id;
+            if (group)
+            {
+                graph.AddSceneGroup("ch01", "opening");
+                id = file.BoardItems.Single().Id;
+            }
+            else
+            {
+                editor.UpdateEpisodeMemo("ch01", "root", "동작");
+                graph.ToggleNotePin(file, target);
+                Settle();
+                id = $"pin:{file.Id}:{target.Scope}:{target.Id}";
+                var face = canvas.Children.OfType<Grid>().Single(g => Equals(g.Tag, id)).Children[0];
+                LeftClick(window, face, new Point(12, 8));
+            }
+            Settle();
+
+            Control Options()
+            {
+                if (group) return graph.ShownSideHost;
+                var more = graph.ShownSideHost.GetLogicalDescendants().OfType<Button>().Single(b =>
+                    Equals(b.Tag, $"note-options:{target.Scope}:{target.Id}"));
+                var flyout = Assert.IsType<Flyout>(more.Flyout);
+                flyout.ShowAt(more);
+                Settle();
+                return Assert.IsType<StackPanel>(flyout.Content);
+            }
+
+            Button Pick(string key) => Options().GetLogicalDescendants().OfType<Button>()
+                .Single(button => Equals(button.Tag, "board-tone:" + key));
+            void Click(Button button)
+            {
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Settle();
+            }
+
+            int? Accent() => group ? file.BoardItems.Single().AccentColor : file.NotePins.Single().AccentColor;
+            Color Rendered()
+            {
+                var root = canvas.Children.OfType<Grid>().Single(g => Equals(g.Tag, id));
+                var face = (Border)root.Children[group ? 1 : 0];
+                return ((ISolidColorBrush)face.BorderBrush!).Color;
+            }
+
+            Click(Pick("5"));
+            Assert.Equal(5, Accent());
+            Assert.Equal(Skin.SceneMarkOf(5), Rendered());
+            var rgb = Pick("rgb");
+            rgb.Flyout!.ShowAt(rgb);
+            Settle();
+            var chooser = SceneColorMenu.LastChooser!;
+            Assert.Equal(SceneColorMenu.RgbOf(5).Hex, chooser.Hex.Text);
+            chooser.Hex.Text = "#3366CC";
+            Settle();
+            Click(chooser.Apply);
+            int color = SceneColors.Custom(0x3366CC);
+            Assert.Equal(color, Accent());
+            Assert.Equal(Skin.SceneMarkOf(color), Rendered());
+            Assert.Contains(SceneColorMenu.RgbOf(color), SceneColorMenu.UsedInProject(session.Project));
+            Assert.Null(ChapterSceneNotes.ColorOf(editor.FindChapter("ch01")!.SceneNotes, "opening"));
+
+            Click(Pick("amber"));
+            Assert.Null(Accent());
+            Assert.Equal(Skin.Warning, Rendered());
+            editor.Undo();
+            Settle();
+            Assert.Equal(Skin.SceneMarkOf(color), Rendered());
+            editor.Redo();
+            Settle();
+            Assert.Equal(Skin.Warning, Rendered());
         }
         finally
         {
