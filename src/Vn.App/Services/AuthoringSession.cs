@@ -726,6 +726,13 @@ internal sealed class AuthoringSession
 
     private void OnEditorChanged(object? sender, ProjectChangedEventArgs e)
     {
+        // 판 위의 글과 그룹은 파일 목록, 화자와 선택한 노드를 바꾸지 않는다.
+        if (e.Kind == ProjectChangeKind.BoardItems && !e.FromHistory)
+        {
+            Changed?.Invoke(this, e);
+            return;
+        }
+
         bool activeChanged = false;
         bool expandedChanged = false;
         bool fileListChanged = false;

@@ -13,11 +13,11 @@ public sealed partial class ProjectEditor
         int index = file.NotePins.FindIndex(existing => existing.Target == pin.Target);
         if (index < 0)
         {
-            Mutate(ProjectChangeKind.Layout, () => file.NotePins.Add(pin));
+            Mutate(ProjectChangeKind.BoardItems, () => file.NotePins.Add(pin));
         }
         else if (file.NotePins[index] != pin)
         {
-            Mutate(ProjectChangeKind.Layout, () => file.NotePins[index] = pin);
+            Mutate(ProjectChangeKind.BoardItems, () => file.NotePins[index] = pin);
         }
     }
 
@@ -28,7 +28,7 @@ public sealed partial class ProjectEditor
         int index = file.NotePins.FindIndex(pin => pin.Target == target);
         if (index >= 0)
         {
-            Mutate(ProjectChangeKind.Layout, () => file.NotePins.RemoveAt(index));
+            Mutate(ProjectChangeKind.BoardItems, () => file.NotePins.RemoveAt(index));
         }
     }
 

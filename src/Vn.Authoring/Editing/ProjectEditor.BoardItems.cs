@@ -24,7 +24,7 @@ public sealed partial class ProjectEditor
         };
         CheckFrameScene(file, item);
         BoardItem.Validate(file, [.. file.BoardItems, item]);
-        Mutate(ProjectChangeKind.Layout, () => file.BoardItems.Add(item));
+        Mutate(ProjectChangeKind.BoardItems, () => file.BoardItems.Add(item));
         return item;
     }
 
@@ -72,7 +72,8 @@ public sealed partial class ProjectEditor
             }
         }
 
-        Mutate(ProjectChangeKind.Layout, () =>
+        // 기존 그룹은 이동할 때 대사 카드도 옮길 수 있다. 이 경우 카드와 연결선도 갱신한다.
+        Mutate(cards.Count == 0 ? ProjectChangeKind.BoardItems : ProjectChangeKind.Layout, () =>
         {
             file.BoardItems.Clear();
             file.BoardItems.AddRange(next);
@@ -92,7 +93,7 @@ public sealed partial class ProjectEditor
             return;
         }
 
-        Mutate(ProjectChangeKind.Layout, () =>
+        Mutate(ProjectChangeKind.BoardItems, () =>
         {
             file.BoardItems.Remove(found);
             DetachMember(file, itemId);

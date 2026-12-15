@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using Vn.App.Services;
 using Vn.App.Theming;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Editing;
 using Vn.Authoring.Text;
 using Vn.App.Strings;
 using Vn.Authoring.Strings;
@@ -664,11 +665,11 @@ public partial class ChapterGraphView : UserControl
         _session = session;
         _reportScope = default;
         _centerSheet = true;   // 새 세션의 판 — 가운데에 놓는다
-        // 작가용 글 서식만 바뀐 것은 다시 읽지 않는다 — [구성]에 보이지 않고 내보내기에도 나가지 않는다(writer-formatting). 되돌리기 · 다시 실행은 프로젝트가
-        // 통째로 새것이라 다시 읽는다.
+        // 판 표시만 바뀌면 앞서 예약한 본문 내보내기는 그대로 두고 새 작업은 예약하지 않는다.
+        // 실행 취소와 다시 실행은 프로젝트 객체를 교체하므로 구성도 다시 읽는다.
         _sessionChanged = (_, args) =>
         {
-            if (args.Kind != Vn.Authoring.Editing.ProjectChangeKind.WriterMarks || args.FromHistory)
+            if (args.FromHistory || args.Kind is not (ProjectChangeKind.WriterMarks or ProjectChangeKind.BoardItems))
             {
                 QueueReload();
             }
@@ -700,7 +701,7 @@ public partial class ChapterGraphView : UserControl
     }
 
     /// <summary>세션 구독을 끊을 수 있도록 들고 있는다 — 람다를 바로 걸면 뗄 수가 없다.</summary>
-    private EventHandler<Vn.Authoring.Editing.ProjectChangedEventArgs>? _sessionChanged;
+    private EventHandler<ProjectChangedEventArgs>? _sessionChanged;
     private EventHandler? _hideEmptyChanged;
     private EventHandler? _showIdsChanged;
     private EventHandler? _speakersChanged;

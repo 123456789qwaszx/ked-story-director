@@ -85,7 +85,10 @@ public enum ProjectChangeKind
     /// 카드 하나의 <b>작가용 글 서식</b>(굵게 · 색 · 글꼴 · 크기 · 정렬)만 바뀌었다 — 어느 카드인지는 <see cref="ProjectChangedEventArgs.NodeId"/>다.
     /// 글도 줄도 그대로라 [대본] 판은 그 카드의 글 칸 꾸밈만 다시 입히고, [구성]은 다시 읽지 않는다(서식은 내보내기에 나가지 않는다 · writer-formatting).
     /// </summary>
-    WriterMarks
+    WriterMarks,
+
+    /// <summary>대본 판의 그룹·독립 글·메모 표시만 바뀌었다. 카드 좌표와 챕터 원문은 그대로다.</summary>
+    BoardItems
 }
 
 public sealed class ProjectChangedEventArgs : EventArgs

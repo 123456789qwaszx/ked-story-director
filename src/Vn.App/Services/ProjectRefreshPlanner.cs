@@ -43,7 +43,7 @@ internal static class ProjectRefreshPlanner
 
         return kind switch
         {
-            ProjectChangeKind.Layout => new ProjectRefreshPlan(
+            ProjectChangeKind.BoardItems or ProjectChangeKind.Layout => new ProjectRefreshPlan(
                 RebuildGraph: false,
                 RefreshGraphPositions: true,
                 RebuildInspector: false),
