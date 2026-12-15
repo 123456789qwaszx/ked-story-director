@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Vn.App.Services;
 using Vn.App.Views;
 using Vn.Authoring.Model;
+using Vn.Authoring.Serialization;
 
 namespace Vn.App.Tests;
 
@@ -26,26 +27,10 @@ public sealed class BoardCaptureProbe
         if (!string.IsNullOrWhiteSpace(input))
         {
             Assert.Null(Environment.GetEnvironmentVariable("CI"));
-            Request request = JsonSerializer.Deserialize<Request>(File.ReadAllText(input))!;
+            var request = JsonSerializer.Deserialize<Request>(File.ReadAllText(input));
+            Assert.NotNull(request);
             Assert.NotEmpty(request.Shots);
-            Directory.CreateDirectory(request.Output);
-            var window = new MainWindow { Width = 1920, Height = 1200 };
-            window.Show();
-            try
-            {
-                Settle(window);
-                window.SessionProbe.Open(request.Manifest);
-                if (request.HideEmpty)
-                {
-                    AuthoringSession session = window.SessionProbe;
-                    session.SetHideEmptyChoices(session.Project.EnumerateNodes().Select(node => node.Id).ToArray(), true);
-                }
-                Capture(window, request.Shots, request.Output, wide: true);
-            }
-            finally
-            {
-                window.Close();
-            }
+            CaptureCopy(request);
             return;
         }
 
@@ -63,6 +48,43 @@ public sealed class BoardCaptureProbe
         }
     });
 
+    private static void CaptureCopy(Request request)
+    {
+        // 구성 탭은 열기만 해도 AutoExport를 실행한다. 입력 프로젝트의 exported와
+        // 배달 대상이 바뀌지 않도록 저작 데이터만 별도 디렉터리에 복제한다.
+        StoryProject source = ProjectStore.Load(request.Manifest).Project;
+        Directory.CreateDirectory(request.Output);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(request.Output));
+        DirectoryInfo scratch = Directory.CreateTempSubdirectory("vn-board-copy-");
+        try
+        {
+            string copy = Path.Combine(scratch.FullName, "project", Path.GetFileName(request.Manifest));
+            ProjectStore.Save(copy, source);
+            var window = new MainWindow { Width = 1920, Height = 1200 };
+            window.Show();
+            try
+            {
+                Settle(window);
+                AuthoringSession session = window.SessionProbe;
+                session.Open(copy);
+                if (request.HideEmpty)
+                {
+                    session.SetHideEmptyChoices(session.Project.EnumerateNodes().Select(node => node.Id).ToArray(), true);
+                }
+
+                Capture(window, request.Shots, request.Output, wide: true);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
     private static void Capture(MainWindow window, Shot[] shots, string output, bool wide)
     {
         AuthoringSession session = window.SessionProbe;
@@ -75,6 +97,7 @@ public sealed class BoardCaptureProbe
             session.SetShowMinimap(false);
             session.SetShowIds(false);
         }
+
         foreach (StoryFile board in session.Project.Files)
         {
             session.SetFileExpanded(board.Id, expanded: true);
@@ -101,6 +124,7 @@ public sealed class BoardCaptureProbe
                 Assert.NotNull(session.Project.FindNode(shot.Node));
                 session.Select(shot.Node);
             }
+
             Settle(window);
             var scroll = view.FindControl<ScrollViewer>("GraphScroll")!;
             var canvas = view.FindControl<Canvas>("GraphCanvas")!;
@@ -129,6 +153,7 @@ public sealed class BoardCaptureProbe
             frame.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             report.Add($"{name}\t{shot.Chapter}\t{tabs.SelectedIndex}\t{scale:F3}\t{scroll.Viewport}\t{scroll.Offset}");
         }
+
         File.WriteAllLines(Path.Combine(output, "views.tsv"), report);
     }
 
