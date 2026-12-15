@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Controls;
+using Vn.App.Strings;
 using Vn.Authoring.Chapters;
 using Vn.Authoring.Graph;
 using Vn.Authoring.Model;
@@ -21,6 +24,245 @@ public partial class GraphEditorView
         {
             AddingEpisode = outer;
         }
+    }
+
+    /// <summary>
+    /// 누른 자리(카드의 왼위)에 에피소드 카드를 세운다 — <paramref name="sceneId"/>의 장면에, 없으면 새 장면(「새 장면」)과 함께. 카드 · 장면 이름이 한 되돌리기
+    /// 칸이고(<see cref="AddEpisodeCard"/>와 같은 명령), 세운 카드를 고른다.
+    /// </summary>
+    private void AddEpisodeAt(string chapterId, string? sceneId, Point at)
+    {
+        if (_session?.Editor.FindChapter(chapterId) is not { } chapter ||
+            EpisodeNaming.BoardOf(_session.Project, chapterId) is not { } board)
+        {
+            return;
+        }
+
+        var made = CreateEpisodeCard(chapter, board, sceneId, ClampNodeX(at.X), ClampNodeY(at.Y));
+        _session.Select(made.Card.Id);
+        _session.SetStatus(made.SceneMade is not null
+            ? string.Format(Ui.Board_CreatedSceneAndAddedEpisode, NewNames.Scene)
+            : string.Format(Ui.Board_AddedEpisodeToSceneWhere, (ChapterSceneNotes.NameOf(chapter.SceneNotes, sceneId!) is { Length: > 0 } named ? named : sceneId)));
+    }
+
+    /// <summary>
+    /// 새 챕터의 첫 장면 · 첫 에피소드(2026-11-18 소유자 — 「새로운 챕터를 만들 때, 1개의 장면과 1개의 에피소드는 같이」) — 셸의 「챕터 추가」가 챕터와
+    /// 같은 되돌리기 칸 안에서 부른다. 카드는 판 우클릭이면 누른 자리, 아니면 판의 모든 카드 오른쪽(<see cref="NewChapterSpot"/>)에 선다.
+    /// </summary>
+    internal void AddFirstEpisode(string chapterId, Point? at)
+    {
+        if (_session?.Editor.FindChapter(chapterId) is not { } chapter ||
+            EpisodeNaming.BoardOf(_session.Project, chapterId) is not { } board)
+        {
+            return;
+        }
+
+        // 누른 자리가 카드의 왼위다(2026-12-04 소유자 — 「우클릭 한 곳이 아니라 그것보다 조금 왼쪽에 생성되는 게 불편함」 · ⛔ 그 전에는 카드 폭의 반만큼
+        // 왼쪽 · 20 위에 섰다).
+        (double x, double y) = at is { } point
+            ? (ClampNodeX(point.X), ClampNodeY(point.Y))
+            : NewChapterSpot();
+
+        CreateEpisodeCard(chapter, board, sceneId: null, x, y);
+    }
+
+    /// <summary>새 챕터의 첫 카드가 설 자리 — 판의 모든 카드와 보이는 그룹·메모 오른쪽, 맨 위 카드와 같은 높이. 챕터들은 한 판에 서므로 겹치지 않게 비켜 선다.</summary>
+    private (double X, double Y) NewChapterSpot()
+    {
+        List<DialogueNode> cards = _session!.Project.Files.SelectMany(file => file.Nodes).OfType<DialogueNode>().ToList();
+
+        if (cards.Count == 0)
+        {
+            return (ClampNodeX(NewChapterGap / 2), ClampNodeY(NewChapterGap / 2));
+        }
+
+        double right = cards.Max(card => card.Layout.X + (card.Layout.Width ?? CardWidth));
+        foreach (var item in ShownItems())
+        {
+            right = Math.Max(right, item.Bounds.Right);
+        }
+
+        return (ClampNodeX(right + NewChapterGap), ClampNodeY(cards.Min(card => card.Layout.Y)));
+    }
+
+    /// <summary>새 챕터가 앞 챕터들의 카드에서 비켜 서는 거리 — 챕터 · 장면 테두리와 이름표가 들어가고도 남는다.</summary>
+    private const double NewChapterGap = 240;
+
+    /// <summary>
+    /// 그 자리에 에피소드 카드를 세운다 — <paramref name="sceneId"/>의 장면에, 없으면 새 장면(「새 장면」)과 함께. 카드 · 장면 이름이 한 되돌리기
+    /// 칸이다([＋ 에피소드]와 같은 명령). 고르지는 않는다 — 부른 쪽이 정한다.
+    /// </summary>
+    private (DialogueNode Card, string? SceneMade) CreateEpisodeCard(
+        ChapterDocument chapter, StoryFile board, string? sceneId, double x, double y)
+    {
+        var editor = _session!.Editor;
+        string? sceneMade = null;
+        DialogueNode? created = null;
+
+        BatchEpisodeAddition(() =>
+        {
+            string scene = sceneId ?? (sceneMade = NewNames.NextSceneId(chapter));
+            created = editor.AddDialogueNode(board.Id, scene, x, y, title: NewNames.Episode);
+
+            if (sceneMade is not null)
+            {
+                editor.SetSceneName(chapter.ChapterId, sceneMade, NewNames.Scene);
+            }
+        });
+
+        return (created!, sceneMade);
+    }
+
+    /// <summary>
+    /// <b>[＋ 에피소드]</b> — 에피소드는 늘 챕터와 장면에 속한다(2026-11-17 소유자 · scene-required E1).
+    /// 챕터는 지금 판(활성 판)의 챕터다 — 활성 판이 없으면(챕터가 하나도 없을 때) 단추가 꺼져 있다(<see cref="Rebuild"/>). 첫 챕터는 판
+    /// 한가운데 [＋ 첫 챕터 만들기]나 「챕터 추가」로 세운다(first-chapter F1).
+    /// 장면은 고른 장면(인스펙터에 장면 요약이 서 있다) → 고른 카드의 장면(분기 카드면 그 집의 장면) → <b>새 장면</b> 차례로 정한다(빈
+    /// 챕터도). 이미 있는 장면이면 그 장면 테두리 옆에(접은 장면이면 보고 있는 곳에), 새 장면이면 보고 있는 화면 가운데에 선다. 장면 ·
+    /// 카드가 되돌리기 한 칸이다.
+    /// </summary>
+    private void AddEpisodeCard()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        string? failure = null;
+        string? chapterMade = null;
+        string? sceneMade = null;
+        string? sceneName = null;
+        DialogueNode? created = null;
+
+        BatchEpisodeAddition(() =>
+        {
+            if (TargetChapter(out failure, out chapterMade) is not { } chapter ||
+                EpisodeNaming.BoardOf(_session.Project, chapter.ChapterId) is not { } board)
+            {
+                return;
+            }
+
+            string? sceneId = SceneForNewCard(chapter, board);
+            var (x, y) = sceneId is not null && PlaceBesideScene(board.Id, sceneId) is { } beside
+                ? beside
+                : ViewportSpot(board);
+
+            (created, sceneMade) = CreateEpisodeCard(chapter, board, sceneId, x, y);
+            string owner = sceneId ?? sceneMade!;
+            sceneName = ChapterSceneNotes.NameOf(chapter.SceneNotes, owner) ?? owner;
+        });
+
+        if (created is null)
+        {
+            _session.SetStatus(failure ?? Ui.Board_CouldnTFindChapterTo);
+            return;
+        }
+
+        _session.Select(created.Id);
+        _session.SetStatus(
+            chapterMade is not null
+                ? string.Format(Ui.Board_CreatedChapterAndSceneAnd, NewNames.Chapter, NewNames.Scene)
+                : sceneMade is not null
+                    ? string.Format(Ui.Board_CreatedSceneAndAddedEpisode2, NewNames.Scene)
+                    : string.Format(Ui.Board_AddedEpisodeToScene, sceneName));
+    }
+
+    // 장면을 고르지 않았거나 접어 두었으면 보는 곳 가운데에 놓고, 연속 생성은 계단으로 비킨다.
+    private (double X, double Y) ViewportSpot(StoryFile board)
+    {
+        double stagger = (board.Nodes.Count % 5) * 26;
+        return (
+            ClampNodeX(((GraphScroll.Offset.X + GraphScroll.Viewport.Width / 2) / _zoom) - CardDefaults.Width / 2 + stagger),
+            ClampNodeY(((GraphScroll.Offset.Y + GraphScroll.Viewport.Height / 2) / _zoom) - 90 + stagger));
+    }
+
+    /// <summary>
+    /// 새 카드가 설 챕터 — 지금 판의 챕터, 아니면 첫 챕터. 챕터가 하나도 없으면 「새 챕터」를 세운다(<paramref name="chapterMade"/>).
+    /// </summary>
+    private ChapterDocument? TargetChapter(out string? failure, out string? chapterMade)
+    {
+        failure = null;
+        chapterMade = null;
+
+        if (_session!.ActiveFile is { } active)
+        {
+            return EpisodeNaming.ChapterOfBoard(_session.Project, active);
+        }
+
+        if (_session.Project.Chapters.FirstOrDefault() is { } first)
+        {
+            _session.SelectFile(_session.EnsureChapterBoard(first.ChapterId));
+            return first;
+        }
+
+        (string? chapterId, string? refused) = _session.CreateNamedChapter(NewNames.Chapter);
+        failure = refused;
+        chapterMade = chapterId;
+
+        return chapterId is null ? null : _session.Editor.FindChapter(chapterId);
+    }
+
+    /// <summary>
+    /// 이미 있는 장면 가운데 새 카드가 들 곳 — 고른 장면, 아니면 고른 카드의 장면(분기 카드면 그 집의 장면). 없으면 null(새 장면을 세운다).
+    /// </summary>
+    private string? SceneForNewCard(ChapterDocument chapter, StoryFile board)
+    {
+        if (NewNodeScene is { } target &&
+            string.Equals(target.ChapterId, chapter.ChapterId, StringComparison.Ordinal) &&
+            chapter.Episodes.Any(episode => string.Equals(episode.SceneId, target.SceneId, StringComparison.Ordinal)))
+        {
+            return target.SceneId;
+        }
+
+        if (_session!.SelectedNode is not DialogueNode selected ||
+            !board.Nodes.Contains(selected))
+        {
+            return null;
+        }
+
+        string? episodeId = selected.IsBranchCard
+            ? ChapterBranchCards.HomesOf(_session.Project, chapter.ChapterId)
+                .FirstOrDefault(home => home.Card.Id == selected.Id)?.EpisodeId
+            : EpisodeNaming.EpisodeFor(chapter, selected)?.EpisodeId;
+
+        return episodeId is null
+            ? null
+            : chapter.Episodes.FirstOrDefault(episode => string.Equals(episode.EpisodeId, episodeId, StringComparison.Ordinal))?.SceneId;
+    }
+
+    /// <summary>
+    /// 장면에 세울 새 카드의 자리 — 그 장면 테두리의 오른쪽 옆, 위를 맞춰. 다른 카드와 겹치면 아래로 비킨다. 테두리가 없으면
+    /// (접은 장면) null — 보고 있는 곳에 세운다.
+    /// </summary>
+    private (double X, double Y)? PlaceBesideScene(string fileId, string sceneId)
+    {
+        if (_sceneAreas.FirstOrDefault(item =>
+                string.Equals(item.FileId, fileId, StringComparison.Ordinal) &&
+                string.Equals(item.SceneId, sceneId, StringComparison.Ordinal)) is not { SceneId: not null } found)
+        {
+            return null;
+        }
+
+        // 테두리는 카드에서 SceneFramePad만큼 나와 있다 — 새 카드가 들어가면 테두리가 그만큼 넓어진다.
+        double x = found.Area.Right - SceneFramePad.Right + 40;
+        double y = found.Area.Y + SceneFramePad.Top;
+        List<Rect> taken = _cards
+            .Select(card => new Rect(Canvas.GetLeft(card.Visual), Canvas.GetTop(card.Visual), card.Visual.Width, CardHeightOf(card)))
+            .ToList();
+
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            var wanted = new Rect(x - 20, y - 20, CardDefaults.Width + 40, CardDefaults.WritingHeight + 112);
+
+            if (!taken.Any(wanted.Intersects))
+            {
+                break;
+            }
+
+            y += 60;
+        }
+
+        return (ClampNodeX(x), ClampNodeY(y));
     }
 
     // 독립된 새 장면 하나라면 기존 선택지와 연결선은 제자리에 둔다. 접힌 판, 연결이나
