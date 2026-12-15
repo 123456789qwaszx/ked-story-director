@@ -278,12 +278,7 @@ public partial class GraphEditorView
         if (!items.Any(wanted.Inflate(SceneFramePad).Intersects)) return;
 
         // 추가 알림 전이므로 판에는 기존 카드와 메모만 있다. 자리를 피하다가 다른 카드나 접힌 장면을 덮지 않는다.
-        var occupied = items.Concat(_cards.Select(card =>
-        {
-            var reach = _railReach.GetValueOrDefault(card.NodeId);
-            return new Rect(Canvas.GetLeft(card.Visual), Canvas.GetTop(card.Visual),
-                Math.Max(card.Visual.Width, reach.Width), CardHeightOf(card) + reach.Depth);
-        })).Concat(_proxies.Select(ProxyRect));
+        var occupied = items.Concat(VisibleCardBounds().Select(card => card.Bounds)).Concat(_proxies.Select(ProxyRect));
         var limits = new Rect(new Point(Math.Min(wanted.X, BoardLeftFloor), Math.Min(wanted.Y, BoardTopFloor)),
             new Point(BoardSize.Maximum, BoardSize.Maximum));
         var at = BoardPlacement.FreeCardSpot(wanted, occupied, limits);

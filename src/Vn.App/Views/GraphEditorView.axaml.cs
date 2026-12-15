@@ -2394,28 +2394,38 @@ public partial class GraphEditorView : UserControl
     private static (double X, double Y) ArrivalJunction(Rect target) =>
         (target.X + target.Width / 2, target.Y - RailArrivalRise);
 
-    /// <summary>
-    /// 카드 아래로 레일(선택지 칩)이 차지하는 깊이 — 프레임이 카드만이 아니라 레일까지 감싸게 한다 (D3).
-    /// 에피소드 카드가 아니면(칩이 없으면) 0이다.
-    /// </summary>
-    private double RailDepthOf(string nodeId)
+    // 테두리에는 선택지 칸이 하나라도 보이는지만 필요하다. 현재 카드의 포트에서 확인한다.
+    // 칸 순서와 아직 잇지 않은 문구는 선택지를 그리거나 편집할 때 SlotsOf에서 처리한다.
+    private bool HasVisibleChoice(ExpandedNodeProjection node)
     {
-        // 칸은 한 줄이다(가로로 나란히 · 2026-11-26) — 칸의 수와 상관없이 깊이가 같다. 칸의 글자 크기 · 두 줄로 접힌 문구는 철도가 그을 때 잰 깊이로 든다.
-        if (ShownSlotsOf(nodeId).Count == 0)
+        bool hideEmpty = _session?.HiddenChoiceNodeIds.Contains(node.NodeId) == true;
+        foreach (var port in node.OutputPorts)
         {
-            return 0;
+            if (port.ChoicePort is { } choice && (!hideEmpty || !choice.IsEmpty)) return true;
         }
 
-        return Math.Max(RailFirstDrop + 20, _railReach.TryGetValue(nodeId, out (double Width, double Depth) reach) ? reach.Depth : 0);
+        return false;
     }
 
-    /// <summary>프레임이 감쌀 한 카드의 자리 — 카드와 그 아래 레일까지. 선택지 칸이 카드보다 오른쪽으로 뻗었으면 그 폭까지다(<see cref="_railReach"/>).</summary>
-    private Rect FrameRectOf(ExpandedNodeProjection node, NodeCard card) =>
-        new(
-            node.Position.X,
-            node.Position.Y,
-            Math.Max(card.Visual.Width, _railReach.TryGetValue(node.NodeId, out (double Width, double Depth) reach) ? reach.Width : 0),
-            CardHeightOf(card) + RailDepthOf(node.NodeId));
+    /// <summary>장면 테두리와 자동 배치에 쓰는 카드 크기. 아래로 또는 오른쪽으로 뻗은 선택지 칸까지 감싼다.</summary>
+    private Rect FrameRectOf(ExpandedNodeProjection node, NodeCard card)
+    {
+        var reach = _railReach.GetValueOrDefault(node.NodeId);
+        double depth = HasVisibleChoice(node) ? Math.Max(RailFirstDrop + 20, reach.Depth) : 0;
+        return new Rect(node.Position.X, node.Position.Y,
+            Math.Max(card.Visual.Width, reach.Width), CardHeightOf(card) + depth);
+    }
+
+    private IEnumerable<(string NodeId, Rect Bounds)> VisibleCardBounds()
+    {
+        if (_projection is null) yield break;
+        var cards = _cards.ToDictionary(card => card.NodeId, StringComparer.Ordinal);
+        foreach (var node in _projection.Items.OfType<ExpandedNodeProjection>())
+        {
+            if (cards.TryGetValue(node.NodeId, out var card))
+                yield return (node.NodeId, FrameRectOf(node, card));
+        }
+    }
 
     /// <summary>
     /// 도착 포트 (2026-08-15 소유자) — 들어오는 가지들이 도착 카드 앞의 접점 하나로 모인다.

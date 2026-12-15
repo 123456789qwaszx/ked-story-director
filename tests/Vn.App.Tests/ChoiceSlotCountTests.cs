@@ -36,6 +36,44 @@ public sealed class ChoiceSlotCountTests : IDisposable
     }
 
     [Fact]
+    public void 장면_테두리는_표시된_선택지_칸만_감싸며_메모_수정으로_순서가_바뀌지_않는다() => HeadlessUi.Run(() =>
+    {
+        var (graph, session) = Show();
+        string root = Card(session, "root").Id;
+        try
+        {
+            double Bottom() => graph.SceneAreaOf("root")!.Value.Bottom;
+            double open = Bottom();
+            session.SetHideEmptyChoices(root, hide: true);
+            graph.Rebuild();
+            double hidden = Bottom();
+            Assert.True(hidden < open);
+
+            session.Editor.AddEdge("ch01", "root", "b", optionLabel: "오른쪽");
+            session.Editor.AddEdge("ch01", "root", "a", optionLabel: "왼쪽");
+            graph.Rebuild();
+            var connected = graph.SceneAreaOf("root");
+            Assert.True(Bottom() > hidden);
+            int drawings = graph.RailDrawCount;
+            session.Editor.SetSceneNote("ch01", "root", "어느 문을 열까?");
+            graph.RefreshSceneFrames();
+            Assert.Equal(connected, graph.SceneAreaOf("root"));
+            Assert.Equal(drawings, graph.RailDrawCount);
+            Assert.Equal(["오른쪽", "왼쪽"], Labels(graph, "root"));
+
+            session.Editor.RemoveEdge("ch01", "root", "a", "왼쪽");
+            session.Editor.RemoveEdge("ch01", "root", "b", "오른쪽");
+            graph.Rebuild();
+            Assert.Equal(hidden, Bottom());
+        }
+        finally
+        {
+            session.SetHideEmptyChoices(root, hide: false);
+            (TopLevel.GetTopLevel(graph) as Window)?.Close();
+        }
+    });
+
+    [Fact]
     public void 기본은_칸이_셋이고_숨기면_이은_선택지만_서며_자동_칸도_이은_것이_없으면_감춘다() => HeadlessUi.Run(() =>
     {
         (GraphEditorView graph, AuthoringSession session) = Show();
