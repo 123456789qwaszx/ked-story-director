@@ -638,6 +638,14 @@ public sealed class HierarchyEditTests : IDisposable
         Assert.Equal(("삭제 불가", false), ((string?)DeleteButton(window).Content, DeleteButton(window).IsEnabled));
         Assert.Equal(ChapterMinimum.LastSceneReason, ToolTip.GetTip(DeleteButton(window)));
 
+        // 새 장면의 첫 카드가 생기면 원래 있던 줄도 이제 지울 수 있다. 되돌리면 다시 하나뿐이다.
+        Click(tree, StoryHierarchy.ChapterKey("ch02"), "장면 추가");
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Items(tree, x).Single(item => (string?)item.Header == "에피소드 지우기").IsEnabled);
+        session.Editor.Undo();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Items(tree, x).Single(item => (string?)item.Header == "에피소드 지우기").IsEnabled);
+
         window.Close();
     });
 

@@ -1214,6 +1214,7 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
+        var cards = _cards.ToDictionary(card => card.NodeId, StringComparer.Ordinal);
         // 펼친 판의 카드와 그 판 안의 접은 장면 상자(2026-10-30)를 함께 감싼다 — 장면을 다 접어도 챕터 박스는 선다.
         foreach (IGrouping<string, GraphItemProjection> group in _projection.Items
                      .Where(item => item is ExpandedNodeProjection or CollapsedSceneProjection)
@@ -1225,7 +1226,7 @@ public partial class GraphEditorView : UserControl
             {
                 Rect? rect = item switch
                 {
-                    ExpandedNodeProjection node when FindCard(node.NodeId) is { } card => FrameRectOf(node, card),
+                    ExpandedNodeProjection node when cards.TryGetValue(node.NodeId, out var card) => FrameRectOf(node, card),
                     CollapsedSceneProjection scene when FindSceneProxy(scene.FileId, scene.SceneId) is { } proxy =>
                         ProxyRect(proxy),
                     _ => null
@@ -1282,7 +1283,7 @@ public partial class GraphEditorView : UserControl
             // 접었다 — PDF 9장 "체크해제하면 표형태").
             string frameFileId = group.Key;
             List<string> chapterCards = group.OfType<ExpandedNodeProjection>()
-                .Where(node => FindCard(node.NodeId) is not null)
+                .Where(node => cards.ContainsKey(node.NodeId))
                 .Select(node => node.NodeId)
                 .ToList();
             label.PointerPressed += (_, args) => OnFrameLabelPressed(
@@ -1299,7 +1300,7 @@ public partial class GraphEditorView : UserControl
 
             // 챕터 안에 장면을 한 겹 더 (R6 S-3b) — 챕터 프레임 <b>뒤에</b> 더해야 그 위에
             // 깔린다(아래 Insert가 목록 순서대로 넣는다).
-            DrawSceneFrames(group.Key, group.OfType<ExpandedNodeProjection>(), area);
+            DrawSceneFrames(group.Key, group.OfType<ExpandedNodeProjection>(), area, cards);
         }
 
         // 접힌 판(챕터)의 표에도 펼쳤을 때와 같은 챕터 이름표 — 표의 위 바깥에 선다(<see cref="FoldedChapterLabel"/>).
@@ -1364,7 +1365,9 @@ public partial class GraphEditorView : UserControl
     /// 그 장면을 고른다 — 자리를 <see cref="_sceneAreas"/>에 적어 두고 범위 선택이 아무것도 못 잡았을 때 찾는다(2026-11-17).
     /// </summary>
     /// <param name="chapterArea">그 챕터의 테두리(판 자리) — 장면 이름표는 이 안에 선다(<see cref="PlaceFrameLabels"/>).</param>
-    private void DrawSceneFrames(string fileId, IEnumerable<ExpandedNodeProjection> nodes, Rect chapterArea)
+    /// <param name="cards">이번에 테두리를 그릴 때 한 번만 만든 카드 색인.</param>
+    private void DrawSceneFrames(string fileId, IEnumerable<ExpandedNodeProjection> nodes, Rect chapterArea,
+        IReadOnlyDictionary<string, NodeCard> cards)
     {
         if (_session?.Project.Files.FirstOrDefault(file =>
                 string.Equals(file.Id, fileId, StringComparison.Ordinal)) is not { } board)
@@ -1390,29 +1393,25 @@ public partial class GraphEditorView : UserControl
             }
         }
 
-        List<ExpandedNodeProjection> all = nodes.ToList();
-
         // 분기 카드는 집(부르는 에피소드)의 장면에 든다 — 저장하지 않고 연결에서 읽는다(2026-11-17).
         var homeOf = ChapterBranchCards.HomesOf(_session.Project, chapter.ChapterId)
             .ToDictionary(home => home.Card.Id, home => home.EpisodeId, StringComparer.Ordinal);
 
-        string? SceneEpisodeOf(ExpandedNodeProjection node) =>
-            IsBranchCard(node.NodeId) ? homeOf.GetValueOrDefault(node.NodeId) : EpisodeOf(node);
+        // 장면마다 챕터의 모든 카드를 다시 훑지 않도록 한 번만 나눈다.
+        var byScene = nodes.ToLookup(node =>
+        {
+            string? episodeId = IsBranchCard(node.NodeId) ? homeOf.GetValueOrDefault(node.NodeId) : EpisodeOf(node);
+            return episodeId is null ? null : sceneOf.GetValueOrDefault(episodeId);
+        });
 
         foreach (ChapterScene scene in scenes)
         {
             Rect? bounds = null;
             var members = new List<string>();
 
-            foreach (ExpandedNodeProjection node in all)
+            foreach (ExpandedNodeProjection node in byScene[scene])
             {
-                if (SceneEpisodeOf(node) is not { } episodeId ||
-                    !sceneOf.TryGetValue(episodeId, out ChapterScene? owner) ||
-                    !ReferenceEquals(owner, scene) ||
-                    FindCard(node.NodeId) is not { } card)
-                {
-                    continue;
-                }
+                if (!cards.TryGetValue(node.NodeId, out var card)) continue;
 
                 Rect rect = FrameRectOf(node, card);
                 bounds = bounds is { } current ? current.Union(rect) : rect;
@@ -4889,7 +4888,7 @@ public partial class GraphEditorView : UserControl
     private bool IsBranchCard(string nodeId) =>
         _session?.Project.FindNode(nodeId) is DialogueNode { IsBranchCard: true };
 
-    private NodeCard BuildCard(ExpandedNodeProjection node)
+    private NodeCard BuildCard(ExpandedNodeProjection node, int? insertAt = null)
     {
         bool sceneRoot = _sceneRootNodeIds.Contains(node.NodeId);
         bool branchCard = IsBranchCard(node.NodeId);
@@ -5098,7 +5097,10 @@ public partial class GraphEditorView : UserControl
 
         Canvas.SetLeft(card, node.Position.X);
         Canvas.SetTop(card, node.Position.Y);
-        GraphCanvas.Children.Add(card);
+        if (insertAt is int layer)
+            GraphCanvas.Children.Insert(layer, card);
+        else
+            GraphCanvas.Children.Add(card);
 
         for (int index = 0; index < inCard.Count; index++)
         {
@@ -8967,7 +8969,7 @@ public partial class GraphEditorView : UserControl
         string? sceneMade = null;
         DialogueNode? created = null;
 
-        _session.Editor.Batch(() =>
+        BatchEpisodeAddition(() =>
         {
             string scene = sceneId ?? (sceneMade = NewNames.NextSceneId(chapter));
             created = _session.Editor.AddDialogueNode(board.Id, scene, x, y, title: NewNames.Episode);
@@ -9804,7 +9806,7 @@ public partial class GraphEditorView : UserControl
         string? sceneName = null;
         DialogueNode? created = null;
 
-        _session.Editor.Batch(() =>
+        BatchEpisodeAddition(() =>
         {
             if (TargetChapter(out failure, out chapterMade) is not { } chapter ||
                 EpisodeNaming.BoardOf(_session.Project, chapter.ChapterId) is not { } board)

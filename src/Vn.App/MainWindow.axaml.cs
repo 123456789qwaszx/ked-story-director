@@ -463,11 +463,13 @@ public partial class MainWindow : Window
     {
         void Apply()
         {
+            _displayDirty = null;
             ProjectRefreshPlan plan = ProjectRefreshPlanner.Plan(e.Kind, _session.SelectedNode, e.FromHistory);
 
             if (plan.RebuildGraph || ((plan.RebuildCard || plan.RefreshCardTitle) && e.NodeId is null))
             {
-                Graph.Rebuild();
+                if (e.FromHistory || e.Kind != ProjectChangeKind.Structure || !Graph.TryAppendScene())
+                    Graph.Rebuild();
             }
             else if (plan.RefreshCardTitle)
             {
@@ -584,6 +586,9 @@ public partial class MainWindow : Window
 
     private void OnFileGraphStateChanged(object? sender, FileGraphStateChangedEventArgs e)
     {
+        // 새 챕터의 판은 묶음 안에서 이미 펼쳐진다. 바로 이어지는 구조 변경과 챕터 목록 갱신이 그 상태를 그린다.
+        if (Graph.AddingEpisode) return;
+
         void Apply()
         {
             RebuildFileList();
@@ -620,7 +625,7 @@ public partial class MainWindow : Window
         string? chapterId = null;
         string? failure = null;
 
-        _session.Editor.Batch(() =>
+        Graph.BatchEpisodeAddition(() =>
         {
             (chapterId, failure) = _session.CreateNamedChapter(null);
 
@@ -1013,6 +1018,10 @@ public partial class MainWindow : Window
             RefreshShell();
         });
 
+    // 선택과 상태 문구만 바뀔 때는 제목 표시를 위해 원고 전체를 다시 직렬화하지 않는다.
+    // 저장·열기·편집·실행 취소는 모두 OnSessionChanged에서 무효화한다. 실제 저장 판단은 세션이 맡는다.
+    private bool? _displayDirty;
+
     private void RefreshShell()
     {
         // 되돌릴 것 · 다시 할 것이 없으면 메뉴가 꺼진다 — 눌러도 아무 일이 없는 항목은 고장처럼 보인다.
@@ -1029,7 +1038,7 @@ public partial class MainWindow : Window
             : Ui.Main_NoCurrentFile;
         StatusText.Text = _session.StatusMessage;
 
-        bool dirty = _session.IsDirty;
+        bool dirty = _displayDirty ??= _session.IsDirty;
         DirtyText.Text = dirty ? Ui.Main_UnsavedChanges : string.Empty;
 
         Title = dirty ? $"* {BaseTitle} — {name}" : $"{BaseTitle} — {name}";

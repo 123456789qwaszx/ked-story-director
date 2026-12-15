@@ -65,7 +65,12 @@ public partial class ChapterGraphView : UserControl
     internal event Action<IReadOnlyList<ChapterEntry>>? EntriesReloaded;
 
     /// <summary>프로젝트를 다시 읽어 판을 다시 세운다. 셸이 챕터를 만들거나 지운 직후 부른다.</summary>
-    internal void Refresh() => Reload();
+    internal void Refresh()
+    {
+        // 챕터를 만들거나 지운 직후에는 셸이 최신 목록을 바로 쓴다. 예약된 읽기도 이 한 번으로 끝낸다.
+        _reloadQueued = false;
+        Reload();
+    }
 
     /// <summary>
     /// 판을 실제로 다시 만든 횟수. <see cref="ValidationComputeCount"/>와 같은 종류의 창이다 —
@@ -777,6 +782,7 @@ public partial class ChapterGraphView : UserControl
 
         Dispatcher.UIThread.Post(() =>
         {
+            if (!_reloadQueued) return;
             _reloadQueued = false;
             Reload();
         });

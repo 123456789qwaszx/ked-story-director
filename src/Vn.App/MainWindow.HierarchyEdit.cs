@@ -414,7 +414,7 @@ public partial class MainWindow
         string chapterId = chapter.ChapterId;
         string episodeId = string.Empty;
 
-        _session.Editor.Batch(() =>
+        Graph.BatchEpisodeAddition(() =>
         {
             episodeId = EpisodeAdder.Add(_session, chapterId, sceneId);
 
