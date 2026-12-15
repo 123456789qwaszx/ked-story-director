@@ -177,6 +177,15 @@ internal static class JsonSupport
                 throw new InvalidDataException(string.Format(Msg.File_StoryFilePathIsDuplicated, relativePath));
             }
 
+            // 작가용 요소도 프로젝트 전체에서 카드 또는 다른 요소와 같은 ID를 쓰지 않는다.
+            foreach (BoardItem item in file.BoardItems)
+            {
+                if (item is null || !nodeIds.Add(item.Id))
+                {
+                    throw new InvalidDataException(string.Format(Msg.File_InvalidBoardItem, file.Name));
+                }
+            }
+
             foreach (StoryNode node in file.Nodes)
             {
                 if (!nodeIds.Add(node.Id))

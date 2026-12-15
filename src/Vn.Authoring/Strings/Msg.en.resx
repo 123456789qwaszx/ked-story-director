@@ -1475,4 +1475,6 @@
   <data name="File_SceneColorAndRgb" xml:space="preserve">
     <value>Scene '{0}' has both color and rgb — write only one.</value>
   </data>
+  <data name="File_InvalidBoardItem" xml:space="preserve"><value>Invalid authoring item on board ‘{0}’. Check the ID, type, title and bounds.</value></data>
+  <data name="File_InvalidBoardMembers" xml:space="preserve"><value>Invalid or duplicate members in ‘{0}’. Cards, headings and notes can belong to one group on the same board.</value></data>
 </root>

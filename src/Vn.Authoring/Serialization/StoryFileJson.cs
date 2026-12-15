@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Vn.Authoring.Model;
 using Vn.Authoring.Strings;
 
@@ -7,11 +9,17 @@ namespace Vn.Authoring.Serialization;
 /// <summary>StoryFile 하나와 그 파일이 소유하는 노드를 결정적으로 직렬화한다.</summary>
 public static class StoryFileJson
 {
-    /// <summary>
-    /// <b>3</b> — 조건 공급 노드(<c>"kind": "set"</c>)가 없고, 줄 전환의 <c>condition</c>이 챕터 조건의 이름이다(2026-11-25 · 프로젝트 형식 5 ·
-    /// condition-supply C1). 2는 카드의 대본이 카드 JSON 안에 든 형식이었다(2026-10-29 · 프로젝트 형식 4). 이 버전만 읽는다.
-    /// </summary>
-    public const int CurrentFormatVersion = 3;
+    // 작가용 요소가 있는 판만 4로 쓴다. 3만 아는 편집기가 새 요소를 버리고 저장하지 못하게 한다.
+    public const int CurrentFormatVersion = 4;
+    private const int NarrativeVersion = 3;
+
+    private static readonly JsonSerializerOptions ItemOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
+    };
 
     public const string FileExtension = ".vnstory.json";
 
@@ -25,9 +33,10 @@ public static class StoryFileJson
     public static StoryFile Read(string json)
     {
         JsonObject root = JsonSupport.ParseObject(json, "StoryFile");
-        int version = (int?)root["formatVersion"] ?? 0;
+        int version = JsonSupport.RequiredInt(root["formatVersion"], "formatVersion");
 
-        if (version != CurrentFormatVersion)
+        if (version is not (NarrativeVersion or CurrentFormatVersion) ||
+            (version == CurrentFormatVersion) != root.ContainsKey("boardItems"))
         {
             throw new InvalidDataException(
                 string.Format(Msg.File_StoryFileFormatVersionIsnT, version, CurrentFormatVersion));
@@ -44,13 +53,20 @@ public static class StoryFileJson
             nodes.Add(StoryNodeJson.Write(node));
         }
 
-        return new JsonObject
+        BoardItem.Validate(file, file.BoardItems);
+        var root = new JsonObject
         {
-            ["formatVersion"] = CurrentFormatVersion,
+            ["formatVersion"] = file.BoardItems.Count == 0 ? NarrativeVersion : CurrentFormatVersion,
             ["fileId"] = file.Id,
             ["name"] = file.Name,
             ["nodes"] = nodes
         };
+        if (file.BoardItems.Count > 0)
+        {
+            root["boardItems"] = JsonSerializer.SerializeToNode(file.BoardItems, ItemOptions);
+        }
+
+        return root;
     }
 
     internal static StoryFile ReadObject(JsonObject root)
@@ -75,6 +91,24 @@ public static class StoryFileJson
             }
 
             file.Nodes.Add(node);
+        }
+
+        if (root.TryGetPropertyValue("boardItems", out JsonNode? items))
+        {
+            try
+            {
+                if (items is not JsonArray { Count: > 0 })
+                {
+                    throw new InvalidDataException(string.Format(Msg.File_InvalidBoardItem, name));
+                }
+
+                file.BoardItems.AddRange(items.Deserialize<List<BoardItem>>(ItemOptions)!);
+                BoardItem.Validate(file, file.BoardItems);
+            }
+            catch (JsonException error)
+            {
+                throw new InvalidDataException(string.Format(Msg.File_InvalidBoardItem, name), error);
+            }
         }
 
         return file;
