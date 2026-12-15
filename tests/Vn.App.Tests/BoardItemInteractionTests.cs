@@ -294,6 +294,103 @@ public sealed class BoardItemInteractionTests : IDisposable
         }
     });
 
+    [Fact]
+    public void TextFitUsesActualWidthAndPreservesBlankLinesAndIdentifiers() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var file = session.Project.Files[0];
+            var editor = session.Editor;
+            editor.MoveNode(file.Nodes[0].Id, 3100, 3190);
+            string body = "첫 줄\n\n" + new string('x', 130) + "\n결과 = (a + b) / 2";
+            var note = editor.AddBoardItem(file.Id, BoardItemKind.Note, "연출과 계산", body,
+                BoardTone.Blue, 3100, 3100, 196, 70);
+            Settle();
+            Grid Visual() => canvas.Children.OfType<Grid>().Single(c => c.Tag as string == note.Id);
+            void Fit()
+            {
+                RightClick(window, (Border)Visual().Children[0], new Point(12, 10));
+                Invoke(Items(graph).Single(i => i.Header as string == Ui.Author_FitText));
+            }
+
+            long revision = editor.Revision;
+            Fit();
+            var fitted = file.BoardItems.Single();
+            Assert.True(fitted.Height > 230);
+            Assert.Equal(note with { Height = fitted.Height }, fitted);
+            Assert.Equal(Ui.Author_Overlap, session.StatusMessage);
+            Assert.Equal(3190, file.Nodes[0].Layout.Y);
+            var block = Visual().GetLogicalDescendants().OfType<TextBlock>().Single(b => b.Text == body);
+            Assert.True(block.IsVisible);
+            Assert.True(block.MaxLines >= 6);
+            Fit();
+            Assert.Equal(revision + 1, editor.Revision);
+            editor.Undo();
+            Settle();
+            Assert.Equal(70, Visual().Height);
+            editor.Redo();
+            Settle();
+            Assert.Equal(fitted.Height, Visual().Height);
+            var wide = BoardItemText.Fit(note with { Width = 520 }, graph.FontFamily, false);
+            Assert.True(wide.Height < fitted.Height);
+            Assert.Equal(BoardItem.MinHeight, BoardItemText.Fit(note with { Body = "" }, graph.FontFamily, false).Height);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void ResizeDialogAndApplyNoteTextAndHeightTogetherWithCommandEnter() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var file = session.Project.Files[0];
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var target = new NoteTarget(NoteScope.Scene, "opening");
+            session.Editor.SetNotePin(file.Id, new NotePin(target, 200, 200, 255, 80, BoardTone.Green));
+            Settle();
+            var visual = canvas.Children.OfType<Grid>().Single(v => v.Tag as string == $"pin:{file.Id}:Scene:opening");
+            RightClick(window, (Border)visual.Children[0], new Point(10, 10));
+            Invoke(Items(graph).First());
+            var dialog = Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
+            Assert.True(dialog.CanResize);
+            Assert.False(dialog.FitBox.IsChecked);
+            double h = dialog.BodyBox.Bounds.Height;
+            dialog.Height += 110;
+            dialog.BodyBox.Text = "조명\n\n첫 대사에 맞춰\n천천히 밝아진다.";
+            dialog.FitBox.IsChecked = true;
+            Settle();
+            Assert.True(dialog.BodyBox.Bounds.Height > h);
+            Assert.Contains("4", dialog.Count.Text);
+            long revision = session.Editor.Revision;
+            dialog.BodyBox.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter,
+                KeyModifiers = KeyModifiers.Control, Source = dialog.BodyBox
+            });
+            Settle();
+            Assert.Empty(window.OwnedWindows);
+            Assert.Equal(revision + 1, session.Editor.Revision);
+            Assert.True(file.NotePins[0].Height >= 140);
+            Assert.Contains("첫 대사에 맞춰", session.Project.Chapters[0].SceneNotes.Single().Text);
+            session.Editor.Undo();
+            Settle();
+            Assert.Equal(80, session.Project.Files[0].NotePins[0].Height);
+            Assert.Empty(session.Project.Chapters[0].SceneNotes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     private static List<MenuItem> Items(GraphEditorView graph) =>
         graph.BoardMenu!.ItemsSource!.OfType<MenuItem>().ToList();
 

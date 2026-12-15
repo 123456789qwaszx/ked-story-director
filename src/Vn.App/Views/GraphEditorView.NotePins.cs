@@ -211,7 +211,7 @@ public partial class GraphEditorView
                 return;
             }
 
-            var dialog = new BoardItemWindow(view.Item, first: false, linked: true);
+            var dialog = new BoardItemWindow(view.Item, first: false, linked: true, boardFont: FontFamily);
             if (await dialog.ShowDialog<BoardItem?>(owner) is not { } updated ||
                 _session.Project.FindFile(file.Id) != file || !file.NotePins.Contains(pin))
             {
@@ -232,16 +232,18 @@ public partial class GraphEditorView
                     }
                 }
 
-                if (updated.Tone != pin.Tone)
+                if (updated.Tone != pin.Tone || updated.Height != pin.Height)
                 {
-                    _session.Editor.SetNotePin(file.Id, pin with { Tone = updated.Tone });
+                    _session.Editor.SetNotePin(file.Id, pin with { Tone = updated.Tone, Height = updated.Height });
                 }
             });
+            WarnIfCoveringCards(view.Item, updated);
         }), DispatcherPriority.Input);
     }
 
     private void ShowPinMenu(StoryFile file, PinView view) => OpenBoardMenu([
         ItemCommand(Ui.Author_Edit, () => EditPin(file, view.Pin)),
+        ItemCommand(Ui.Author_FitText, () => FitBoardText(file, view.Item, view.Pin)),
         ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(view.Item).Inflate(52))),
         ItemCommand(Ui.Pin_Fold, () => ToggleNotePin(file, view.Pin.Target)),
         ItemCommand(Ui.Pin_Reset, () => _session!.Editor.RemoveNotePin(file.Id, view.Pin.Target))

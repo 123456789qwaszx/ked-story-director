@@ -111,7 +111,7 @@ public partial class GraphEditorView
                 return;
             }
 
-            var dialog = new BoardItemWindow(draft, file.BoardItems.Count == 0);
+            var dialog = new BoardItemWindow(draft, file.BoardItems.Count == 0, boardFont: FontFamily);
             if (await dialog.ShowDialog<BoardItem?>(owner) is not { } updated || _session.Project.FindFile(file.Id) != file)
             {
                 return;
@@ -132,6 +132,8 @@ public partial class GraphEditorView
             {
                 _session.Editor.UpdateBoardItem(file.Id, updated);
             }
+
+            WarnIfCoveringCards(draft, updated);
         }), DispatcherPriority.Input);
     }
 
@@ -155,6 +157,41 @@ public partial class GraphEditorView
 
     private static Rect ItemBounds(BoardItem item) => new(item.X, item.Y, item.Width, item.Height);
 
+    private void WarnIfCoveringCards(BoardItem before, BoardItem after)
+    {
+        if (_session is null || after.Kind == BoardItemKind.Frame || after.Height <= before.Height)
+        {
+            return;
+        }
+
+        var extra = new Rect(after.X, after.Y + before.Height, after.Width, after.Height - before.Height);
+        if (_cards.Any(card => extra.Intersects(new Rect(Canvas.GetLeft(card.Visual), Canvas.GetTop(card.Visual),
+                card.Visual.Width, CardHeightOf(card)))))
+        {
+            _session.SetStatus(Ui.Author_Overlap);
+        }
+    }
+
+    private void FitBoardText(StoryFile file, BoardItem item, NotePin? pin = null)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var updated = BoardItemText.Fit(item, FontFamily, pin is not null);
+        if (pin is null)
+        {
+            _session.Editor.UpdateBoardItem(file.Id, updated);
+        }
+        else
+        {
+            _session.Editor.SetNotePin(file.Id, pin with { Height = updated.Height });
+        }
+
+        WarnIfCoveringCards(item, updated);
+    }
+
     private void ShowItemMenu(StoryFile file, BoardItem item)
     {
         var commands = new List<MenuItem> { ItemCommand(Ui.Author_Edit, () => EditBoardItem(file, item)) };
@@ -169,6 +206,10 @@ public partial class GraphEditorView
                 () => _session!.Editor.UpdateBoardItem(file.Id, item with { Members = members }));
             collect.IsEnabled = !item.Members.ToHashSet().SetEquals(members);
             commands.Add(collect);
+        }
+        else
+        {
+            commands.Add(ItemCommand(Ui.Author_FitText, () => FitBoardText(file, item)));
         }
 
         commands.Add(ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(item).Inflate(52))));
@@ -224,7 +265,7 @@ public partial class GraphEditorView
 
     private Grid ItemVisual(StoryFile file, BoardItem item, PinView? linked = null)
     {
-        bool frame = item.Kind == BoardItemKind.Frame, heading = item.Kind == BoardItemKind.Heading;
+        bool frame = item.Kind == BoardItemKind.Frame;
         Color color = item.Tone switch
         {
             BoardTone.Green => Skin.Success,
@@ -243,44 +284,11 @@ public partial class GraphEditorView
             });
         }
 
-        var text = new StackPanel { Spacing = 5 };
-        var title = new TextBlock
-        {
-            Text = item.Title, FontSize = heading ? 24 : linked is null ? 18 : 16, FontWeight = FontWeight.Bold,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        var header = new DockPanel();
-        if (frame)
-        {
-            var count = new TextBlock
-            {
-                Text = string.Format(Ui.Author_Count, item.Members.Length),
-                FontSize = 13, Opacity = 0.75, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
-            };
-            DockPanel.SetDock(count, Dock.Right);
-            header.Children.Add(count);
-        }
-
-        header.Children.Add(title);
-        text.Children.Add(header);
-        if (linked is not null && item.Body.Length == 0)
-        {
-            text.Children.Add(new TextBlock { Text = Ui.Pin_Empty, FontSize = 14, Opacity = 0.7 });
-        }
-        else if (!string.IsNullOrEmpty(item.Body))
-        {
-            text.Children.Add(new TextBlock
-            {
-                Text = item.Body, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 16 : 15,
-                LineHeight = heading ? 23 : 22, Opacity = 0.9, TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = frame ? 1 : linked is null ? 0 : Math.Max(1, (int)((item.Height - 43) / 22))
-            });
-        }
-
+        var text = BoardItemText.Compose(item, FontFamily, linked is not null);
         var face = new Border
         {
-            Background = Skin.Surface.Brush(), BorderBrush = color.Brush(), BorderThickness = new Thickness(5, 0, 0, 0),
-            CornerRadius = new CornerRadius(6), Padding = new Thickness(13, 8, 16, 9),
+            Background = Skin.Surface.Brush(), BorderBrush = color.Brush(), BorderThickness = BoardItemText.Stripe,
+            CornerRadius = new CornerRadius(6), Padding = BoardItemText.Padding,
             Child = text, HorizontalAlignment = frame ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
             VerticalAlignment = frame ? VerticalAlignment.Top : VerticalAlignment.Stretch,
             Cursor = new Cursor(StandardCursorType.SizeAll)

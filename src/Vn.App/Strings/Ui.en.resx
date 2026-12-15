@@ -3296,4 +3296,9 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Pin_Hint" xml:space="preserve"><value>Folding keeps the text and placement. Saving a pinned note requires a compatible editor to reopen the board.</value></data>
   <data name="Pin_Usage" xml:space="preserve"><value>This is the same text as in the inspector. It also appears in Yarn comments. Placement and color stay on the board.</value></data>
   <data name="Pin_Body" xml:space="preserve"><value>Original text</value></data>
+  <data name="Author_FitText" xml:space="preserve"><value>Fit height to text</value></data>
+  <data name="Author_FitOnApply" xml:space="preserve"><value>Fit height on apply</value></data>
+  <data name="Author_TextCount" xml:space="preserve"><value>Lines {0:N0}  ·  Characters {1:N0}</value></data>
+  <data name="Author_ApplyKeys" xml:space="preserve"><value>Enter for a new line  ·  {0}+Enter to apply</value></data>
+  <data name="Author_Overlap" xml:space="preserve"><value>The taller text overlaps a card. Drag the title to an open space.</value></data>
 </root>

@@ -3156,6 +3156,7 @@ public partial class GraphEditorView : UserControl
         }
 
         title.Text = ShownName(nodeId, title.Text ?? nodeId);
+        ToolTip.SetTip(title, TitleTip(nodeId));
         if (_session?.Project.FindFileContainingNode(nodeId)?.NotePins.Any(pin =>
             pin.Target.Scope == NoteScope.Episode && pin.Target.Id == nodeId) == true)
         {
@@ -9864,14 +9865,18 @@ public partial class GraphEditorView : UserControl
         _session?.Project.FindNode(nodeId) is { } found ? EpisodeNaming.ShownNameOf(_session.Project, found) : fallback;
 
     /// <summary>카드 제목의 풍선 — 에피소드ID · 분기 카드 ID는 여기서만 보인다(정하는 곳은 [구성] 탭).</summary>
-    private string? TitleTip(string nodeId) => _session?.Project.FindNode(nodeId) switch
+    private string? TitleTip(string nodeId)
     {
-        DialogueNode { MarkedEpisodeId: not null } episode =>
-            string.Format(Ui.Board_EpisodeIDEpisodeIDsAre, EpisodeNaming.EpisodeIdOf(episode)),
-        DialogueNode { IsBranchCard: true } branch =>
-            string.Format(Ui.Board_BranchCardIDIDYarn, branch.Name),
-        _ => null
-    };
+        string? detail = _session?.Project.FindNode(nodeId) switch
+        {
+            DialogueNode { MarkedEpisodeId: not null } episode =>
+                string.Format(Ui.Board_EpisodeIDEpisodeIDsAre, EpisodeNaming.EpisodeIdOf(episode)),
+            DialogueNode { IsBranchCard: true } branch =>
+                string.Format(Ui.Board_BranchCardIDIDYarn, branch.Name),
+            _ => null
+        };
+        return detail is null ? null : ShownName(nodeId, nodeId) + "\n" + detail;
+    }
 
     /// <summary>그 챕터 에피소드의 보이는 제목 — 없으면 Id 그대로.</summary>
     private string EpisodeTitle(string chapterId, string episodeId) =>
