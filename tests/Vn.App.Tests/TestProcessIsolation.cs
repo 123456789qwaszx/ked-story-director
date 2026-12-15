@@ -10,8 +10,8 @@ namespace Vn.App.Tests;
 /// 떼는 것:
 /// - <b>설정 파일</b> — 세션이 프로젝트를 열 때마다 최근 프로젝트를 설정에 적는데, 그
 ///   경로가 사용자의 진짜 AppData면 테스트가 <b>사용자의 최근 프로젝트를 임시 폴더로
-///   덮어쓴다</b>(2026-08-26에 실제 settings.json이 그렇게 돼 있었다). 테스트 전용 파일로
-///   돌려세우고, 지난 실행의 잔재가 이번 실행으로 새지 않게 지우고 시작한다.
+///   덮어쓴다</b>(2026-08-26에 실제 settings.json이 그렇게 돼 있었다). 실행마다 새 설정 파일을 쓴다.
+///   같은 임시 폴더에서 다른 캡처나 회귀 시험이 돌아가도 서로의 화면 설정을 바꾸지 않는다.
 /// - <b>최근 프로젝트 복원</b> — 창을 띄우면 Opened가 최근 프로젝트를 복원하고 챕터
 ///   감시자가 붙는다. 그 감시자의 에피소드 동기화가 <b>비동기로</b> 테스트 판을 다시
 ///   그려(워크북에 없는 대사 노드 솎아내기 포함), 스위트 부하에 따라 매번 다른 테스트가
@@ -31,16 +31,18 @@ internal static class TestProcessIsolation
     [ModuleInitializer]
     internal static void Isolate()
     {
-        string path = Path.Combine(Path.GetTempPath(), "vntool-tests", "settings.json");
-
-        try
+        string path = Path.Combine(Path.GetTempPath(), "vntool-tests", $"settings-{Guid.NewGuid():N}.json");
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-            // 다른 테스트 실행이 같은 파일을 쥐고 있다 — 같은 격리 파일이므로 그대로 쓴다.
-        }
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // 종료 중 지우지 못한 파일은 다음 실행이 읽지 않는다.
+            }
+        };
 
         // 화면 언어가 <b>맨 먼저</b>다 — 아래 줄이 MainWindow 같은 형식을 처음 건드리면 그 형식의 정적 필드가 그 자리에서 지어지는데, 언어를 정하기
         // 전이면 문구 표가 PC 언어(CurrentUICulture)로 꺼내진다. 한국어 PC에서는 드러나지 않고 영어 CI(GitHub Actions)에서만 창 제목이
