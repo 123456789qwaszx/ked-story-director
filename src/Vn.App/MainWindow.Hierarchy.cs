@@ -264,6 +264,37 @@ public partial class MainWindow
         ChapterGraph.EpisodeOpened += (chapterId, episodeId) =>
             UiGuard.Run(_session, Ui.Side_ToScriptTab, () => OpenInDirector(chapterId, episodeId));
         ChapterGraph.BranchCardOpened += nodeId => UiGuard.Run(_session, Ui.Side_ToScriptTab, () => OpenBranchInDirector(nodeId));
+        ChapterGraph.OrphanNoteRequested += (chapterId, sceneId) =>
+        {
+            MainTabs.SelectedItem = GraphTabItem;
+            PickInDirector(new HierarchyPick(HierarchyKind.Chapter, chapterId));
+            Graph.SideDock.Toggle(folded: false);
+            Graph.ShowSideTab(SideTab.Inspector);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_sheet.Children.OfType<DockPanel>().FirstOrDefault(row =>
+                    row.Tag as string == "orphan-note:" + sceneId) is { } note)
+                {
+                    note.BringIntoView();
+                }
+                else
+                {
+                    _session.SetStatus(Ui.Report_Gone);
+                }
+            }, DispatcherPriority.Background);
+        };
+        ChapterGraph.UnplacedBranchRequested += (chapterId, nodeId) =>
+        {
+            if (_session.Project.FindDialogue(nodeId) is not { IsBranchCard: true })
+            {
+                _session.SetStatus(Ui.Report_Gone);
+                return;
+            }
+
+            MainTabs.SelectedItem = GraphTabItem;
+            _session.SetFileExpanded(_session.EnsureChapterBoard(chapterId), true);
+            OnDirectorHierarchyPicked(new HierarchyPick(HierarchyKind.Branch, chapterId, NodeId: nodeId));
+        };
         Graph.CardOpened += nodeId => UiGuard.Run(_session, Ui.Side_ToStructureTab, () => OpenInChapterGraph(nodeId));
 
         // 판의 빈 곳을 누르면 하이어아키에서 그 줄을 고른 것과 같다(2026-11-17) — 장면 영역은 메모 공간, 챕터 영역은 스탯 · 조건,

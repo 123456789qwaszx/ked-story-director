@@ -3316,4 +3316,28 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Place_Snapped" xml:space="preserve"><value>Grid snapping is on. Drag to move in steps of 24 board units.</value></data>
   <data name="Place_Free" xml:space="preserve"><value>Grid snapping is off.</value></data>
   <data name="Place_NoRoom" xml:space="preserve"><value>Not enough room. Move the selection away from the edge and try again.</value></data>
+  <data name="Report_All" xml:space="preserve"><value>All {0}</value></data>
+  <data name="Report_Errors" xml:space="preserve"><value>Errors {0}</value></data>
+  <data name="Report_Warnings" xml:space="preserve"><value>Warnings {0}</value></data>
+  <data name="Report_Go" xml:space="preserve"><value>Go to</value></data>
+  <data name="Report_Focus" xml:space="preserve"><value>Show this item on the board</value></data>
+  <data name="Report_Notes" xml:space="preserve"><value>Show the unassigned scene note</value></data>
+  <data name="Report_Branch" xml:space="preserve"><value>Branch cards</value></data>
+  <data name="Report_Unlinked" xml:space="preserve"><value>Episodes disconnected from the start</value></data>
+  <data name="Report_Unreachable" xml:space="preserve"><value>Unreachable episodes</value></data>
+  <data name="Report_BranchReach" xml:space="preserve"><value>Unreachable branch cards</value></data>
+  <data name="Report_BranchOwner" xml:space="preserve"><value>Uncalled branch cards</value></data>
+  <data name="Report_BranchEmpty" xml:space="preserve"><value>Empty branch cards</value></data>
+  <data name="Report_Option" xml:space="preserve"><value>Missing choice text</value></data>
+  <data name="Report_SceneNote" xml:space="preserve"><value>Unassigned scene notes</value></data>
+  <data name="Report_Speaker" xml:space="preserve"><value>Missing speaker keys</value></data>
+  <data name="Report_Cycle" xml:space="preserve"><value>Loops without an exit</value></data>
+  <data name="Report_Empty" xml:space="preserve"><value>Episodes without dialogue</value></data>
+  <data name="Report_Edge" xml:space="preserve"><value>Paths and choices</value></data>
+  <data name="Report_Rule" xml:space="preserve"><value>Conditions and stats</value></data>
+  <data name="Report_Node" xml:space="preserve"><value>Episodes and scenes</value></data>
+  <data name="Report_Text" xml:space="preserve"><value>Unsupported characters in dialogue</value></data>
+  <data name="Report_Other" xml:space="preserve"><value>Other diagnostics</value></data>
+  <data name="Report_Gone" xml:space="preserve"><value>The target changed. Check the updated report.</value></data>
+  <data name="Report_Whole" xml:space="preserve"><value>Copy the full report, including filtered and collapsed items and their help.</value></data>
 </root>

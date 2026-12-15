@@ -4371,4 +4371,28 @@
   <data name="Place_Snapped" xml:space="preserve"><value>격자 맞춤을 켰습니다. 끌면 판의 24 단위로 이동합니다.</value></data>
   <data name="Place_Free" xml:space="preserve"><value>격자 맞춤을 껐습니다.</value></data>
   <data name="Place_NoRoom" xml:space="preserve"><value>정렬할 공간이 부족합니다. 판 안쪽으로 옮긴 뒤 다시 시도하세요.</value></data>
+  <data name="Report_All" xml:space="preserve"><value>전체 {0}</value></data>
+  <data name="Report_Errors" xml:space="preserve"><value>오류 {0}</value></data>
+  <data name="Report_Warnings" xml:space="preserve"><value>경고 {0}</value></data>
+  <data name="Report_Go" xml:space="preserve"><value>이동</value></data>
+  <data name="Report_Focus" xml:space="preserve"><value>판에서 해당 항목 보기</value></data>
+  <data name="Report_Notes" xml:space="preserve"><value>소속 장면이 없는 메모 보기</value></data>
+  <data name="Report_Branch" xml:space="preserve"><value>분기 카드</value></data>
+  <data name="Report_Unlinked" xml:space="preserve"><value>시작점과 연결되지 않은 에피소드</value></data>
+  <data name="Report_Unreachable" xml:space="preserve"><value>도달할 수 없는 에피소드</value></data>
+  <data name="Report_BranchReach" xml:space="preserve"><value>도달할 수 없는 분기 카드</value></data>
+  <data name="Report_BranchOwner" xml:space="preserve"><value>호출되지 않는 분기 카드</value></data>
+  <data name="Report_BranchEmpty" xml:space="preserve"><value>내용이 없는 분기 카드</value></data>
+  <data name="Report_Option" xml:space="preserve"><value>선택지 문구 미작성</value></data>
+  <data name="Report_SceneNote" xml:space="preserve"><value>소속 장면이 없는 메모</value></data>
+  <data name="Report_Speaker" xml:space="preserve"><value>화자 캐릭터 키 누락</value></data>
+  <data name="Report_Cycle" xml:space="preserve"><value>출구가 없는 순환</value></data>
+  <data name="Report_Empty" xml:space="preserve"><value>대사 없는 에피소드</value></data>
+  <data name="Report_Edge" xml:space="preserve"><value>진행 경로와 선택지</value></data>
+  <data name="Report_Rule" xml:space="preserve"><value>조건과 스탯</value></data>
+  <data name="Report_Node" xml:space="preserve"><value>에피소드와 장면</value></data>
+  <data name="Report_Text" xml:space="preserve"><value>대사에 쓸 수 없는 문자</value></data>
+  <data name="Report_Other" xml:space="preserve"><value>기타 진단</value></data>
+  <data name="Report_Gone" xml:space="preserve"><value>대상이 바뀌었습니다. 검증 보고를 다시 확인하세요.</value></data>
+  <data name="Report_Whole" xml:space="preserve"><value>필터로 숨기거나 접은 진단과 도움말도 모두 복사합니다.</value></data>
 </root>

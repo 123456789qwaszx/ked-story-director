@@ -657,6 +657,7 @@ public partial class ChapterGraphView : UserControl
         DetachSession();   // 두 번 붙이면 구독이 두 벌이 된다
 
         _session = session;
+        _reportScope = default;
         _centerSheet = true;   // 새 세션의 판 — 가운데에 놓는다
         // 작가용 글 서식만 바뀐 것은 다시 읽지 않는다 — [구성]에 보이지 않고 내보내기에도 나가지 않는다(writer-formatting). 되돌리기 · 다시 실행은 프로젝트가
         // 통째로 새것이라 다시 읽는다.
@@ -1506,6 +1507,8 @@ public partial class ChapterGraphView : UserControl
 
         GraphCanvas.Children.Clear();
         DiagnosticsPanel.Children.Clear();
+        DiagnosticFilters.Children.Clear();
+        _reportLines.Clear();
         _cardById.Clear();
         _cardBase.Clear();
         _emptySlotDots.Clear();
@@ -5680,18 +5683,26 @@ public partial class ChapterGraphView : UserControl
                 incomplete.Message, Skin.WarningText.Brush(), dim: false, bold: true));
         }
 
+        // 내보내기 결론과 체크섬은 필터와 무관하게 표시하고 복사한다.
+        foreach (var text in DiagnosticsPanel.Children.OfType<TextBlock>())
+        {
+            if (!string.IsNullOrEmpty(text.Text))
+            {
+                _reportLines.Add(text.Text);
+            }
+        }
+
         // ⚠ 세는 것은 <b>말할 것이 있는</b> 보고뿐이다 (2026-08-24). 예전에는 보고가
         // 하나라도 있으면 여기를 지나쳤는데, 이제 대부분의 보고가 아무 줄도 내지 않으므로
         // 그대로 두면 <b>텅 빈 상자</b>가 선다("보고할 것이 없습니다"조차 없이).
         if (all.Count == 0 &&
             !(_selectedChapterId is { } id && _exportRun.Checksums?.ContainsKey(id) == true))
         {
+            string empty = model.Episodes.Count == 0 ? Ui.Structure_NoEpisodesYetOnceYou : Ui.Structure_NothingToReport;
+            _reportLines.Add(empty);
             DiagnosticsPanel.Children.Add(new TextBlock
             {
-                // 빈 챕터는 낼 것이 없을 뿐이다 — 막힌 것이 아니라고 말한다(2026-11-18).
-                Text = model.Episodes.Count == 0
-                    ? Ui.Structure_NoEpisodesYetOnceYou
-                    : Ui.Structure_NothingToReport,
+                Text = empty,
                 FontSize = Skin.Font(11),
                 Opacity = Skin.Dim(0.55)
             });
@@ -5699,25 +5710,7 @@ public partial class ChapterGraphView : UserControl
             return;
         }
 
-        foreach (ChapterDiagnostic diagnostic in all
-                     .OrderByDescending(item => item.Severity)
-                     .ThenBy(item => item.Sheet, StringComparer.Ordinal))
-        {
-            DiagnosticsPanel.Children.Add(DiagnosticLine(
-                diagnostic.Describe(),
-                diagnostic.Severity switch
-                {
-                    ChapterDiagnosticSeverity.Error => Skin.DangerText.Brush(),
-                    ChapterDiagnosticSeverity.Warning => Skin.WarningText.Brush(),
-                    _ => null
-                },
-                dim: diagnostic.Severity == ChapterDiagnosticSeverity.Info));
-
-            if (diagnostic.Help is { } help)
-            {
-                DiagnosticsPanel.Children.Add(DiagnosticHelp(help));
-            }
-        }
+        DrawReportGroups(model.ChapterId, all, errors, warnings);
     }
 
     /// <summary>
@@ -5751,28 +5744,13 @@ public partial class ChapterGraphView : UserControl
     /// <summary>고치는 법 상자가 지는 표 — 화면 시험이 찾는다.</summary>
     internal const string DiagnosticHelpTag = "diagnostic-help";
 
-    /// <summary>
-    /// 보고를 텍스트 그대로 클립보드에 — 협업자나 세션에 붙여넣는 통로. 화면에 그려진
-    /// 줄이 곧 복사되는 줄이다(별도 조립 없음 — 두 벌이면 어긋난다).
-    /// </summary>
+    // 필터와 접기는 보기 설정이다. 복사본에는 머리글의 전체 건수와 같은 진단을 싣는다.
+    internal IReadOnlyList<string> FullReport() =>
+        [DiagnosticsExpander.Header?.ToString() ?? Ui.Structure_ValidationReport, .. _reportLines];
+
     private async Task CopyDiagnosticsAsync()
     {
-        var lines = new List<string>();
-
-        if (DiagnosticsExpander.Header is string header)
-        {
-            lines.Add(header);
-        }
-
-        lines.AddRange(DiagnosticsPanel.Children
-            .Select(child => child switch
-            {
-                TextBlock block => block.Text,
-                Border { Child: TextBlock help } => help.Text,   // 고치는 법 상자
-                _ => null
-            } ?? string.Empty)
-            .Where(text => text.Length > 0));
-
+        var lines = FullReport();
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
 
         if (clipboard is null)
@@ -5792,7 +5770,7 @@ public partial class ChapterGraphView : UserControl
         Text = text,
         FontSize = Skin.Font(11),
         TextWrapping = TextWrapping.Wrap,
-        Foreground = foreground,
+        Foreground = foreground ?? Skin.StructureInk.Brush(),
         FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal,
         Opacity = dim ? 0.6 : 1,
         FontFeatures = AsTyped

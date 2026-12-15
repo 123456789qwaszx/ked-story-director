@@ -644,19 +644,21 @@
                 </Expander.Resources>
                 <Grid RowDefinitions="Auto,*">
                     <!-- 보고를 그대로 들고 나갈 수 있어야 한다 — 협업자·세션에 붙여넣는 용도. -->
-                    <Button Grid.Row="0"
+                    <DockPanel Grid.Row="0" Margin="10,4,10,0">
+                        <Button DockPanel.Dock="Right"
                             x:Name="CopyDiagnosticsButton"
                             Content="{x:Static s:Ui.Structure_CopyReport}"
                             FontSize="{DynamicResource TextXs}"
                             Padding="8,2"
-                            Margin="10,4,10,0"
                             HorizontalAlignment="Right"
-                            ToolTip.Tip="{x:Static s:Ui.Structure_CopiesWholeListBelowTo}" />
+                            ToolTip.Tip="{x:Static s:Ui.Report_Whole}" />
+                        <StackPanel x:Name="DiagnosticFilters" Orientation="Horizontal" Spacing="4" />
+                    </DockPanel>
                     <!-- AllowAutoHide=False — 목록이 길 때 "아래 더 있다"가 보여야 한다.
                          숨는 오버레이 스크롤바는 동기화 보고가 묻혀 있다는 사실 자체를 숨겼다(실사례). -->
-                    <ScrollViewer Grid.Row="1"
+                    <ScrollViewer Grid.Row="1" x:Name="DiagnosticScroll"
                                   MaxHeight="220"
-                                  HorizontalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
                                   AllowAutoHide="False">
                         <StackPanel x:Name="DiagnosticsPanel" Margin="10,6" Spacing="2" />
                     </ScrollViewer>
