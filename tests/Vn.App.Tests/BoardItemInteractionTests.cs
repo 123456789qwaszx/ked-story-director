@@ -42,6 +42,9 @@ public sealed class BoardItemInteractionTests : IDisposable
             Settle();
             Assert.Equal(revision, session.Editor.Revision);
 
+            session.Select(file.Nodes[0].Id);
+            graph.ZoomTo(0.11);
+            Settle();
             Tools(Ui.Author_AddNote);
             var dialog = Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
             Assert.False(dialog.ApplyButton.IsEnabled);
@@ -53,6 +56,9 @@ public sealed class BoardItemInteractionTests : IDisposable
             Settle();
             BoardItem item = Assert.Single(file.BoardItems);
             Assert.Equal(BoardTone.Green, item.Tone);
+            Assert.Equal(1, graph.Zoom, 2);
+            Assert.Null(session.SelectedNodeId);
+            Assert.False(graph.DeleteSelectedCard());
             Assert.Equal(revision + 1, session.Editor.Revision);
             Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == item.Id);
             Border Face() => Visual().Children.OfType<Border>().First();
@@ -65,6 +71,11 @@ public sealed class BoardItemInteractionTests : IDisposable
             dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Settle();
             Assert.Equal("회수", file.BoardItems[0].Title);
+            graph.ZoomTo(0.60);
+            Settle();
+            RightClick(window, Face(), new Point(15, 10));
+            Invoke(Items(graph).Single(c => c.Header as string == Ui.Main_FitToScreen));
+            Assert.Equal(1, graph.Zoom, 2);
 
             Tools(Ui.Author_Hide);
             Assert.DoesNotContain(canvas.Children, c => c.Tag as string == item.Id);

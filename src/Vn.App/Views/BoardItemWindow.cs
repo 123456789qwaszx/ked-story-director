@@ -49,6 +49,7 @@ internal sealed class BoardItemWindow : Window
 
         var form = new StackPanel { Margin = new Thickness(22), Spacing = 9 };
         Content = form;
+        form.Children.Add(new TextBlock { Text = Title, FontSize = Skin.Font(19), FontWeight = FontWeight.Bold });
         form.Children.Add(new TextBlock { Text = Ui.Author_Title });
         form.Children.Add(TitleBox);
         form.Children.Add(new TextBlock { Text = Ui.Author_Body });

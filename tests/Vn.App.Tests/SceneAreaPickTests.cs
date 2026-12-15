@@ -433,11 +433,6 @@ public sealed class SceneAreaPickTests : IDisposable
     private static MenuItem StoryCommand(GraphEditorView graph)
     {
         var items = MenuItems(graph);
-        if (items.Count == 1)
-        {
-            return items[0]; // 첫 챕터를 만들기 전
-        }
-
         Assert.Equal(2, items.Count);
         Assert.Equal("author-tools", items[1].Tag);
         return items[0];

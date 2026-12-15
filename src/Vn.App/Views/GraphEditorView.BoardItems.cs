@@ -17,7 +17,6 @@ public partial class GraphEditorView
 {
     private readonly Dictionary<string, Grid> _itemVisuals = new(StringComparer.Ordinal);
     private bool _hideBoardItems;
-    private int _itemGeneration = -1;
     private ItemDrag? _itemDrag;
 
     private sealed record ItemDrag(StoryFile File, BoardItem Item, Point Origin, bool Resize, IPointer Pointer)
@@ -120,9 +119,14 @@ public partial class GraphEditorView
 
             if (draft.Id.Length == 0)
             {
+                ClearStoryPick();
                 _session.SetFileExpanded(file.Id, true);
                 _session.Editor.AddBoardItem(file.Id, updated.Kind, updated.Title, updated.Body, updated.Tone,
                     updated.X, updated.Y, updated.Width, updated.Height, updated.Members);
+                if (_zoom < 0.4)
+                {
+                    FitRect(ItemBounds(updated).Inflate(52));
+                }
             }
             else
             {
@@ -167,6 +171,7 @@ public partial class GraphEditorView
             commands.Add(collect);
         }
 
+        commands.Add(ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(item).Inflate(52))));
         commands.Add(ItemCommand(frame ? Ui.Author_RemoveFrame :
             string.Format(Ui.Author_Remove, BoardItemWindow.KindName(item.Kind)),
             () => _session!.Editor.RemoveBoardItem(file.Id, item.Id)));
@@ -297,6 +302,15 @@ public partial class GraphEditorView
         visual.Height = item.Height;
     }
 
+    private void ClearStoryPick()
+    {
+        // 메모를 다룬 직후 Delete가 직전에 고른 에피소드나 선에 닿지 않게 한다.
+        SelectEdge(null);
+        _multiSelected.Clear();
+        _session?.Select(null);
+        HighlightSelection();
+    }
+
     private void StartItemDrag(StoryFile file, BoardItem item, PointerPressedEventArgs args, bool resize)
     {
         var buttons = args.GetCurrentPoint(GraphCanvas).Properties;
@@ -307,11 +321,7 @@ public partial class GraphEditorView
 
         args.Handled = true;
         ReleaseWritingFocus();
-        // 메모를 다룬 직후 Delete가 직전에 고른 에피소드나 선에 닿지 않게 한다.
-        SelectEdge(null);
-        _multiSelected.Clear();
-        _session?.Select(null);
-        HighlightSelection();
+        ClearStoryPick();
         if (buttons.IsRightButtonPressed)
         {
             ShowItemMenu(file, item);

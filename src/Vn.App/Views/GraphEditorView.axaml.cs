@@ -1063,13 +1063,12 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        // 활성 판이 바뀌면 콤보도 따라간다 — 챕터 그래프에서 고른 것이 여기에도 보인다.
-        if (_itemGeneration != _session.ProjectGeneration)
+        if (_cardsGeneration != _session.ProjectGeneration)
         {
             _hideBoardItems = false;
-            _itemGeneration = _session.ProjectGeneration;
         }
 
+        // 활성 판이 바뀌면 콤보도 따라간다 — 챕터 그래프에서 고른 것이 여기에도 보인다.
         RefreshChapterCombo();
         RefreshDeleteButton();   // 에피소드가 늘거나 줄면 마지막인지가 바뀐다(ChapterMinimum)
 
