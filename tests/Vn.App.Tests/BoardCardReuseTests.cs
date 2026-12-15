@@ -181,6 +181,7 @@ public sealed class BoardCardReuseTests : IDisposable
 
         if (addChapter)
         {
+            Assert.True(Canvas.GetLeft(added) > Canvas.GetLeft(memo) + memo.Width);
             var chapter = session.Project.Chapters.Single(c => c.ChapterId is not ("ch01" or "ch02"));
             Same(graph, "챕터 추가");
             window.FindControl<TabControl>("MainTabs")!.SelectedIndex = MainTab.Structure;

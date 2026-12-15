@@ -8937,7 +8937,7 @@ public partial class GraphEditorView : UserControl
         CreateEpisodeCard(chapterId, sceneId: null, x, y);
     }
 
-    /// <summary>새 챕터의 첫 카드가 설 자리 — 판의 모든 카드 오른쪽, 맨 위 카드와 같은 높이. 챕터들은 한 판에 서므로 겹치지 않게 비켜 선다.</summary>
+    /// <summary>새 챕터의 첫 카드가 설 자리 — 판의 모든 카드와 보이는 그룹·메모 오른쪽, 맨 위 카드와 같은 높이. 챕터들은 한 판에 서므로 겹치지 않게 비켜 선다.</summary>
     private (double X, double Y) NewChapterSpot()
     {
         List<DialogueNode> cards = _session!.Project.Files.SelectMany(file => file.Nodes).OfType<DialogueNode>().ToList();
@@ -8948,6 +8948,11 @@ public partial class GraphEditorView : UserControl
         }
 
         double right = cards.Max(card => card.Layout.X + (card.Layout.Width ?? CardWidth));
+        foreach (var item in ShownItems())
+        {
+            right = Math.Max(right, item.Bounds.Right);
+        }
+
         return (ClampNodeX(right + NewChapterGap), ClampNodeY(cards.Min(card => card.Layout.Y)));
     }
 
