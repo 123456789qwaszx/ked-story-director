@@ -422,6 +422,7 @@ public partial class MainWindow
     /// </summary>
     private void OnDirectorHierarchyPicked(HierarchyPick pick)
     {
+        Graph.ClearItemSelection();
         _directorLine = null;
         Graph.ReleaseLine();
 

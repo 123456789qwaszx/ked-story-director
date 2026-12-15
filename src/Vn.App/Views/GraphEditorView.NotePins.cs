@@ -241,11 +241,21 @@ public partial class GraphEditorView
         }), DispatcherPriority.Input);
     }
 
-    private void ShowPinMenu(StoryFile file, PinView view) => OpenBoardMenu([
-        ItemCommand(Ui.Author_Edit, () => EditPin(file, view.Pin)),
-        ItemCommand(Ui.Author_FitText, () => FitBoardText(file, view.Item, view.Pin)),
-        ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(view.Item).Inflate(52))),
-        ItemCommand(Ui.Pin_Fold, () => ToggleNotePin(file, view.Pin.Target)),
-        ItemCommand(Ui.Pin_Reset, () => _session!.Editor.RemoveNotePin(file.Id, view.Pin.Target))
-    ]);
+    private void ShowPinMenu(StoryFile file, PinView view)
+    {
+        var commands = new List<MenuItem>
+        {
+            ItemCommand(Ui.Author_Edit, () => EditPin(file, view.Pin)),
+            ItemCommand(Ui.Author_FitText, () => FitBoardText(file, view.Item, view.Pin))
+        };
+        if (PlacementMenu() is { } placement)
+        {
+            commands.Add(placement);
+        }
+
+        commands.Add(ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(view.Item).Inflate(52))));
+        commands.Add(ItemCommand(Ui.Pin_Fold, () => ToggleNotePin(file, view.Pin.Target)));
+        commands.Add(ItemCommand(Ui.Pin_Reset, () => _session!.Editor.RemoveNotePin(file.Id, view.Pin.Target)));
+        OpenBoardMenu([.. commands]);
+    }
 }

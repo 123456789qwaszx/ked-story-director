@@ -62,7 +62,8 @@ public partial class GraphEditorView
             Add(Ui.Author_AddHeading, BoardItemKind.Heading);
             Add(Ui.Author_AddNote, BoardItemKind.Note);
             Add(Ui.Author_AddFrame, BoardItemKind.Frame);
-            var available = AvailableMembers(file, null).Where(pair => _multiSelected.Contains(pair.Id)).ToList();
+            var available = AvailableMembers(file, null)
+                .Where(pair => _multiSelected.Contains(pair.Id) || _pickedItems.Contains(pair.Id)).ToList();
             if (available.Count > 0)
             {
                 var area = available.Select(pair => pair.Rect).Aggregate((a, b) => a.Union(b));
@@ -79,12 +80,26 @@ public partial class GraphEditorView
         {
             menu.Items.Add(ItemCommand(_hideBoardItems ? Ui.Author_Show : Ui.Author_Hide, () =>
             {
+                ClearItemSelection();
                 _hideBoardItems = !_hideBoardItems;
                 DrawChapterFrames();
                 DrawBoardItems();
             }));
         }
 
+        if (PlacementMenu() is { } placement)
+        {
+            menu.Items.Add(placement);
+        }
+
+        var snap = ItemCommand(_snapToGrid ? Ui.Place_GridOff : Ui.Place_GridOn, () =>
+        {
+            _snapToGrid = !_snapToGrid;
+            _session.SetStatus(_snapToGrid ? Ui.Place_Snapped : Ui.Place_Free);
+        });
+        snap.Tag = "grid-snap";
+        menu.Items.Add(snap);
+        menu.Items.Add(ItemCommand(Ui.Board_FitAll, FitAll));
         return menu;
     }
 
@@ -212,6 +227,11 @@ public partial class GraphEditorView
             commands.Add(ItemCommand(Ui.Author_FitText, () => FitBoardText(file, item)));
         }
 
+        if (PlacementMenu() is { } placement)
+        {
+            commands.Add(placement);
+        }
+
         commands.Add(ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(item).Inflate(52))));
         commands.Add(ItemCommand(frame ? Ui.Author_RemoveFrame :
             string.Format(Ui.Author_Remove, BoardItemWindow.KindName(item.Kind)),
@@ -232,6 +252,7 @@ public partial class GraphEditorView
         }
 
         _itemVisuals.Clear();
+        _itemOutlines.Clear();
         if (_hideBoardItems)
         {
             return;
@@ -261,6 +282,9 @@ public partial class GraphEditorView
                 GraphCanvas.Children.Add(visual);
             }
         }
+
+        _pickedItems.IntersectWith(_itemVisuals.Keys);
+        HighlightItems();
     }
 
     private Grid ItemVisual(StoryFile file, BoardItem item, PinView? linked = null)
@@ -308,6 +332,14 @@ public partial class GraphEditorView
             Tag = "resize:" + item.Id
         };
         root.Children.Add(face);
+        var outline = new Border
+        {
+            BorderBrush = Skin.Selection.Brush(), BorderThickness = new Thickness(3),
+            CornerRadius = new CornerRadius(frame ? 10 : 6), IsHitTestVisible = false,
+            IsVisible = _pickedItems.Contains(item.Id)
+        };
+        _itemOutlines.Add(item.Id, outline);
+        root.Children.Add(outline);
         root.Children.Add(grip);
         face.PointerPressed += (_, args) => StartItemDrag(file, item, args, false, linked);
         grip.PointerPressed += (_, args) => StartItemDrag(file, item, args, true, linked);
@@ -326,6 +358,7 @@ public partial class GraphEditorView
     {
         // 메모를 다룬 직후 Delete가 직전에 고른 에피소드나 선에 닿지 않게 한다.
         SelectEdge(null);
+        _pickedItems.Clear();
         _multiSelected.Clear();
         _session?.Select(null);
         HighlightSelection();
@@ -341,7 +374,25 @@ public partial class GraphEditorView
 
         args.Handled = true;
         ReleaseWritingFocus();
-        ClearStoryPick();
+        if (buttons.IsLeftButtonPressed && !resize && PlatformKeys.HasCommand(args.KeyModifiers))
+        {
+            TogglePart(item.Id, card: false);
+            return;
+        }
+
+        if (_pickedItems.Contains(item.Id) && !resize && buttons.IsLeftButtonPressed &&
+            args.ClickCount != 2 && _pickedItems.Count + _multiSelected.Count > 1 && StartPlacementDrag(args, item.Id, card: false))
+        {
+            return;
+        }
+
+        if (!_pickedItems.Contains(item.Id) || resize || (buttons.IsLeftButtonPressed && args.ClickCount == 2))
+        {
+            ClearStoryPick();
+            _pickedItems.Add(item.Id);
+            HighlightItems();
+        }
+
         if (buttons.IsRightButtonPressed)
         {
             if (linked is null)
@@ -390,6 +441,7 @@ public partial class GraphEditorView
         }
         else
         {
+            delta = GridMove(new Point(item.X, item.Y), delta);
             var ids = item.Members.ToHashSet(StringComparer.Ordinal);
             var cards = drag.File.Nodes.Where(node => ids.Contains(node.Id)).ToList();
             var items = drag.File.BoardItems.Where(child => child == item || ids.Contains(child.Id)).ToList();

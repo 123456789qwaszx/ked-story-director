@@ -4356,4 +4356,19 @@
   <data name="Author_TextCount" xml:space="preserve"><value>{0:N0}줄  ·  {1:N0}자</value></data>
   <data name="Author_ApplyKeys" xml:space="preserve"><value>Enter 줄바꿈  ·  {0}+Enter 적용</value></data>
   <data name="Author_Overlap" xml:space="preserve"><value>높이를 늘린 글이 카드와 겹칩니다. 제목을 끌어 빈 곳으로 옮기세요.</value></data>
+  <data name="Place_Selection" xml:space="preserve"><value>선택 정렬 ({0}개)</value></data>
+  <data name="Place_Left" xml:space="preserve"><value>왼쪽 맞춤</value></data>
+  <data name="Place_CenterX" xml:space="preserve"><value>가로 가운데 맞춤</value></data>
+  <data name="Place_Right" xml:space="preserve"><value>오른쪽 맞춤</value></data>
+  <data name="Place_Top" xml:space="preserve"><value>위쪽 맞춤</value></data>
+  <data name="Place_CenterY" xml:space="preserve"><value>세로 가운데 맞춤</value></data>
+  <data name="Place_Bottom" xml:space="preserve"><value>아래쪽 맞춤</value></data>
+  <data name="Place_SpaceX" xml:space="preserve"><value>가로 간격 균등</value></data>
+  <data name="Place_SpaceY" xml:space="preserve"><value>세로 간격 균등</value></data>
+  <data name="Place_Focus" xml:space="preserve"><value>선택 영역 보기 (F)</value></data>
+  <data name="Place_GridOn" xml:space="preserve"><value>격자에 맞춰 이동 (24)</value></data>
+  <data name="Place_GridOff" xml:space="preserve"><value>격자 맞춤 끄기</value></data>
+  <data name="Place_Snapped" xml:space="preserve"><value>격자 맞춤을 켰습니다. 끌면 판의 24 단위로 이동합니다.</value></data>
+  <data name="Place_Free" xml:space="preserve"><value>격자 맞춤을 껐습니다.</value></data>
+  <data name="Place_NoRoom" xml:space="preserve"><value>정렬할 공간이 부족합니다. 판 안쪽으로 옮긴 뒤 다시 시도하세요.</value></data>
 </root>

@@ -3301,4 +3301,19 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Author_TextCount" xml:space="preserve"><value>Lines {0:N0}  ·  Characters {1:N0}</value></data>
   <data name="Author_ApplyKeys" xml:space="preserve"><value>Enter for a new line  ·  {0}+Enter to apply</value></data>
   <data name="Author_Overlap" xml:space="preserve"><value>The taller text overlaps a card. Drag the title to an open space.</value></data>
+  <data name="Place_Selection" xml:space="preserve"><value>Align selection ({0})</value></data>
+  <data name="Place_Left" xml:space="preserve"><value>Align left</value></data>
+  <data name="Place_CenterX" xml:space="preserve"><value>Center horizontally</value></data>
+  <data name="Place_Right" xml:space="preserve"><value>Align right</value></data>
+  <data name="Place_Top" xml:space="preserve"><value>Align top</value></data>
+  <data name="Place_CenterY" xml:space="preserve"><value>Center vertically</value></data>
+  <data name="Place_Bottom" xml:space="preserve"><value>Align bottom</value></data>
+  <data name="Place_SpaceX" xml:space="preserve"><value>Distribute horizontally</value></data>
+  <data name="Place_SpaceY" xml:space="preserve"><value>Distribute vertically</value></data>
+  <data name="Place_Focus" xml:space="preserve"><value>Fit selection (F)</value></data>
+  <data name="Place_GridOn" xml:space="preserve"><value>Snap to grid (24)</value></data>
+  <data name="Place_GridOff" xml:space="preserve"><value>Turn off grid snapping</value></data>
+  <data name="Place_Snapped" xml:space="preserve"><value>Grid snapping is on. Drag to move in steps of 24 board units.</value></data>
+  <data name="Place_Free" xml:space="preserve"><value>Grid snapping is off.</value></data>
+  <data name="Place_NoRoom" xml:space="preserve"><value>Not enough room. Move the selection away from the edge and try again.</value></data>
 </root>

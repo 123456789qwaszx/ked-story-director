@@ -989,7 +989,7 @@ public partial class GraphEditorView : UserControl
     /// <summary>고른 카드가 먼저다(에피소드 · 분기 카드), 없으면 요약이 선 챕터 · 장면 — 그것이 아직 있을 때만.</summary>
     private DeleteTarget TargetToDelete()
     {
-        if (_session is null)
+        if (_session is null || _pickedItems.Count > 0)
         {
             return DeleteTarget.None;
         }
@@ -1066,6 +1066,9 @@ public partial class GraphEditorView : UserControl
         if (_cardsGeneration != _session.ProjectGeneration)
         {
             _hideBoardItems = false;
+            _snapToGrid = false;
+            _pickedItems.Clear();
+            _multiSelected.Clear();
         }
 
         // 활성 판이 바뀌면 콤보도 따라간다 — 챕터 그래프에서 고른 것이 여기에도 보인다.
@@ -3873,8 +3876,9 @@ public partial class GraphEditorView : UserControl
             ReleaseWritingFocus();
             _session?.Select(card.NodeId);
 
-            if (_multiSelected.Count > 0)
+            if (_multiSelected.Count > 0 || _pickedItems.Count > 0)
             {
+                _pickedItems.Clear();
                 _multiSelected.Clear();
                 HighlightSelection();
             }
@@ -4671,6 +4675,7 @@ public partial class GraphEditorView : UserControl
 
     internal void HighlightSelection()
     {
+        HighlightItems();
         foreach (NodeCard card in _cards)
         {
             bool selected = string.Equals(card.NodeId, _session?.SelectedNodeId, StringComparison.Ordinal);
@@ -5172,8 +5177,9 @@ public partial class GraphEditorView : UserControl
             }
 
             // 한 카드의 글을 쓰기 시작했다 — 무리(이름표 · 범위로 고른 것)는 풀린다(2026-11-26).
-            if (_multiSelected.Count > 0)
+            if (_multiSelected.Count > 0 || _pickedItems.Count > 0)
             {
+                _pickedItems.Clear();
                 _multiSelected.Clear();
                 HighlightSelection();
             }
@@ -6810,6 +6816,7 @@ public partial class GraphEditorView : UserControl
         // 좌클릭 = 선택(하단에 정보), 우클릭 = 삭제 (W47 — 툴바의 간선 삭제 버튼을 대신한다).
         void OnEdgePressed(PointerPressedEventArgs args, Control source)
         {
+            _pickedItems.Clear();
             _multiSelected.Clear(); // 선 하나를 고르면 카드 무리는 풀린다
             HighlightSelection();
             SelectEdge(edge);
@@ -7786,6 +7793,16 @@ public partial class GraphEditorView : UserControl
             return false;
         }
 
+        if (_pickedItems.Count > 0 || _multiSelected.Count > 1 && _summaryPick is null)
+        {
+            var parts = PickedParts();
+            if (parts.Count > 0)
+            {
+                FitRect(parts.Select(part => part.Bounds).Aggregate((a, b) => a.Union(b)).Inflate(48));
+                return true;
+            }
+        }
+
         if (_session.SelectedNodeId is { } nodeId && FindCard(nodeId) is { } card)
         {
             SetZoom(EditZoom);
@@ -7858,6 +7875,11 @@ public partial class GraphEditorView : UserControl
                 Canvas.GetLeft(proxy.Visual), Canvas.GetTop(proxy.Visual),
                 ProxyWidth, ProxyHeaderHeight + (proxy.VisualRowCount * ProxyRowHeight));
             bounds = bounds is { } current ? current.Union(rect) : rect;
+        }
+
+        foreach (Part part in ShownItems())
+        {
+            bounds = bounds is { } current ? current.Union(part.Bounds) : part.Bounds;
         }
 
         if (bounds is not { } all)
@@ -8105,6 +8127,34 @@ public partial class GraphEditorView : UserControl
     private void OnCardPressed(NodeCard card, PointerPressedEventArgs args)
     {
         ReleaseWritingFocus();
+
+        var buttons = args.GetCurrentPoint(card.Visual).Properties;
+        if (_pickedItems.Count > 0)
+        {
+            if (buttons.IsLeftButtonPressed && PlatformKeys.HasCommand(args.KeyModifiers))
+            {
+                args.Handled = true;
+                TogglePart(card.NodeId, card: true);
+                return;
+            }
+
+            if (_multiSelected.Contains(card.NodeId))
+            {
+                if (buttons.IsRightButtonPressed)
+                {
+                    args.Handled = true;
+                    ShowCardMenu(card.NodeId);
+                    return;
+                }
+
+                if (buttons.IsLeftButtonPressed && !Clicks.IsDouble(args) && StartPlacementDrag(args, card.NodeId, card: true))
+                {
+                    return;
+                }
+            }
+
+            ClearItemSelection();
+        }
 
         // Ctrl+누름 = 고른 것에 더하고, 이미 고른 카드면 뺀다(2026-11-27 소유자 — 「Ctrl+클릭으로 더하기 … 이미 선택된 것을 다시 Ctrl+클릭을 할 경우 그 경우에는
         // 선택대상에서 빼지는 방식」 · ⛔ 같은 날 처음에는 Alt로 더하고 Shift로 뺐다). macOS의 ⌘도 같다. 끌기를 시작하지 않는다.
@@ -8388,6 +8438,7 @@ public partial class GraphEditorView : UserControl
         SelectEdge(null);
         AreaPicked?.Invoke(pick);
 
+        _pickedItems.Clear();
         _multiSelected.Clear();
         _multiSelected.UnionWith(members);
         _groupPressedNodeId = null;
@@ -8445,6 +8496,7 @@ public partial class GraphEditorView : UserControl
         // 빈 곳 좌클릭 = 범위 선택 시작 (W40). 이전 무리는 새 범위가 대신한다.
         if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
         {
+            _pickedItems.Clear();
             _multiSelected.Clear();
             HighlightSelection();
 
@@ -8518,7 +8570,8 @@ public partial class GraphEditorView : UserControl
             CardOpened?.Invoke(nodeId);
         };
 
-        OpenBoardMenu(new[] { rename, open });
+        OpenBoardMenu(_multiSelected.Contains(nodeId) && PlacementMenu() is { } placement
+            ? [rename, open, placement] : [rename, open]);
     }
 
     /// <summary>
@@ -8825,7 +8878,7 @@ public partial class GraphEditorView : UserControl
     }
 
     /// <summary>
-    /// 범위 선택을 놓았다. 카드가 걸렸으면 <b>카드만</b> 무리가 되고(함께 끌린다) 끌기 시작한 자리에서 가장 가까운 카드를
+    /// 범위 선택을 놓았다. 작가 요소도 함께 골랐다면 배치용 무리로 둔다. 카드만 걸렸으면 끌기 시작한 자리에서 가장 가까운 카드를
     /// 고른다 — 함께 걸친 선은 고르지 않는다. 카드 없이 선만 걸렸으면 <b>놓은 자리(포인터)에서 가장 가까운 선 하나</b>를
     /// 고른다. 인스펙터는 고른 것을 보인다.
     /// </summary>
@@ -8863,7 +8916,21 @@ public partial class GraphEditorView : UserControl
             }
         }
 
+        foreach (var part in ShownItems())
+        {
+            if (part.Item?.Kind == BoardItemKind.Frame ? rect.Contains(part.Bounds) : rect.Intersects(part.Bounds))
+            {
+                _pickedItems.Add(part.Id);
+            }
+        }
+
         HighlightSelection();
+
+        if (_pickedItems.Count > 0)
+        {
+            _session?.Select(null);
+            return;
+        }
 
         if (cards.Count > 0)
         {
@@ -9004,6 +9071,20 @@ public partial class GraphEditorView : UserControl
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs args)
     {
         Point position = args.GetPosition(GraphCanvas);
+        if (_placementDrag is { } group)
+        {
+            if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+            {
+                PreviewPlacement(group, position);
+            }
+            else
+            {
+                FinishPlacementDrag();
+            }
+
+            return;
+        }
+
         if (_itemDrag is { } drag)
         {
             if (args.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
@@ -9070,7 +9151,14 @@ public partial class GraphEditorView : UserControl
 
         if (_draggingGroup)
         {
-            Vector move = ClampDragMove(_groupStartPositions.Values, position.X - _groupDragStart.X, position.Y - _groupDragStart.Y);
+            Vector delta = position - _groupDragStart;
+            if (_snapToGrid && _groupStartPositions.Count > 0)
+            {
+                delta = GridMove(new Point(_groupStartPositions.Values.Min(p => p.X),
+                    _groupStartPositions.Values.Min(p => p.Y)), delta);
+            }
+
+            Vector move = ClampDragMove(_groupStartPositions.Values, delta.X, delta.Y);
 
             foreach ((string nodeId, Point start) in _groupStartPositions)
             {
@@ -9100,7 +9188,9 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
-        Vector single = ClampDragMove([_dragStart], position.X - _dragOffset.X - _dragStart.X, position.Y - _dragOffset.Y - _dragStart.Y);
+        var cardMove = GridMove(_dragStart, new Vector(position.X - _dragOffset.X - _dragStart.X,
+            position.Y - _dragOffset.Y - _dragStart.Y));
+        Vector single = ClampDragMove([_dragStart], cardMove.X, cardMove.Y);
         _dragPositions[_draggingCard.NodeId] = new Point(_dragStart.X + single.X, _dragStart.Y + single.Y);
         PreviewDrag();
     }
@@ -9140,6 +9230,12 @@ public partial class GraphEditorView : UserControl
 
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs args)
     {
+        if (_placementDrag is not null)
+        {
+            FinishPlacementDrag();
+            return;
+        }
+
         if (_itemDrag is not null)
         {
             FinishItemDrag();
@@ -10123,6 +10219,7 @@ public partial class GraphEditorView : UserControl
         hit.PointerPressed += (_, args) =>
         {
             args.Handled = true;
+            _pickedItems.Clear();
             _multiSelected.Clear(); // 선 하나를 고르면 카드 무리는 풀린다
             HighlightSelection();
             SelectRail(key);
