@@ -28,16 +28,16 @@ The three accepted patterns are a pair of parallel hierarchies with an independe
 
 ## Follow-up scope
 
-The following items are acceptance criteria for future work. None changes the current runtime contract.
+The original pilot led to the following scope. P08–P10 reflect the subsequent decision to keep choice dragging and use existing scene and episode notes. See the [author tools guide](author-tools.md) for the current controls.
 
 | Phase | First implementation and acceptance check |
 |---|---|
 | P05 | Give editorial items stable IDs, an owning board and geometry independent of episode and node IDs. Load old documents with no new items. Decide version handling before writing the first new field. Adding only editorial content must leave progression and Yarn bytes unchanged, including comments. |
 | P06 | Support a named flat frame inside a scene, explicit membership, resize, background and z-order. Moving a frame moves its members once. Deleting the frame retains its members. Test save, reopen, undo and redo. Defer nesting. |
 | P07 | Use one text model with heading and note styles. Support references, warnings and explanations without a speaker, choice slots, entry point or Yarn node. Verify visibility at fit and reading zoom. |
-| P08 | Reuse width, fitting, formatting and pinning. Add predictable wrapping for expressions and settings, a compact key/value layout and controls for narrative chrome. Test Korean, long identifiers and narrow cards. Defer a general spreadsheet editor. |
-| P09 | Add directed editorial relations with labels, type and line style. Keep endpoints and routing independent of ChapterEdge and detours. Test parallel inputs, cycles, deletion, reconnect and the effect of bending a route on its label. |
-| P10 | Reuse multi-selection, scene navigation, fit and F. Extend these to editorial items. Add edge alignment and equal spacing first, then optional grid snapping. Treat a group move as one undo step. Defer full automatic layout. |
+| P08 | Display the existing scene note and episode direction on the board. Keep a single source for each text. Editing that text still updates Yarn comments. Moving or folding a note only changes its presentation. |
+| P09 | Improve long-form note editing, wrapping, measured height and title visibility. Preserve the existing choice gesture and branch semantics. Defer separate editorial relations and table editing. |
+| P10 | Extend multi-selection, fit and F to visible editorial items. Align edges and centers, distribute equal gaps and support optional snapping. Keep each move or layout command as one undo step. Defer automatic arrangement of mixed boards. |
 | P11 | Default to the existing narrative policy. Only editorial items bypass narrative checks and delivery. Check missing endpoints, duplicate IDs and membership independently. Existing episodes, including those in mixed boards, keep all current validation and export rules. |
 
 For P12, repeat the same views and compare the number of moves, unreadable titles, crossings and unintended runtime changes. Keep full-project conversion and release separate.
