@@ -17,6 +17,8 @@ using Vn.Authoring.Strings;
 
 namespace Vn.App;
 
+internal enum StoryStart { Open, Create, InitializeEmpty }
+
 /// <summary>
 /// 앱 셸. 세션을 하나 만들고 그래프 화면과 노드 화면에 같은 것을 물려준다.
 ///
@@ -78,6 +80,7 @@ public partial class MainWindow : Window
 
     // 켤 때 받은 열 것(명령줄의 경로) — 있으면 마지막에 연 프로젝트 대신 이것을 연다(OnOpened).
     private readonly string? _startPath;
+    private readonly StoryStart _storyStart;
     /// <summary>하이어아키의 챕터 데이터. 원천은 [구성] 판(ChapterGraphView)의 다시 읽기 하나다.</summary>
     private IReadOnlyList<ChapterEntry> _chapters = Array.Empty<ChapterEntry>();
 
@@ -86,8 +89,10 @@ public partial class MainWindow : Window
     }
 
     /// <param name="startPath">켤 때 받은 열 것 — 프로젝트 파일(<c>.vnproject.json</c>)이나 그것이 든 폴더. 런처가 이야기를 골라 열 때 준다.</param>
-    internal MainWindow(string? startPath)
+    /// <param name="storyStart">런처가 명시적으로 요청한 경우에만 새 원고를 만든다.</param>
+    internal MainWindow(string? startPath, StoryStart storyStart = StoryStart.Open)
     {
+        _storyStart = storyStart;
         _startPath = string.IsNullOrWhiteSpace(startPath) ? null : startPath;
         InitializeComponent();
 
@@ -348,6 +353,11 @@ public partial class MainWindow : Window
         {
             _restoredRecent = true;
             OpenStartPath(start);
+            if (_session.ProjectPath is { } opened && KedProject.StoryOf(opened) is not null)
+            {
+                NewMenuItem.Header = Ui.Main_StandaloneManuscript;
+                ToolTip.SetTip(NewMenuItem, Ui.Main_StandaloneHint);
+            }
             return;
         }
 
@@ -381,7 +391,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (File.Exists(path))
+            if (_storyStart != StoryStart.Open)
+            {
+                CreateLauncherStory(path);
+            }
+            else if (File.Exists(path))
             {
                 _session.Open(Path.GetFullPath(path));
             }
@@ -394,6 +408,52 @@ public partial class MainWindow : Window
         {
             StartupLog.TryWrite(Ui.App_LogOpenStartPath, exception);
             _session.SetStatus(string.Format(Ui.Main_CouldnTOpenGivenPath, exception.Message));
+        }
+    }
+
+    // 쓰기 명령의 대상은 작품 바로 아래의 stories/<이름> 한 곳뿐이다. 일반 열기는 폴더를 만들지 않는다.
+    private void CreateLauncherStory(string path)
+    {
+        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string manifest = ProjectFolder.NewManifestPathIn(folder);
+        if (!Path.IsPathFullyQualified(path) || KedProject.StoryOf(manifest) is not { } story ||
+            story.Story.Length == 0 || !story.Story.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ||
+            story.Story.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" or
+                ['C', 'O', 'M', >= '1' and <= '9'] or ['L', 'P', 'T', >= '1' and <= '9'] ||
+            Path.Exists(story.GameFolder) || Directory.Exists(folder) != (_storyStart == StoryStart.InitializeEmpty))
+        {
+            _session.SetStatus(Ui.Main_StoryConflict);
+            return;
+        }
+
+        DirectoryInfo parent = Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
+        if (parent.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+            Directory.CreateDirectory(folder).Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            _session.SetStatus(Ui.Main_StoryConflict);
+            return;
+        }
+
+        // 동시에 두 번 실행해도 한 창만 초기화한다. 남아 있는 작업 파일을 새 원고로 덮지 않는다.
+        string marker = Path.Combine(folder, ".creating");
+        using FileStream claim = new(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        if (Directory.EnumerateFileSystemEntries(folder).Any(entry => entry != marker))
+        {
+            _session.SetStatus(Ui.Main_StoryConflict);
+            return;
+        }
+
+        // 수동 생성은 이미 있는 원고를 열기도 한다. 런처에서는 그 원고에 첫 챕터를 덧붙이면 안 된다.
+        if (!CreateProjectIn(folder, openExisting: false))
+        {
+            return;
+        }
+
+        CreateChapterNow(null);
+        if (_session.Project.Chapters.Count > 0)
+        {
+            _session.Save();
+            _session.SetStatus(Ui.Main_StoryReady);
         }
     }
 
@@ -682,13 +742,16 @@ public partial class MainWindow : Window
     /// 작업 순서라(대본 → 구성) 화를 만들고 쓰는 자리가 첫걸음이다(usability UX23 · ⛔ [구성]에서 시작했다 — 빈 [구성] 판의 첫 챕터 단추는
     /// 어차피 [대본]으로 데려갔다).
     /// </summary>
-    internal void CreateProjectIn(string folder)
+    internal bool CreateProjectIn(string folder, bool openExisting = true)
     {
         if (ProjectFolder.WhyCannotCreateIn(folder) is { } reason)
         {
             _session.SetStatus(reason);
-            OpenFolder(folder);
-            return;
+            if (openExisting)
+            {
+                OpenFolder(folder);
+            }
+            return false;
         }
 
         _session.NewProject();
@@ -697,6 +760,7 @@ public partial class MainWindow : Window
         RefreshShell();
         RebuildFileList();   // 하이어아키의 빈 목록 안내도 「저장된 프로젝트」의 것으로
         MainTabs.SelectedItem = GraphTabItem;
+        return true;
     }
 
     /// <summary>열기 = 폴더 고르기.폴더 안의 유일한 manifest를 찾는다 — 없거나 둘이면 사유를 말한다.</summary>

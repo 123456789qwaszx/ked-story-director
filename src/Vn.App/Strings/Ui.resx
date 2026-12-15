@@ -4264,6 +4264,22 @@
     <value>끄면 [대본] 판의 챕터 · 장면 이름표에 이름만 섭니다(챕터의 접기 표시는 남습니다).</value>
     <comment>SettingsWindow.cs</comment>
   </data>
+  <data name="Main_StoryConflict" xml:space="preserve">
+    <value>이 이름을 사용할 수 없거나 기존 작업 파일이 있습니다. 런처에서 새로 고침 후 다른 이름을 선택하세요.</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_StoryReady" xml:space="preserve">
+    <value>첫 대사 카드가 준비되었습니다. 카드 안에 대사를 입력하세요.</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_StandaloneManuscript" xml:space="preserve">
+    <value>새 독립 원고…</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_StandaloneHint" xml:space="preserve">
+    <value>현재 작품에 이야기를 추가하려면 런처에서 [＋ 새 이야기]를 누르세요.</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
   <data name="Author_Tools" xml:space="preserve">
     <value>작가 도구</value>
   </data>

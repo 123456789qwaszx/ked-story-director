@@ -3209,6 +3209,22 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Settings_LabelKindWordsTip" xml:space="preserve">
     <value>When off, chapter and scene labels on the [Script] board show only the name (the chapter's fold mark stays).</value>
   </data>
+  <data name="Main_StoryConflict" xml:space="preserve">
+    <value>Invalid story location or existing files. Refresh the launcher and choose another name.</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_StoryReady" xml:space="preserve">
+    <value>Your first dialogue card is ready. Type your dialogue in the card.</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_StandaloneManuscript" xml:space="preserve">
+    <value>New standalone manuscript…</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_StandaloneHint" xml:space="preserve">
+    <value>To add a story to this project, choose [+ New story] in the launcher.</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
   <data name="Author_Tools" xml:space="preserve">
     <value>Author tools</value>
   </data>
