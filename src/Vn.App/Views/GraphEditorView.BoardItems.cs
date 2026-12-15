@@ -19,7 +19,7 @@ public partial class GraphEditorView
     private bool _hideBoardItems;
     private ItemDrag? _itemDrag;
 
-    private sealed record ItemDrag(StoryFile File, BoardItem Item, Point Origin, bool Resize, IPointer Pointer)
+    private sealed record ItemDrag(StoryFile File, BoardItem Item, Point Origin, bool Resize, IPointer Pointer, PinView? Linked)
     {
         public BoardItem Preview { get; set; } = Item;
     }
@@ -75,7 +75,7 @@ public partial class GraphEditorView
             }
         }
 
-        if (_hideBoardItems || _session.Project.Files.Any(board => board.BoardItems.Count > 0))
+        if (_hideBoardItems || _session.Project.Files.Any(board => board.BoardItems.Count > 0 || board.NotePins.Count > 0))
         {
             menu.Items.Add(ItemCommand(_hideBoardItems ? Ui.Author_Show : Ui.Author_Hide, () =>
             {
@@ -212,10 +212,17 @@ public partial class GraphEditorView
                     GraphCanvas.Children.Add(visual);
                 }
             }
+
+            foreach (var view in VisiblePins(file))
+            {
+                var visual = ItemVisual(file, view.Item, view);
+                _itemVisuals.Add(view.Item.Id, visual);
+                GraphCanvas.Children.Add(visual);
+            }
         }
     }
 
-    private Grid ItemVisual(StoryFile file, BoardItem item)
+    private Grid ItemVisual(StoryFile file, BoardItem item, PinView? linked = null)
     {
         bool frame = item.Kind == BoardItemKind.Frame, heading = item.Kind == BoardItemKind.Heading;
         Color color = item.Tone switch
@@ -239,7 +246,7 @@ public partial class GraphEditorView
         var text = new StackPanel { Spacing = 5 };
         var title = new TextBlock
         {
-            Text = item.Title, FontSize = heading ? 24 : 18, FontWeight = FontWeight.Bold,
+            Text = item.Title, FontSize = heading ? 24 : linked is null ? 18 : 16, FontWeight = FontWeight.Bold,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         var header = new DockPanel();
@@ -256,12 +263,17 @@ public partial class GraphEditorView
 
         header.Children.Add(title);
         text.Children.Add(header);
-        if (!string.IsNullOrEmpty(item.Body))
+        if (linked is not null && item.Body.Length == 0)
+        {
+            text.Children.Add(new TextBlock { Text = Ui.Pin_Empty, FontSize = 14, Opacity = 0.7 });
+        }
+        else if (!string.IsNullOrEmpty(item.Body))
         {
             text.Children.Add(new TextBlock
             {
                 Text = item.Body, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 16 : 15,
-                LineHeight = heading ? 23 : 22, Opacity = 0.9, MaxLines = frame ? 1 : 0, TextTrimming = TextTrimming.CharacterEllipsis
+                LineHeight = heading ? 23 : 22, Opacity = 0.9, TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = frame ? 1 : linked is null ? 0 : Math.Max(1, (int)((item.Height - 43) / 22))
             });
         }
 
@@ -276,7 +288,7 @@ public partial class GraphEditorView
         ToolTip.SetTip(face, new TextBlock
         {
             Text = item.Title + (item.Body.Length > 0 ? "\n" + item.Body : "") +
-                "\n" + Ui.Author_Hint + (frame ? "\n" + Ui.Author_GroupHint : ""),
+                "\n" + Ui.Author_Hint + (linked is null ? "" : "\n" + Ui.Pin_Usage) + (frame ? "\n" + Ui.Author_GroupHint : ""),
             TextWrapping = TextWrapping.Wrap, MaxWidth = 460, MaxLines = 12
         });
         var grip = new Border
@@ -289,8 +301,8 @@ public partial class GraphEditorView
         };
         root.Children.Add(face);
         root.Children.Add(grip);
-        face.PointerPressed += (_, args) => StartItemDrag(file, item, args, false);
-        grip.PointerPressed += (_, args) => StartItemDrag(file, item, args, true);
+        face.PointerPressed += (_, args) => StartItemDrag(file, item, args, false, linked);
+        grip.PointerPressed += (_, args) => StartItemDrag(file, item, args, true, linked);
         return root;
     }
 
@@ -311,7 +323,7 @@ public partial class GraphEditorView
         HighlightSelection();
     }
 
-    private void StartItemDrag(StoryFile file, BoardItem item, PointerPressedEventArgs args, bool resize)
+    private void StartItemDrag(StoryFile file, BoardItem item, PointerPressedEventArgs args, bool resize, PinView? linked)
     {
         var buttons = args.GetCurrentPoint(GraphCanvas).Properties;
         if (!buttons.IsLeftButtonPressed && !buttons.IsRightButtonPressed)
@@ -324,15 +336,29 @@ public partial class GraphEditorView
         ClearStoryPick();
         if (buttons.IsRightButtonPressed)
         {
-            ShowItemMenu(file, item);
+            if (linked is null)
+            {
+                ShowItemMenu(file, item);
+            }
+            else
+            {
+                ShowPinMenu(file, linked);
+            }
         }
         else if (args.ClickCount == 2 && !resize)
         {
-            EditBoardItem(file, item);
+            if (linked is null)
+            {
+                EditBoardItem(file, item);
+            }
+            else
+            {
+                EditPin(file, linked.Pin);
+            }
         }
         else
         {
-            _itemDrag = new ItemDrag(file, item, args.GetPosition(GraphCanvas), resize, args.Pointer);
+            _itemDrag = new ItemDrag(file, item, args.GetPosition(GraphCanvas), resize, args.Pointer, linked);
             args.Pointer.Capture(GraphCanvas);
         }
     }
@@ -350,8 +376,8 @@ public partial class GraphEditorView
         {
             drag.Preview = item with
             {
-                Width = Math.Clamp(item.Width + delta.X, BoardItem.MinWidth, CanvasWidth - item.X),
-                Height = Math.Clamp(item.Height + delta.Y, BoardItem.MinHeight, CanvasHeight - item.Y)
+                Width = Math.Clamp(item.Width + delta.X, BoardItem.MinWidth, Math.Min(CanvasWidth, BoardSize.Maximum) - item.X),
+                Height = Math.Clamp(item.Height + delta.Y, BoardItem.MinHeight, Math.Min(CanvasHeight, BoardSize.Maximum) - item.Y)
             };
         }
         else
@@ -359,6 +385,11 @@ public partial class GraphEditorView
             var ids = item.Members.ToHashSet(StringComparer.Ordinal);
             var cards = drag.File.Nodes.Where(node => ids.Contains(node.Id)).ToList();
             var items = drag.File.BoardItems.Where(child => child == item || ids.Contains(child.Id)).ToList();
+            if (drag.Linked is not null)
+            {
+                items.Add(item);
+            }
+
             Vector move = ClampDragMove(cards.Select(node => new Point(node.Layout.X, node.Layout.Y)), delta.X, delta.Y);
             foreach (BoardItem child in items)
             {
@@ -404,9 +435,28 @@ public partial class GraphEditorView
         _itemDrag = null;
         _dragPositions.Clear();
         drag.Pointer.Capture(null);
-        if (drag.Item != drag.Preview && _session?.Project.FindFile(drag.File.Id) == drag.File &&
-            drag.File.BoardItems.Contains(drag.Item) &&
-            !UiGuard.Run(_session, Ui.Author_Tools, () => _session.Editor.UpdateBoardItem(drag.File.Id, drag.Preview)))
+        if (drag.Item == drag.Preview || _session?.Project.FindFile(drag.File.Id) != drag.File)
+        {
+            return;
+        }
+
+        if (!UiGuard.Run(_session, Ui.Author_Tools, () =>
+        {
+            if (drag.Linked is { } linked && drag.File.NotePins.Contains(linked.Pin))
+            {
+                var preview = drag.Preview;
+                _session.Editor.SetNotePin(drag.File.Id, linked.Pin with
+                {
+                    OffsetX = drag.Resize ? linked.Pin.OffsetX : preview.X - linked.Anchor.X,
+                    OffsetY = drag.Resize ? linked.Pin.OffsetY : preview.Y - linked.Anchor.Y,
+                    Width = preview.Width, Height = preview.Height
+                });
+            }
+            else if (drag.File.BoardItems.Contains(drag.Item))
+            {
+                _session.Editor.UpdateBoardItem(drag.File.Id, drag.Preview);
+            }
+        }))
         {
             RefreshPositions();
         }

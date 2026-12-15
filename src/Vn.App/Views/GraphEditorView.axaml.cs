@@ -1223,7 +1223,7 @@ public partial class GraphEditorView : UserControl
 
             if (!_hideBoardItems && _session.Project.FindFile(group.Key) is { } owner)
             {
-                foreach (BoardItem item in owner.BoardItems)
+                foreach (BoardItem item in owner.BoardItems.Concat(VisiblePins(owner).Select(p => p.Item)))
                 {
                     bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
                 }
@@ -3156,6 +3156,12 @@ public partial class GraphEditorView : UserControl
         }
 
         title.Text = ShownName(nodeId, title.Text ?? nodeId);
+        if (_session?.Project.FindFileContainingNode(nodeId)?.NotePins.Any(pin =>
+            pin.Target.Scope == NoteScope.Episode && pin.Target.Id == nodeId) == true)
+        {
+            DrawBoardItems();
+        }
+
         CardTitleRefreshCount++;
     }
 
@@ -3536,6 +3542,11 @@ public partial class GraphEditorView : UserControl
     {
         SceneFrameDrawCount++;
         DrawChapterFrames(followRails: true);
+        if (_session?.Project.Files.Any(file => file.NotePins.Count > 0) == true ||
+            _itemVisuals.Keys.Any(key => key.StartsWith("pin:", StringComparison.Ordinal)))
+        {
+            DrawBoardItems();
+        }
     }
 
     /// <summary>테두리 · 이름표만 다시 그은 번 — 시험이 「판을 다시 짓지 않았다」를 본다.</summary>
@@ -3597,7 +3608,8 @@ public partial class GraphEditorView : UserControl
             height = Math.Max(height, node.Layout.Y + BoardSize.CardHeightOf(node));
         }
 
-        foreach (BoardItem item in _session.Project.Files.SelectMany(file => file.BoardItems))
+        foreach (BoardItem item in _session.Project.Files.SelectMany(file =>
+            file.BoardItems.Concat(VisiblePins(file).Select(pin => pin.Item))))
         {
             width = Math.Max(width, item.X + item.Width);
             height = Math.Max(height, item.Y + item.Height);
@@ -4650,6 +4662,7 @@ public partial class GraphEditorView : UserControl
         }
 
         // 노드가 움직이면 그 노드를 감싸는 챕터 박스도 따라 늘고 준다.
+        FollowPins();
         DrawChapterFrames(followRails);
 
         RefreshMinimap();
@@ -7722,7 +7735,8 @@ public partial class GraphEditorView : UserControl
 
         if (_session?.Project.FindFile(fileId) is { } file)
         {
-            foreach (BoardItem item in file.BoardItems.Where(item => _itemVisuals.ContainsKey(item.Id)))
+            foreach (BoardItem item in file.BoardItems.Concat(VisiblePins(file).Select(p => p.Item))
+                         .Where(item => _itemVisuals.ContainsKey(item.Id)))
             {
                 bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
             }
@@ -7784,7 +7798,17 @@ public partial class GraphEditorView : UserControl
                 if (_sceneAreas.FirstOrDefault(scene => string.Equals(scene.ChapterId, chapterId, StringComparison.Ordinal) &&
                                                         string.Equals(scene.SceneId, sceneId, StringComparison.Ordinal)) is { Area.Width: > 0 } shown)
                 {
-                    FitRect(shown.Area.Inflate(40));
+                    // F에는 메모를 포함하되 장면의 빈 곳을 누르거나 카드를 추가하는 영역은 그대로 둔다.
+                    Rect focus = shown.Area;
+                    if (_session.Project.FindFile(shown.FileId) is { } sceneBoard)
+                    {
+                        foreach (var view in VisiblePins(sceneBoard).Where(view => view.SceneId == sceneId))
+                        {
+                            focus = focus.Union(ItemBounds(view.Item));
+                        }
+                    }
+
+                    FitRect(focus.Inflate(40));
                     return true;
                 }
 

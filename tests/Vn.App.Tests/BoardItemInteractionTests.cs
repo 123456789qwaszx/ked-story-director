@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
+using Vn.Authoring.Chapters;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Vn.App.Services;
@@ -163,6 +165,128 @@ public sealed class BoardItemInteractionTests : IDisposable
             Settle();
             Assert.Equal(3120, session.Project.FindNode(card.Id)!.Layout.X);
             Assert.Equal(560, Visual().Width);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(NoteScope.Scene)]
+    [InlineData(NoteScope.Episode)]
+    public void EditOriginalOnBoardAndKeepInspectorInSync(NoteScope scope) => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var file = session.Project.Files[0];
+            var editor = session.Editor;
+            editor.AddEpisodeNoteCard("ch01", "a");
+            graph.HierarchyView.RowButton(StoryHierarchy.SceneKey("ch01", "opening"))!
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle();
+            string node = EpisodeNaming.CardFor(session.Project, "ch01", "a")!.Id;
+            bool scene = scope == NoteScope.Scene;
+            var target = new NoteTarget(scope, scene ? "opening" : node);
+            var side = graph.FindControl<ContentControl>("SideHost")!;
+            TextBox Box() => side.GetLogicalDescendants().OfType<TextBox>().Single(box =>
+                box.Tag as string == (scene ? "scene-note" : "episode-note:a"));
+            graph.ToggleNotePin(file, target);
+            Settle();
+            Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == $"pin:{file.Id}:{scope}:{target.Id}");
+            Border Face() => (Border)Visual().Children[0];
+            BoardItemWindow Edit()
+            {
+                RightClick(window, Face(), new Point(15, 10));
+                Invoke(Items(graph).First());
+                return Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
+            }
+
+            var dialog = Edit();
+            Assert.True(dialog.TitleBox.IsReadOnly);
+            dialog.BodyBox.Text = "창밖으로 시선을 돌린다";
+            dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle();
+            Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
+            Assert.False(graph.DeleteSelectedCard());
+            long revision = editor.Revision;
+            dialog = Edit();
+            Assert.Equal(Box().Text, dialog.BodyBox.Text);
+            dialog.BodyBox.Text = "취소";
+            dialog.Close();
+            Settle();
+            Assert.Equal(revision, editor.Revision);
+            dialog = Edit();
+            dialog.ToneBox.SelectedIndex = (int)BoardTone.Amber;
+            dialog.BodyBox.Text = "한 걸음 물러선다";
+            dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Settle();
+            Assert.Equal(revision + 1, editor.Revision);
+            Assert.Equal("한 걸음 물러선다", Box().Text);
+            Assert.Equal(BoardTone.Amber, Assert.Single(file.NotePins).Tone);
+            editor.Undo();
+            Settle();
+            Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
+            Assert.NotEqual(BoardTone.Amber, session.Project.Files[0].NotePins[0].Tone);
+            RightClick(window, Face(), new Point(15, 10));
+            Invoke(Items(graph).Single(command => command.Header as string == Ui.Pin_Reset));
+            Assert.Empty(session.Project.Files[0].NotePins);
+            Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void DragResizeAndFollowOwnerAtReducedZoom() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var scroll = graph.FindControl<ScrollViewer>("GraphScroll")!;
+            var editor = session.Editor;
+            var file = session.Project.Files[0];
+            var card = EpisodeNaming.CardFor(session.Project, "ch01", "root")!;
+            session.SetFileExpanded(file.Id, true);
+            editor.AddEpisodeNoteCard("ch01", "root");
+            editor.MoveNode(card.Id, 3000, 3100);
+            var pin = new NotePin(new(NoteScope.Episode, card.Id), 280, 0, 280, 150, BoardTone.Blue);
+            editor.SetNotePin(file.Id, pin);
+            Settle();
+            graph.ZoomTo(0.75);
+            Settle();
+            scroll.Offset += canvas.TranslatePoint(new Point(3280, 3100), scroll)!.Value - new Point(100, 140);
+            Settle();
+            Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == $"pin:{file.Id}:Episode:{card.Id}");
+            void Drag(Point at)
+            {
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseMove(at + new Point(60, 30), RawInputModifiers.LeftMouseButton);
+                window.MouseUp(at + new Point(60, 30), MouseButton.Left);
+                Settle();
+            }
+
+            Drag(Visual().TranslatePoint(new Point(20, 10), window)!.Value);
+            Assert.Equal(360, file.NotePins.Single().OffsetX, 1);
+            Assert.Equal(40, file.NotePins.Single().OffsetY, 1);
+            Drag(Visual().Children.Last().TranslatePoint(new Point(9, 9), window)!.Value);
+            Assert.Equal(360, file.NotePins.Single().Width, 1);
+            Assert.Equal(190, file.NotePins.Single().Height, 1);
+            Assert.Equal(3000, card.Layout.X);
+            editor.MoveNode(card.Id, 3140, 3150);
+            Settle();
+            Assert.Equal(3500, Canvas.GetLeft(Visual()), 1);
+            Assert.Equal(3190, Canvas.GetTop(Visual()), 1);
+            editor.UpdateEpisode("ch01", "root", title: "돌아가는 길");
+            Settle();
+            Assert.Contains(Visual().GetLogicalDescendants().OfType<TextBlock>(), block => block.Text!.Contains("돌아가는 길"));
         }
         finally
         {

@@ -6,6 +6,8 @@ using Avalonia.Threading;
 using Path = System.IO.Path;
 using Vn.App.Services;
 using Vn.App.Views;
+using Vn.App.Strings;
+using Vn.Authoring.Model;
 using Vn.Authoring.Chapters;
 
 namespace Vn.App.Tests;
@@ -287,6 +289,75 @@ public sealed class DirectorSceneNotesTests : IDisposable
         Assert.False(scroll.IsVisible);
 
         window.Close();
+    });
+
+    [Fact]
+    public void 장면과_지시는_독립적으로_펼치고_접으며_자리를_기억한다() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_directory, GraphTab);
+        try
+        {
+            var file = session.Project.Files[0];
+            session.Editor.UpdateEpisodeMemo("ch01", "a", "조명 내리기");
+            var graph = PickScene(window, "opening");
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            var sceneButton = (Button)Control(graph, "note-pin:Scene:opening");
+            var node = EpisodeNaming.CardFor(session.Project, "ch01", "a")!;
+            var direction = (Button)Control(graph, "note-pin:Episode:" + node.Id);
+            void Click(Button button)
+            {
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            int Count() => canvas.Children.OfType<Grid>().Count(g => g.Tag is string id && id.StartsWith("pin:"));
+            Assert.Equal(Ui.Pin_Show, sceneButton.Content);
+            Click(sceneButton);
+            var scene = Assert.Single(file.NotePins);
+            Assert.Equal(Ui.Pin_Fold, sceneButton.Content);
+            Assert.Equal(1, Count());
+            Click(direction);
+            Assert.Equal(2, Count());
+            Assert.Empty(file.BoardItems);
+            Assert.Equal(Ui.Pin_Fold, direction.Content);
+            TextBox note = Box(graph, "scene-note");
+            note.Text = "문 앞에서 잠시 정지";
+            CtrlEnter(note);
+            Assert.Contains(canvas.GetLogicalDescendants().OfType<TextBlock>(), block => block.Text == note.Text);
+            var box = Box(graph, "episode-note:a");
+            box.Text = "조명 올리기";
+            CtrlEnter(box);
+            Assert.Contains(canvas.GetLogicalDescendants().OfType<TextBlock>(), block => block.Text == box.Text);
+            Click(sceneButton);
+            Assert.Equal(1, Count());
+            Assert.Equal(scene with { Visible = false }, file.NotePins[0]);
+            Assert.Equal("문 앞에서 잠시 정지", Chapter(session).SceneNotes.Single().Text);
+            Click(sceneButton);
+            Assert.Equal(scene, file.NotePins[0]);
+            session.SetSceneCollapsed(file.Id, "opening", true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0, Count());
+            session.SetSceneCollapsed(file.Id, "opening", false);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, Count());
+            session.SetFileExpanded(file.Id, false);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0, Count());
+            session.SetFileExpanded(file.Id, true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, Count());
+            Click((Button)Control(graph, "episode-note-remove:a"));
+            Assert.Equal(1, Count());
+            Assert.Null(Episode(session, "a").Memo);
+            session.Editor.Undo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, Count());
+            Assert.Equal("조명 올리기", Episode(session, "a").Memo);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     // ── 기반 ────────────────────────────────────────────────────────────────

@@ -16,16 +16,16 @@ internal sealed class BoardItemWindow : Window
     internal ComboBox ToneBox { get; }
     internal Button ApplyButton { get; }
 
-    internal BoardItemWindow(BoardItem draft, bool first)
+    internal BoardItemWindow(BoardItem draft, bool first, bool linked = false)
     {
-        Title = KindName(draft.Kind);
+        Title = linked ? Ui.Pin_Edit : KindName(draft.Kind);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         Width = 460 * Skin.FontScale;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
 
-        TitleBox = new TextBox { Text = draft.Title };
+        TitleBox = new TextBox { Text = draft.Title, IsReadOnly = linked };
         BodyBox = new TextBox
         {
             Text = draft.Body, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 124
@@ -45,14 +45,25 @@ internal sealed class BoardItemWindow : Window
         void Check() => ApplyButton.IsEnabled = !string.IsNullOrWhiteSpace(TitleBox.Text);
         TitleBox.TextChanged += (_, _) => Check();
         Check();
-        Opened += (_, _) => { TitleBox.Focus(); TitleBox.SelectAll(); };
+        Opened += (_, _) =>
+        {
+            if (linked)
+            {
+                BodyBox.Focus();
+            }
+            else
+            {
+                TitleBox.Focus();
+                TitleBox.SelectAll();
+            }
+        };
 
         var form = new StackPanel { Margin = new Thickness(22), Spacing = 9 };
         Content = form;
         form.Children.Add(new TextBlock { Text = Title, FontSize = Skin.Font(19), FontWeight = FontWeight.Bold });
-        form.Children.Add(new TextBlock { Text = Ui.Author_Title });
+        form.Children.Add(new TextBlock { Text = linked ? Ui.Pin_Owner : Ui.Author_Title });
         form.Children.Add(TitleBox);
-        form.Children.Add(new TextBlock { Text = Ui.Author_Body });
+        form.Children.Add(new TextBlock { Text = linked ? Ui.Pin_Body : Ui.Author_Body });
         form.Children.Add(BodyBox);
         form.Children.Add(new StackPanel
         {
@@ -61,7 +72,7 @@ internal sealed class BoardItemWindow : Window
         });
         form.Children.Add(new TextBlock
         {
-            Text = Ui.Author_Usage + (first ? "\n" + Ui.Author_Compatibility : ""),
+            Text = linked ? Ui.Pin_Usage : Ui.Author_Usage + (first ? "\n" + Ui.Author_Compatibility : ""),
             FontSize = Skin.Font(12), TextWrapping = TextWrapping.Wrap, Opacity = 0.82
         });
         form.Children.Add(new StackPanel

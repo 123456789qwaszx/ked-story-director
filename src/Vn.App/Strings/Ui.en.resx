@@ -3287,4 +3287,13 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
   <data name="Author_Count" xml:space="preserve">
     <value>{0} members</value>
   </data>
+  <data name="Pin_Show" xml:space="preserve"><value>Show on board</value></data>
+  <data name="Pin_Fold" xml:space="preserve"><value>Fold on board</value></data>
+  <data name="Pin_Reset" xml:space="preserve"><value>Fold and reset placement</value></data>
+  <data name="Pin_Edit" xml:space="preserve"><value>Edit original note</value></data>
+  <data name="Pin_Owner" xml:space="preserve"><value>Source</value></data>
+  <data name="Pin_Empty" xml:space="preserve"><value>Double-click to write</value></data>
+  <data name="Pin_Hint" xml:space="preserve"><value>Folding keeps the text and placement. Saving a pinned note requires a compatible editor to reopen the board.</value></data>
+  <data name="Pin_Usage" xml:space="preserve"><value>This is the same text as in the inspector. It also appears in Yarn comments. Placement and color stay on the board.</value></data>
+  <data name="Pin_Body" xml:space="preserve"><value>Original text</value></data>
 </root>

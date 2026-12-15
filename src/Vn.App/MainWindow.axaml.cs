@@ -485,6 +485,11 @@ public partial class MainWindow : Window
             }
             else
             {
+                if (plan.RefreshGraphPositions || plan.RefreshSceneFrames || plan.RebuildGraph)
+                {
+                    RefreshNoteSpace();
+                }
+
                 RefreshChapterTextAmount();   // 챕터 요약이 서 있으면 「쓴 글」을 다시 센다(writer-comfort WC7)
             }
 

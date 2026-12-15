@@ -18,7 +18,7 @@ namespace Vn.App.Tests;
 public sealed class BoardCaptureProbe
 {
     private sealed record Request(string Manifest, string Output, Shot[] Shots, bool HideEmpty = false);
-    private sealed record Shot(string Chapter, bool Structure, double Zoom, double X, double Y, string? Node = null);
+    private sealed record Shot(string Chapter, bool Structure, double Zoom, double X, double Y, string? Node = null, string? Scene = null);
 
     [Fact]
     public void 두_탭을_지정한_배율과_중심에서_그린다() => HeadlessUi.Run(() =>
@@ -112,14 +112,23 @@ public sealed class BoardCaptureProbe
             Settle(window);
             UserControl view = shot.Structure ? structure : graph;
             var fold = view.FindControl<Button>("FoldSideButton")!;
-            if (wide && fold.IsEffectivelyVisible)
+            if (wide && shot.Scene is null && fold.IsEffectivelyVisible)
             {
                 fold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
 
             Assert.Contains(session.Project.Chapters, chapter => chapter.ChapterId == shot.Chapter);
             structure.SelectChapter(shot.Chapter);
-            if (shot.Node is not null)
+            if (shot.Scene is not null)
+            {
+                Assert.False(shot.Structure);
+                graph.SideDock.Toggle(folded: false);
+                graph.HierarchyView.Fold(StoryHierarchy.ChapterKey(shot.Chapter), collapse: false);
+                var scene = graph.HierarchyView.RowButton(StoryHierarchy.SceneKey(shot.Chapter, shot.Scene));
+                Assert.NotNull(scene);
+                scene.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            else if (shot.Node is not null)
             {
                 Assert.NotNull(session.Project.FindNode(shot.Node));
                 session.Select(shot.Node);

@@ -4342,4 +4342,13 @@
   <data name="Author_Count" xml:space="preserve">
     <value>구성원 {0}개</value>
   </data>
+  <data name="Pin_Show" xml:space="preserve"><value>판에 표시</value></data>
+  <data name="Pin_Fold" xml:space="preserve"><value>판에서 접기</value></data>
+  <data name="Pin_Reset" xml:space="preserve"><value>판에서 접고 배치 초기화</value></data>
+  <data name="Pin_Edit" xml:space="preserve"><value>메모 원문 편집</value></data>
+  <data name="Pin_Owner" xml:space="preserve"><value>소속</value></data>
+  <data name="Pin_Empty" xml:space="preserve"><value>두 번 눌러 작성</value></data>
+  <data name="Pin_Hint" xml:space="preserve"><value>접어도 원문과 배치가 남습니다. 표시한 판을 저장하면 메모 표시를 지원하는 버전에서 열 수 있습니다.</value></data>
+  <data name="Pin_Usage" xml:space="preserve"><value>인스펙터와 같은 원문입니다. 이 글은 Yarn 주석에도 반영됩니다. 위치와 색은 판에만 저장됩니다.</value></data>
+  <data name="Pin_Body" xml:space="preserve"><value>원문</value></data>
 </root>
