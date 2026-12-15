@@ -43,6 +43,7 @@ public partial class DialogueNodeEditor : UserControl
     /// 줄 표를 몇 번째로 다시 세웠나 — 줄의 글 칸은 자기가 지어진 번째를 쥐고, 다시 세워져 낡은 칸이 되었으면 넣지 않는다(아래 Commit).
     /// </summary>
     private int _generation;
+    private Func<string?>? _commitFocusedDialogue;
     private string? _selectedLineId;
     private readonly Dictionary<string, Border> _lineCards = new(StringComparer.Ordinal);
 
@@ -354,6 +355,7 @@ public partial class DialogueNodeEditor : UserControl
 
         _building = true;
         _generation++;
+        _commitFocusedDialogue = null;
 
         try
         {
@@ -866,40 +868,57 @@ public partial class DialogueNodeEditor : UserControl
         // 편집기가 내용 변경과 구조 변경을 구분해서 알리기 때문에 가능하다.
         //
         // ⚠ 칸의 「글이 바뀌었다」는 한 박자 늦게 온다 — 줄 표를 세우며 채운 글도 세우기가 끝난 뒤에 「바뀜」으로 온다. 그래서 <b>낡은 칸</b>(그 뒤에
-        //   표를 다시 세웠다)과 <b>지어질 때의 글 그대로인 칸</b>은 넣지 않는다. ⛔ 2026-11-18까지는 넣었다 — 글이 짧은 사이에 두 번 바뀌면(되돌리고
+        //   표를 다시 세웠다)과 <b>마지막으로 반영한 글 그대로인 칸</b>은 넣지 않는다. ⛔ 2026-11-18까지는 넣었다 — 글이 짧은 사이에 두 번 바뀌면(되돌리고
         //   곧 다시 실행) 앞선 칸이 옛 글을 도로 넣고, 표가 다시 서고, 그 칸이 또 옛 글을 넣어 두 값 사이를 끝없이 오갔다(board-speed PF1).
-        void Commit()
+        string appliedSpeaker = resolved.Line.Speaker;
+        string? appliedText = resolved.Line.Text;
+        string? Commit()
         {
             if (_building || nodeId.Length == 0 || generation != _generation)
             {
-                return;
+                return null;
             }
 
             string nextSpeaker = speaker?.Text ?? resolved.Line.Speaker;
             string nextText = text.Text ?? string.Empty;
 
-            if (string.Equals(nextSpeaker, resolved.Line.Speaker, StringComparison.Ordinal) &&
-                string.Equals(nextText, resolved.Line.Text, StringComparison.Ordinal))
+            if (nextSpeaker == appliedSpeaker && nextText == appliedText)
             {
-                return;   // 지어질 때의 글 그대로다 — 세우며 채운 글의 늦은 「바뀜」
+                return null;   // 저장 직후 뒤늦게 온 TextChanged도 다시 넣지 않는다.
             }
 
             // 쓸 수 없는 글자(고정 검열 문구)가 들었으면 넣지 않고 사유를 상태줄에 보인다 — 칸의 글은 그대로 두어 사람이 그 글자를 뺀다(2026-11-30).
             if (_session!.Editor.SetScriptLineText(
                     nodeId, resolved.Line.LineId, nextSpeaker, nextText, script.Locale) is { } refused)
             {
+                appliedText = null;   // 원래 글로 되돌려도 다시 검사해 오류 표시를 걷는다.
                 _session.SetStatus(refused);
 
                 // 상태줄만으로는 모른다 — 넣지 못한 칸을 붉게 하고 까닭을 풍선에 둔다(2026-12-04 소유자 — 「어디가 문제인지 전혀 체크가 안됨」).
                 text.BorderBrush = Skin.Danger.Brush();
                 ToolTip.SetTip(text, refused);
+                return refused;
             }
-            else
-            {
-                text.ClearValue(BorderBrushProperty);
-                ToolTip.SetTip(text, null);
-            }
+
+            appliedSpeaker = nextSpeaker;
+            appliedText = nextText;
+            text.ClearValue(BorderBrushProperty);
+            ToolTip.SetTip(text, null);
+            return null;
         }
+
+        // TextChanged는 미뤄서 오므로 저장 키가 먼저 올 때에는 현재 칸을 직접 읽는다.
+        string? FinishDialogue()
+        {
+            GraphEditorView.CommitComposition(text);
+            return Commit();
+        }
+
+        text.GotFocus += (_, _) => _commitFocusedDialogue = FinishDialogue;
+        text.LostFocus += (_, _) =>
+        {
+            if (_commitFocusedDialogue == FinishDialogue) _commitFocusedDialogue = null;
+        };
 
         // 글자가 바뀔 때마다 낸다 — 글자는 프로젝트로 간다.
         void Wire(Control field)
@@ -1735,13 +1754,15 @@ public partial class DialogueNodeEditor : UserControl
         }
     }
 
-    /// <summary>이름 칸에 초점이 있으면 고친 제목을 넣는다 — 저장(Ctrl+S)은 칸의 초점을 빼앗지 않아 그대로면 저장에서 빠진다(2026-12-04 소유자).</summary>
-    internal void CommitPendingName()
+    /// <summary>저장 전에 초점을 옮기지 않고 제목 또는 입력 중인 대사를 확정한다.</summary>
+    internal string? CommitPendingEdits()
     {
         if (NameBox.IsFocused)
         {
             CommitName();
         }
+
+        return _commitFocusedDialogue?.Invoke();
     }
 
     private void CommitName()

@@ -821,7 +821,7 @@ public partial class MainWindow : Window
             // 카드 글 칸에 넣지 않은 글이 있으면 먼저 넣는다 — Ctrl+S도 넣는 때다. 열린 이름 칸(하이어아키 · 인스펙터 · 카드 제목)도 넣는다(2026-12-04).
             Graph.HierarchyView.CommitOpenRename();
             ChapterGraph.HierarchyView.CommitOpenRename();
-            DialogueEditor.CommitPendingName();
+            string? refusedDialogue = DialogueEditor.CommitPendingEdits();
             _commitInspectorNote?.Invoke();
             Graph.FlushWriting();
 
@@ -838,6 +838,10 @@ public partial class MainWindow : Window
             if (Graph.ShowUnsavedWriting() is > 0 and int unsaved)
             {
                 _session.SetStatus(Plural.Format(Ui.Main_SavedButTextNotApplied, unsaved));
+            }
+            else if (refusedDialogue is not null)
+            {
+                _session.SetStatus(refusedDialogue);
             }
 
             return true;

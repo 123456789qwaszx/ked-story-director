@@ -158,7 +158,8 @@ This one document takes you from getting started to handing over your work.
      Conditions and stat changes are set in the [Structure] tab — double-click the line to go to that choice in the [Structure] tab.
 4. **Branches — visiting and returning** — to briefly visit other dialogue in the middle of dialogue, in the Inspector's line table click `＋` at the right of that line → "＋ Add branch".
    For details, see "Branch cards" below.
-5. **Save** — [Save] in the **File** menu at the far left of the top bar, or **Ctrl+S**. If anything has changed, it also saves automatically every 10 minutes.
+5. **Save** — Press **Ctrl+S** (**⌘S** on macOS) while editing dialogue on a card or in the Inspector to commit and save the current text, including the character being composed.
+   You can keep typing in the same place without adding a line. You can also use **File → Save**. Changes are saved automatically every 10 minutes.
    If you make a mistake, **Ctrl+Z** (undo); to redo, **Ctrl+Y** — both are in the **File** menu too (they're grayed out when there's nothing to undo).
    Inside a card's writing box, Ctrl+Z · Ctrl+Y are also project undo · redo (text not yet applied is discarded first).
 6. **Play — see what you wrote right away** — **"▶ Play"** in the top bar, or **F6** (it works while you're typing in a field too). It saves, then

@@ -2,6 +2,7 @@
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Presenters;
 using ShapePath = Avalonia.Controls.Shapes.Path;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -5415,10 +5416,15 @@ public partial class GraphEditorView : UserControl
                 return;
             }
 
-            // 다 쓰고 나왔다 — 칸을 도구의 표기(화자 띄어쓰기 · 빈 줄 걷기)로 다시 쓴다.
+            // 저장으로 확정한 글도 도구의 표기로 맞춘다. 그대로 두면 화자 뒤 공백만 달라도 미저장으로 뜬다.
+            string stored = BoxText(now);
             if (!current.IsFocused)
             {
-                current.Text = BoxText(now);
+                current.Text = stored;
+            }
+            else if (!SameWriting(current.Text, stored))
+            {
+                NormalizeCommittedWriting(current, stored);
             }
 
             // 쓰는 동안 이미 다 들어갔으면(표기만 달랐다) 알릴 것이 없다.
@@ -5432,6 +5438,30 @@ public partial class GraphEditorView : UserControl
                 session.SetStatus(Ui.Board_KeptBranchConditionLinesRestored);
             }
         });
+    }
+
+    private static void NormalizeCommittedWriting(TextBox box, string stored)
+    {
+        string typed = box.Text ?? "";
+        int start = box.SelectionStart, end = box.SelectionEnd;
+
+        // 띄어쓰기와 빈 줄을 정리해도 커서는 같은 글자 옆에 둔다. 끝에 붙이는 이어쓰기 줄은 건너뛰지 않는다.
+        int Position(int offset)
+        {
+            int to = 0;
+            for (int from = 0; from < Math.Min(offset, typed.Length) && to < stored.Length; from++)
+            {
+                if (typed[from] != stored[to] && char.IsWhiteSpace(typed[from])) continue;
+                while (to < stored.Length && typed[from] != stored[to] && char.IsWhiteSpace(stored[to])) to++;
+                if (to == stored.Length || typed[from] != stored[to]) return Math.Min(offset, stored.Length);
+                to++;
+            }
+            return to;
+        }
+
+        box.Text = stored;
+        box.SelectionStart = Position(start);
+        box.SelectionEnd = Position(end);
     }
 
     /// <summary>
@@ -5632,7 +5662,41 @@ public partial class GraphEditorView : UserControl
     /// 바뀌면 조합 글자를 지운다(입력기가 곧 다시 준다).
     /// </summary>
     internal static bool IsComposing(TextBox box) =>
-        box.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().FirstOrDefault()?.PreeditText is { Length: > 0 };
+        box.FindDescendantOfType<TextPresenter>()?.PreeditText is { Length: > 0 };
+
+    // 한글 입력기의 마지막 음절은 Text에 들어오기 전에 표시될 수 있다.
+    // 화자 자동완성과 같은 방식으로 조합을 끝내 다음 타이핑 때 그 글자가 다시 들어오지 않게 한다.
+    internal static void CommitComposition(TextBox box)
+    {
+        if (box.FindDescendantOfType<TextPresenter>() is not { PreeditText: { Length: > 0 } composing } presenter)
+        {
+            return;
+        }
+
+        string? before = box.Text;
+        bool enabled = InputMethod.GetIsInputMethodEnabled(box);
+        try
+        {
+            if (enabled)
+            {
+                InputMethod.SetIsInputMethodEnabled(box, false);
+            }
+
+            // 입력기가 연결 해제 중 직접 확정한 경우에는 다시 삽입하지 않는다.
+            if (box.Text == before)
+            {
+                presenter.SetCurrentValue(TextPresenter.PreeditTextProperty, null);
+                box.SelectedText = composing;
+            }
+        }
+        finally
+        {
+            if (enabled)
+            {
+                InputMethod.SetIsInputMethodEnabled(box, true);
+            }
+        }
+    }
 
     /// <summary>
     /// 저장 전에 — 초점이 있는 글 칸의 넣지 않은 글을 먼저 넣는다(Ctrl+S도 넣는 때다, §7 D4).
@@ -5653,9 +5717,15 @@ public partial class GraphEditorView : UserControl
 
         string? flushed = null;
 
-        if (CaptureWritingFocus() is { Dirty: true } focus && _writingBoxes.TryGetValue(focus.NodeId, out TextBox? box))
+        if (CaptureWritingFocus() is { } focus && _writingBoxes.TryGetValue(focus.NodeId, out TextBox? box))
         {
-            ApplyWriting(focus.NodeId, box, focus.Text, live: false);
+            _liveWriting.Stop();
+            CommitComposition(box);
+            if (PendingWriting(focus.NodeId, box) is { } latest)
+            {
+                ApplyWriting(focus.NodeId, box, latest, live: false);
+            }
+
             flushed = focus.NodeId;
         }
 

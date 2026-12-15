@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
@@ -406,6 +407,167 @@ public sealed class CardWritingBoxTests : IDisposable
 
         window.Close();
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Ctrl_S는_칸을_떠나지_않고_조합_중인_글자까지_한_번만_저장한다(bool inspector) => HeadlessUi.Run(() =>
+    {
+        var (window, session, card) = Stage(saved: true);
+        try
+        {
+            TextBox box = ActiveBox(window, session, card, inspector);
+            box.Text = "이야!";
+            box.CaretIndex = 2;
+            var presenter = box.GetVisualDescendants().OfType<TextPresenter>().Single();
+            presenter.SetCurrentValue(TextPresenter.PreeditTextProperty, "기");
+            SaveKey(window);
+            Assert.Equal("이야기!", ReadOnlyLine(session, card.Id));
+            Assert.True(box.IsFocused);
+            Assert.Equal(3, box.CaretIndex);
+            Assert.True(string.IsNullOrEmpty(presenter.PreeditText));
+            long revision = session.Editor.Revision;
+            SaveKey(window);
+            Assert.Equal(revision, session.Editor.Revision);
+            Assert.Equal("이야기!", ReadOnlyLine(session, card.Id));
+            Assert.False(session.IsDirty);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void Ctrl_S는_인스펙터의_글_변경_알림이_오지_않았어도_저장한다() => HeadlessUi.Run(() =>
+    {
+        var (window, session, card) = Stage(saved: true);
+        try
+        {
+            TextBox box = ActiveBox(window, session, card, inspector: true);
+            box.Text = "이번에는 바로 저장";
+            SaveKey(window);
+            Assert.Equal("이번에는 바로 저장", ReadOnlyLine(session, card.Id));
+            Assert.False(session.IsDirty);
+            Assert.True(box.IsFocused);
+            box.Text = "";
+            SaveKey(window);
+            Assert.Equal("", ReadOnlyLine(session, card.Id));
+            Assert.False(session.IsDirty);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void Ctrl_S로_화자_뒤_공백을_정리해도_저장_실패로_보지_않는다() => HeadlessUi.Run(() =>
+    {
+        var (window, session, card) = Stage(saved: true);
+        try
+        {
+            TextBox box = ActiveBox(window, session, card, inspector: false);
+            box.Text = "라루:첫 대사";
+            box.CaretIndex = box.Text.Length;
+            SaveKey(window);
+            Assert.Equal("첫 대사", ReadOnlyLine(session, card.Id));
+            Assert.Equal(0, window.FindControl<GraphEditorView>("Graph")!.ShowUnsavedWriting());
+            Assert.True(box.IsFocused);
+            Assert.Equal("라루: 첫 대사", box.Text![..box.CaretIndex]);
+            Assert.False(session.IsDirty);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void Ctrl_S는_조합_한_글자뿐인_둘째_줄도_넣고_그_자리에서_계속_쓸_수_있다() => HeadlessUi.Run(() =>
+    {
+        var (window, session, card) = Stage(saved: true);
+        try
+        {
+            var box = ActiveBox(window, session, card, inspector: false);
+            box.Text = "첫 줄\n";
+            SaveKey(window);
+            box = Box(window, card.Id);
+            box.CaretIndex = box.Text!.Length;
+            box.GetVisualDescendants().OfType<TextPresenter>().Single().PreeditText = "다";
+            SaveKey(window);
+            box = Box(window, card.Id);
+            Assert.True(box.IsFocused);
+            Assert.Equal("첫 줄\n다", box.Text![..box.CaretIndex]);
+            window.KeyTextInput("음");
+            SaveKey(window);
+            var script = ProjectStore.Load(session.ProjectPath!).Project.FindDialogue(card.Id)!.Script;
+            Assert.Equal(["첫 줄", "다음"], script.ActiveLines.Select(line => script.Text(line.Id).Text));
+            Assert.False(session.IsDirty);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Ctrl_S는_쓸_수_없는_글이_있으면_기존_대사를_보존하고_오류를_남긴다(bool inspector) => HeadlessUi.Run(() =>
+    {
+        var (window, session, card) = Stage(saved: true);
+        try
+        {
+            var box = ActiveBox(window, session, card, inspector);
+            box.Text = "원래 대사";
+            SaveKey(window);
+            box.Text = "중괄호 { }";
+            SaveKey(window);
+            Assert.Equal("원래 대사", ReadOnlyLine(session, card.Id));
+            Assert.Equal("중괄호 { }", box.Text);
+            Assert.NotNull(ToolTip.GetTip(box));
+            box.Text = "다시 고친 대사";
+            SaveKey(window);
+            Assert.Equal("다시 고친 대사", ReadOnlyLine(session, card.Id));
+            Assert.Null(ToolTip.GetTip(box));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static TextBox ActiveBox(MainWindow window, AuthoringSession session, DialogueNode card, bool inspector)
+    {
+        session.Select(card.Id);
+        Dispatcher.UIThread.RunJobs();
+        TextBox box = inspector
+            ? window.GetLogicalDescendants().OfType<DialogueNodeEditor>().Distinct()
+                .Single(e => e.IsVisible && e.NodeId == card.Id).GetLogicalDescendants()
+                .OfType<TextBox>().Single(b => b.PlaceholderText == Vn.App.Strings.Ui.Dialogue_Dialogue)
+            : Box(window, card.Id);
+        Assert.True(box.Focus());
+        Dispatcher.UIThread.RunJobs();
+        return box;
+    }
+
+    private static void SaveKey(MainWindow window)
+    {
+        // TextChanged가 돌기 전, 입력 직후 같은 이벤트 처리 안에서 저장한다.
+        var target = (Control)window.FocusManager!.GetFocusedElement()!;
+        target.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = Key.S, KeyModifiers = KeyModifiers.Control, Source = target
+        });
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static string ReadOnlyLine(AuthoringSession session, string id)
+    {
+        var script = ProjectStore.Load(session.ProjectPath!).Project.FindDialogue(id)!.Script;
+        return script.Text(Assert.Single(script.ActiveLines).Id).Text;
+    }
 
     // ── 기반 ────────────────────────────────────────────────────────────────
 
