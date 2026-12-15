@@ -9,9 +9,13 @@ namespace Vn.Authoring.Serialization;
 /// <summary>StoryFile 하나와 그 파일이 소유하는 노드를 결정적으로 직렬화한다.</summary>
 public static class StoryFileJson
 {
-    // 작가용 요소가 있는 판만 4로 쓴다. 3만 아는 편집기가 새 요소를 버리고 저장하지 못하게 한다.
-    public const int CurrentFormatVersion = 4;
+    // 실제로 쓴 기능에 맞춘 최소 버전. 구판에서 모르는 데이터를 버리고 덮어쓰지 않게 한다.
+    public const int CurrentFormatVersion = 5;
+    private const int ItemVersion = 4;
     private const int NarrativeVersion = 3;
+
+    private static int VersionFor(bool items, bool pins) =>
+        pins ? CurrentFormatVersion : items ? ItemVersion : NarrativeVersion;
 
     private static readonly JsonSerializerOptions ItemOptions = new()
     {
@@ -35,8 +39,7 @@ public static class StoryFileJson
         JsonObject root = JsonSupport.ParseObject(json, "StoryFile");
         int version = JsonSupport.RequiredInt(root["formatVersion"], "formatVersion");
 
-        if (version is not (NarrativeVersion or CurrentFormatVersion) ||
-            (version == CurrentFormatVersion) != root.ContainsKey("boardItems"))
+        if (version != VersionFor(root.ContainsKey("boardItems"), root.ContainsKey("notePins")))
         {
             throw new InvalidDataException(
                 string.Format(Msg.File_StoryFileFormatVersionIsnT, version, CurrentFormatVersion));
@@ -54,9 +57,10 @@ public static class StoryFileJson
         }
 
         BoardItem.Validate(file, file.BoardItems);
+        NotePin.Validate(file, file.NotePins);
         var root = new JsonObject
         {
-            ["formatVersion"] = file.BoardItems.Count == 0 ? NarrativeVersion : CurrentFormatVersion,
+            ["formatVersion"] = VersionFor(file.BoardItems.Count > 0, file.NotePins.Count > 0),
             ["fileId"] = file.Id,
             ["name"] = file.Name,
             ["nodes"] = nodes
@@ -64,6 +68,11 @@ public static class StoryFileJson
         if (file.BoardItems.Count > 0)
         {
             root["boardItems"] = JsonSerializer.SerializeToNode(file.BoardItems, ItemOptions);
+        }
+
+        if (file.NotePins.Count > 0)
+        {
+            root["notePins"] = JsonSerializer.SerializeToNode(file.NotePins, ItemOptions);
         }
 
         return root;
@@ -93,25 +102,33 @@ public static class StoryFileJson
             file.Nodes.Add(node);
         }
 
-        if (root.TryGetPropertyValue("boardItems", out JsonNode? items))
+        ReadItems("boardItems", file.BoardItems, Msg.File_InvalidBoardItem);
+        ReadItems("notePins", file.NotePins, Msg.File_InvalidNotePin);
+        BoardItem.Validate(file, file.BoardItems);
+        NotePin.Validate(file, file.NotePins);
+        return file;
+
+        void ReadItems<T>(string key, List<T> destination, string errorMessage)
         {
+            if (!root.TryGetPropertyValue(key, out JsonNode? items))
+            {
+                return;
+            }
+
             try
             {
                 if (items is not JsonArray { Count: > 0 })
                 {
-                    throw new InvalidDataException(string.Format(Msg.File_InvalidBoardItem, name));
+                    throw new InvalidDataException(string.Format(errorMessage, name));
                 }
 
-                file.BoardItems.AddRange(items.Deserialize<List<BoardItem>>(ItemOptions)!);
-                BoardItem.Validate(file, file.BoardItems);
+                destination.AddRange(items.Deserialize<List<T>>(ItemOptions)!);
             }
             catch (JsonException error)
             {
-                throw new InvalidDataException(string.Format(Msg.File_InvalidBoardItem, name), error);
+                throw new InvalidDataException(string.Format(errorMessage, name), error);
             }
         }
-
-        return file;
     }
 
     private static void ValidateNodeIds(StoryFile file)

@@ -111,6 +111,11 @@ public static class ProjectSnapshotCodec
                 storyRoot["boardItems"] = fileObject["boardItems"]?.DeepClone();
             }
 
+            if (fileObject.ContainsKey("notePins"))
+            {
+                storyRoot["notePins"] = fileObject["notePins"]?.DeepClone();
+            }
+
             StoryFile file = StoryFileJson.ReadObject(storyRoot);   // 카드의 대본은 카드 안에 든다
             file.RelativePath = ProjectStore.NormalizeRelativeStoryPath(
                 JsonSupport.RequiredText(fileObject["path"], string.Format(Msg.File_PathOfFileInSnapshot, file.Id)));

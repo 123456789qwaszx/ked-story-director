@@ -167,4 +167,57 @@ public sealed class BoardItemTests
         Assert.Empty(editor.Project.Files[0].BoardItems[0].Members);
         _ = ProjectSnapshotCodec.Encode(editor.Project);
     }
+
+    [Fact]
+    public void ShowingAndFoldingOriginalNotesChangesNeitherManifestNorRuntimeFiles()
+    {
+        StoryProject project = Load();
+        var editor = new ProjectEditor(project);
+        StoryFile file = project.Files[0];
+        var episode = EpisodeNaming.ChapterOfBoard(project, file).Episodes[0];
+        var card = EpisodeNaming.CardFor(project, file.Name, episode.EpisodeId)!;
+        editor.SetSceneNote(file.Name, episode.SceneId, "SCENE_ORIGINAL");
+        editor.UpdateEpisodeMemo(file.Name, episode.EpisodeId, "DIRECTION_ORIGINAL");
+        string before = StoryFileJson.Write(file);
+        string manifest = ProjectManifestJson.Write(project);
+        var output = Delivery(project).ToArray();
+        Assert.Contains(output, text => text.Contains("SCENE_ORIGINAL"));
+        Assert.Contains(output, text => text.Contains("DIRECTION_ORIGINAL"));
+
+        var scene = new NotePin(new(NoteScope.Scene, episode.SceneId), -60, 120, 340, 110, BoardTone.Blue);
+        var direction = new NotePin(new(NoteScope.Episode, card.Id), 240, 0, 320, 150, BoardTone.Green);
+        editor.SetNotePin(file.Id, scene);
+        editor.SetNotePin(file.Id, direction);
+        editor.SetNotePin(file.Id, scene with { Visible = false });
+        string saved = StoryFileJson.Write(file);
+        Assert.Equal(5, (int)JsonNode.Parse(saved)!["formatVersion"]!);
+        Assert.DoesNotContain("ORIGINAL", saved);
+        Assert.Equal(saved, StoryFileJson.Write(StoryFileJson.Read(saved)));
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(temp.FullName, "p.vnproject.json");
+            ProjectStore.Save(path, project);
+            var opened = ProjectStore.Load(path).Project;
+            Assert.Equal(saved, StoryFileJson.Write(opened.Files[0]));
+            Assert.Equal(manifest, ProjectManifestJson.Write(opened));
+            Assert.Equal(output, Delivery(opened).ToArray());
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+
+        editor.Undo();
+        Assert.Equal(scene, editor.Project.Files[0].NotePins[0]);
+        editor.Redo();
+        Assert.Equal(saved, StoryFileJson.Write(editor.Project.Files[0]));
+        editor.RemoveNotePin(file.Id, scene.Target);
+        editor.RemoveNotePin(file.Id, direction.Target);
+        Assert.Equal(before, StoryFileJson.Write(editor.Project.Files[0]));
+        Assert.Equal(output, Delivery(editor.Project).ToArray());
+        editor.UpdateEpisodeMemo(file.Name, episode.EpisodeId, "DIRECTION_CHANGED");
+        Assert.Equal(output.Select(text => text.Replace("DIRECTION_ORIGINAL", "DIRECTION_CHANGED")),
+            Delivery(editor.Project));
+    }
 }

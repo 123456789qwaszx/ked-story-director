@@ -481,6 +481,7 @@ public sealed partial class ProjectEditor
     private void RemoveNodeCore(StoryFile owner, StoryNode node)
     {
         DetachMember(owner, node.Id);
+        owner.NotePins.RemoveAll(pin => pin.Target == new NoteTarget(NoteScope.Episode, node.Id));
         owner.Nodes.Remove(node);
         RemoveReferencesToNode(node.Id);   // 카드의 대본은 카드 안이라 함께 간다
 

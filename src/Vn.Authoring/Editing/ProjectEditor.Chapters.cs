@@ -190,11 +190,19 @@ public sealed partial class ProjectEditor
         // 제목만 바꾸면 그 카드의 제목 변경이다 — 판은 그 카드의 제목 글만 고친다(usability UX15 · ⛔ 구조 — 판을 통째로).
         bool titleOnly = memo is null && sceneId is null && EpisodeNaming.CardFor(Project, chapterId, episodeId) is not null;
 
-        Mutate(titleOnly ? ProjectChangeKind.CardTitle : ProjectChangeKind.Structure, () => chapter.Episodes[index] = chapter.Episodes[index] with
+        Mutate(titleOnly ? ProjectChangeKind.CardTitle : ProjectChangeKind.Structure, () =>
         {
-            Title = title ?? chapter.Episodes[index].Title,
-            Memo = memo ?? chapter.Episodes[index].Memo,
-            SceneId = sceneId?.Trim() ?? chapter.Episodes[index].SceneId
+            ChapterEpisode previous = chapter.Episodes[index];
+            chapter.Episodes[index] = previous with
+            {
+                Title = title ?? previous.Title,
+                Memo = memo ?? previous.Memo,
+                SceneId = sceneId?.Trim() ?? previous.SceneId
+            };
+            if (sceneId is not null)
+            {
+                PruneScenePins(chapter);
+            }
         }, titleOnly ? EpisodeNaming.CardFor(Project, chapterId, episodeId)!.Id : null);
     }
 
@@ -259,6 +267,7 @@ public sealed partial class ProjectEditor
                 }
             }
 
+            RenameScenePin(chapter, sceneId, wanted);
             CarrySceneNote(chapter, sceneId, wanted);
         });
 
@@ -417,7 +426,13 @@ public sealed partial class ProjectEditor
         }
 
         Mutate(ProjectChangeKind.EpisodeNote, () =>
-            chapter.Episodes[index] = chapter.Episodes[index] with { NoteCard = false, Memo = null });
+        {
+            chapter.Episodes[index] = chapter.Episodes[index] with { NoteCard = false, Memo = null };
+            if (EpisodeNaming.CardFor(Project, chapterId, episodeId) is { } card)
+            {
+                BoardOf(chapterId)?.NotePins.RemoveAll(pin => pin.Target == new NoteTarget(NoteScope.Episode, card.Id));
+            }
+        });
     }
 
     /// <summary>
@@ -555,6 +570,7 @@ public sealed partial class ProjectEditor
         Mutate(() =>
         {
             chapter.Episodes.RemoveAt(index);
+            PruneScenePins(chapter);
 
             chapter.Edges.RemoveAll(edge =>
                 string.Equals(edge.FromEpisodeId, episodeId, StringComparison.Ordinal) ||
@@ -624,6 +640,7 @@ public sealed partial class ProjectEditor
         Mutate(() =>
         {
             from.Episodes.RemoveAt(index);
+            PruneScenePins(from);
             from.Edges.RemoveAll(edge =>
                 string.Equals(edge.FromEpisodeId, episodeId, StringComparison.Ordinal) ||
                 string.Equals(edge.ToEpisodeId, episodeId, StringComparison.Ordinal));
@@ -638,6 +655,13 @@ public sealed partial class ProjectEditor
 
             double dx = cardX - card.Layout.X;
             double dy = cardY - card.Layout.Y;
+
+            var target = new NoteTarget(NoteScope.Episode, card.Id);
+            if (fromBoard.NotePins.Find(pin => pin.Target == target) is { } direction)
+            {
+                fromBoard.NotePins.Remove(direction);
+                toBoard.NotePins.Add(direction);
+            }
 
             DetachMember(fromBoard, card.Id);
             fromBoard.Nodes.Remove(card);

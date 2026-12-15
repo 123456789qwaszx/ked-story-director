@@ -31,4 +31,6 @@ public sealed class StoryFile
 
     /// <summary>판에만 보이는 요소. 카드 순서와 별도로 저장 순서가 같은 종류 안의 그리기 순서다.</summary>
     public List<BoardItem> BoardItems { get; } = new();
+
+    public List<NotePin> NotePins { get; } = new();
 }
