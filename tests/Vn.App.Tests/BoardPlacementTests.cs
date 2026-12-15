@@ -13,6 +13,45 @@ namespace Vn.App.Tests;
 public sealed class BoardPlacementTests
 {
     [Fact]
+    public void 분기는_같은_줄을_우선하고_양쪽이_막히면_가까운_빈틈에_선다()
+    {
+        var limits = new Rect(50, 80, 3000, 2200);
+        var source = new Rect(1000, 750, 480, 200);
+        var size = new Size(480, 210);
+        Point? Place(params Rect[] obstacles) => BoardPlacement.BranchSpot(source, 800, size, obstacles, limits);
+        var right = new Rect(1590, 800, 480, 210);
+        var left = new Rect(410, 800, 480, 210);
+        Assert.Equal(right.Position, Place());
+        Assert.Equal(left.Position, Place(right));
+
+        // 오른쪽이 세로로 다 막혀도 왼쪽은 위아래를 모두 살핀다.
+        var column = new Rect(right.X, 80, 480, 2200);
+        Assert.Equal(new Point(left.X, left.Bottom + 24), Place(column, left));
+        var lower = new Rect(left.X, 1020, 480, 500);
+        Assert.Equal(new Point(left.X, left.Top - 24 - size.Height), Place(column, left, lower));
+
+        // 양쪽에 긴 열이 서 있으면 끝까지 내려가지 않고 같은 줄의 빈 곳으로 간다.
+        var outer = new Rect(left.X, 80, 480, 2200);
+        Assert.Equal(new Point(column.Right + 24, 800), Place(outer, column));
+        Assert.Null(Place(limits));
+    }
+
+    [Fact]
+    public void 분기는_판의_가장자리를_넘지_않고_넓은_카드와_작은_틈까지_고려한다()
+    {
+        var limits = new Rect(50, 80, 1750, 1120);
+        var size = new Size(480, 210);
+        var source = new Rect(1200, 950, 590, 220);
+        var at = BoardPlacement.BranchSpot(source, 1120, size, [], limits);
+        Assert.Equal(new Point(610, 990), at);
+
+        // 출발 카드가 왼쪽 끝이라 왼쪽 열이 없다. 두 장애물 사이에는 정확히 한 장만 들어간다.
+        source = new Rect(50, 290, 720, 200);
+        Rect[] boxes = [new(850, 80, 630, 300), new(900, 110, 200, 90), new(840, 638, 660, 550)];
+        Assert.Equal(new Point(880, 404), BoardPlacement.BranchSpot(source, 320, size, boxes, limits));
+    }
+
+    [Fact]
     public void 새_카드는_빈_자리를_유지하고_판_끝에서는_옆이나_위로_피한다()
     {
         var limits = new Rect(50, 80, 950, 920);

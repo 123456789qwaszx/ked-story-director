@@ -234,6 +234,8 @@ public partial class DialogueNodeEditor : UserControl
     /// </summary>
     internal Func<IReadOnlyList<DialogueNode>>? BatchCards { get; set; }
 
+    internal Func<string, string, DialogueNode>? AddLineBranch { get; set; }
+
     /// <summary>「빈 선택지 숨기기」를 바꿀 카드 Id — 고른 카드들(에피소드 카드만 — 선택지 칸은 그 카드에만 선다)에 이 카드가 들었으면 그 모두, 아니면 이 카드.</summary>
     private IReadOnlyList<string> HideTargets()
     {
@@ -1637,8 +1639,9 @@ public partial class DialogueNodeEditor : UserControl
             // 새 분기에는 조건이 없다 — 만든 순간에 그 사실과 정하는 자리를 말한다.
             UiGuard.Run(_session!, Ui.Dialogue_AddBranch2, () =>
             {
-                DialogueNode created = _session!.Editor.AddBranchMarker(node.Id, resolved.Line.LineId);
-                _session.SetStatus(string.Format(Ui.Dialogue_AddedBranchForNowIt, created.Name, Josa.을를(created.Name), BranchConditionNote.Where));
+                string lineId = resolved.Line.LineId;
+                DialogueNode created = AddLineBranch?.Invoke(node.Id, lineId) ?? _session!.Editor.AddBranchMarker(node.Id, lineId);
+                _session!.SetStatus(string.Format(Ui.Dialogue_AddedBranchForNowIt, created.Name, Josa.을를(created.Name), BranchConditionNote.Where));
             });
         };
 

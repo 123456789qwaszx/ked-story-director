@@ -1,5 +1,6 @@
 using Avalonia;
 using Vn.App.Services;
+using Vn.Authoring.Graph;
 
 namespace Vn.App.Views;
 
@@ -68,6 +69,73 @@ internal static class BoardPlacement
 
         // 여백까지 들어가는 자리가 없으면 기존 자동 배치 결과를 보존한다.
         return wanted.Position;
+    }
+
+    // 분기선은 대사에서 옆으로 나간다. 같은 높이 오른쪽, 왼쪽 순으로 보고, 양쪽이 막힌
+    // 경우에만 가장 가까운 위아래 빈틈과 같은 줄에서 한 칸 더 비킨 자리를 비교한다.
+    internal static Point? BranchSpot(Rect source, double top, Size size, IEnumerable<Rect> occupied, Rect limits)
+    {
+        const double gap = NodePlacement.Column - NodePlacement.CardWidth;
+        const double padding = 24;
+        double maxX = limits.Right - size.Width;
+        double maxY = limits.Bottom - size.Height;
+        if (maxX < limits.Left || maxY < limits.Top) return null;
+        double y = Math.Clamp(top, limits.Top, maxY);
+        var boxes = occupied.Select(box => box.Inflate(padding)).ToArray();
+        Point? best = null;
+        double cost = double.PositiveInfinity;
+
+        void Consider(double x, double atY, double extraX)
+        {
+            // 대사 높이를 우선하되 바로 옆의 짧은 우회로 지나가는 선이 다른 카드를 가르지 않게 한다.
+            double distance = Math.Abs(atY - y) + extraX;
+            if (distance >= cost) return;
+            best = new Point(x, atY);
+            cost = distance;
+        }
+
+        foreach (bool right in new[] { true, false })
+        {
+            double min = right ? source.Right + padding : limits.Left;
+            double max = right ? maxX : source.Left - size.Width - padding;
+            if (min > max) continue;
+            double x = Math.Clamp(right ? source.Right + gap : source.Left - gap - size.Width, min, max);
+            if (!boxes.Any(new Rect(x, y, size.Width, size.Height).Intersects)) return new Point(x, y);
+
+            var column = boxes.Where(b => b.Left < x + size.Width && b.Right > x);
+            if (NearestGap(y, limits.Top, maxY, size.Height, column.Select(b => (b.Top, b.Bottom))) is { } nearY)
+                Consider(x, nearY, 0);
+
+            var row = boxes.Where(b => b.Top < y + size.Height && b.Bottom > y);
+            if (NearestGap(x, min, max, size.Width, row.Select(b => (b.Left, b.Right))) is { } nearX)
+                Consider(nearX, y, Math.Abs(nearX - x));
+        }
+
+        return best;
+    }
+
+    // 한 축에서 겹치는 구간을 합치며 빈 구간마다 원하는 좌표에 가장 가까운 끝을 확인한다.
+    private static double? NearestGap(double wanted, double min, double max, double length,
+        IEnumerable<(double Start, double End)> intervals)
+    {
+        double? before = null;
+        foreach (var (start, end) in intervals.OrderBy(interval => interval.Start))
+        {
+            if (end <= min) continue;
+            double last = Math.Min(max, start - length);
+            if (last >= min)
+            {
+                if (last >= wanted) return Closer(Math.Max(min, wanted));
+                before = last;
+            }
+
+            min = Math.Max(min, end);
+            if (min > max) return before;
+        }
+
+        return Closer(Math.Max(min, wanted));
+
+        double Closer(double after) => before is { } prior && wanted - prior < after - wanted ? prior : after;
     }
 
     internal static Point[] Plan(IReadOnlyList<Rect> boxes, Placement command)

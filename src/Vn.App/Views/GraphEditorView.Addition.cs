@@ -267,6 +267,44 @@ public partial class GraphEditorView
         return (ClampNodeX(x), ClampNodeY(y));
     }
 
+    // 줄의 ＋ 메뉴에서만 사용한다. 분기점을 직접 끌어 놓을 때는 여전히 놓은 자리가 기준이다.
+    internal DialogueNode AddLineBranch(string nodeId, string lineId)
+    {
+        var editor = _session!.Editor;
+        if (FindCard(nodeId) is not { } card || !IsVisible)
+            return editor.AddBranchMarker(nodeId, lineId);
+
+        var source = new Rect(Canvas.GetLeft(card.Visual), Canvas.GetTop(card.Visual), card.Visual.Width, CardHeightOf(card));
+        double lineY = source.Top + (LineMetricsOf(card)?.Anchor(lineId).Y ?? InputHeight);
+        var size = new Size(CardDefaults.Width, HeaderHeight + 2 * (CardPadding + CardBorder) + WritingBoxGap + CardDefaults.WritingHeight);
+        var items = _itemVisuals.Values.Select(v => v.Source.Item)
+            .Where(item => item.Kind != BoardItemKind.Frame || !ItemBounds(item).Intersects(source)).Select(ItemBounds);
+        var occupied = VisibleCardBounds().Select(c => c.Bounds).Concat(items).Concat(_proxies.Select(ProxyRect));
+        var limits = new Rect(new Point(Math.Min(source.X, BoardLeftFloor), Math.Min(source.Y, BoardTopFloor)),
+            new Point(BoardSize.Maximum, BoardSize.Maximum));
+        if (BoardPlacement.BranchSpot(source, lineY - InputHeight, size, occupied, limits) is not { } at)
+            return editor.AddBranchMarker(nodeId, lineId);
+
+        var branch = editor.AddBranchMarker(nodeId, lineId, name: null, position: (at.X, at.Y));
+        // 배율은 유지한다. 화면이 좁으면 분기 전체보다 양 끝의 연결점을 함께 보여 주는 것이 우선이다.
+        var view = BoardViewport;
+        if (view.Intersects(source))
+        {
+            var header = new Rect(at, new Size(size.Width, HeaderHeight + 2 * CardPadding)).Inflate(12);
+            static double Shift(double start, double end, double min, double max, double anchor)
+            {
+                double delta = start < min ? start - min : end > max ? end - max : 0;
+                return Math.Clamp(delta, Math.Min(0, anchor - max), Math.Max(0, anchor - min));
+            }
+            double dx = Shift(header.Left, header.Right, view.Left, view.Right,
+                at.X < source.X ? source.Left + 48 : source.Right - 48);
+            double dy = Shift(header.Top, header.Bottom, view.Top, view.Bottom, lineY);
+            if (dx != 0 || dy != 0) GraphScroll.Offset += new Vector(dx * _zoom, dy * _zoom);
+        }
+
+        return branch;
+    }
+
     // 자동으로 자리를 정할 때만 생성 묶음 안에서 호출한다. 우클릭한 자리와 기존 카드는 그대로 둔다.
     internal void AvoidBoardItems(DialogueNode created)
     {

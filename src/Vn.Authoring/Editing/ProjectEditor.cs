@@ -320,7 +320,12 @@ public sealed partial class ProjectEditor
     /// </summary>
     /// <param name="beforeLineId">이 줄 앞에서 갈라진다. 그 줄에 이미 분기가 있으면 그 뒤에 하나 더 선다.
     /// 차례로 다녀온다.</param>
-    public DialogueNode AddBranchMarker(string nodeId, string beforeLineId, string? name = null)
+    public DialogueNode AddBranchMarker(string nodeId, string beforeLineId, string? name = null) =>
+        AddBranchMarker(nodeId, beforeLineId, name, position: null);
+
+    /// <summary>판이 대사 위치와 주변 카드의 실제 크기를 잴 수 있을 때만 첫 자리를 지정한다.</summary>
+    public DialogueNode AddBranchMarker(string nodeId, string beforeLineId, string? name,
+        (double X, double Y)? position)
     {
         if (Project.FindNode(nodeId) is not DialogueNode source)
         {
@@ -343,8 +348,8 @@ public sealed partial class ProjectEditor
             throw new InvalidOperationException(Msg.Edit_ThatLineIsnTIn);
         }
 
-        // 분기로 다녀갈 카드는 원본의 <b>오른쪽</b>에 선다. 아래는 선택지로 가는 다음 에피소드의 자리다.
-        (double x, double y) = Graph.NodePlacement.BesideOf(file, source);
+        // 처음부터 정한 자리에 붙여서 분기점과 카드가 한 번에 되돌아간다.
+        (double x, double y) = position ?? Graph.NodePlacement.BesideOf(file, source);
 
         // 분기 카드 — 에피소드를 짓지 않는다. ⛔ 전에는 에피소드로 세우고 `도달불가 허용` 깃발을 달아 「경로 없음」을 낮췄다 —
         //    만들 때 붙는 깃발이라 실제 연결과 따로 놀았다(2026-11-17 소유자 보고).
