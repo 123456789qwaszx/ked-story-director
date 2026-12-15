@@ -49,7 +49,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 켤 때 받은 경로가 있으면 그 프로젝트를 연 채 뜬다(런처가 이야기를 골라 열 때). 없으면 마지막에 연 것.
-            desktop.MainWindow = CreateMainWindow(StartPath(desktop.Args));
+            desktop.MainWindow = CreateMainWindow(desktop.Args);
         }
 
         if (SlowLog.Enabled)
@@ -72,11 +72,16 @@ public partial class App : Application
     /// 창이 하나도 없으면 프로세스가 그대로 끝나 작가는 원인을 알 수 없다.
     /// 그래서 실패는 파일로 남기고, 무슨 일이 있었는지 보여주는 창을 대신 띄운다.
     /// </summary>
-    private static Window CreateMainWindow(string? startPath)
+    private static Window CreateMainWindow(string[]? args)
     {
         try
         {
-            return new MainWindow(startPath);
+            return args switch
+            {
+                ["--create-story", var folder] => new MainWindow(folder, StoryStart.Create),
+                ["--init-story", var folder] => new MainWindow(folder, StoryStart.InitializeEmpty),
+                _ => new MainWindow(StartPath(args)),
+            };
         }
         catch (Exception exception)
         {

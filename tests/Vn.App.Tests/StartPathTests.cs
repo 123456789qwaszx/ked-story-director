@@ -28,9 +28,9 @@ public class StartPathTests
         return path;
     }
 
-    private static MainWindow Show(string? startPath)
+    private static MainWindow Show(string? startPath, StoryStart mode = StoryStart.Open)
     {
-        var window = new MainWindow(startPath) { Width = 1400, Height = 820 };
+        var window = new MainWindow(startPath, mode) { Width = 1400, Height = 820 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
@@ -93,5 +93,68 @@ public class StartPathTests
         Assert.Null(window.SessionProbe.ProjectPath);
         Assert.Contains(missing, window.SessionProbe.StatusMessage);
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 런처에서_처음_쓰면_첫_카드가_저장되고_다시_만들어도_덮지_않는다(bool empty) => HeadlessUi.Run(() =>
+    {
+        string root = TempDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
+            string folder = Path.Combine(root, "stories", "MainStory");
+            if (empty)
+            {
+                Directory.CreateDirectory(folder);
+            }
+            StoryStart mode = empty ? StoryStart.InitializeEmpty : StoryStart.Create;
+            MainWindow created = Show(folder, mode);
+            string path = Path.Combine(folder, "project.vnproject.json");
+            Assert.True(created.SessionProbe.ProjectPath == path, created.SessionProbe.StatusMessage);
+            Assert.Single(Assert.Single(created.SessionProbe.Project.Chapters).Episodes);
+            Assert.Single(created.SessionProbe.Project.EnumerateNodes());
+            Assert.True(!created.SessionProbe.IsDirty, created.SessionProbe.StatusMessage);
+            created.Close();
+
+            string before = File.ReadAllText(path);
+            MainWindow duplicate = Show(folder, mode);
+            Assert.Null(duplicate.SessionProbe.ProjectPath);
+            duplicate.Close();
+            Assert.Equal(before, File.ReadAllText(path));
+            MainWindow reopened = Show(path);
+            Assert.True(reopened.SessionProbe.ProjectPath == path, reopened.SessionProbe.StatusMessage);
+            Assert.Single(Assert.Single(reopened.SessionProbe.Project.Chapters).Episodes);
+            reopened.Close();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    });
+
+    [Fact]
+    public void 작품_밖이나_사용_중인_폴더에는_원고를_만들지_않는다() => HeadlessUi.Run(() =>
+    {
+        string root = TempDirectory();
+        try
+        {
+            string folder = Path.Combine(root, "stories", "test");
+            MainWindow outside = Show(folder, StoryStart.Create);
+            Assert.False(Directory.Exists(folder));
+            outside.Close();
+            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "notes.txt"), "notes");
+            MainWindow occupied = Show(folder, StoryStart.InitializeEmpty);
+            Assert.Null(occupied.SessionProbe.ProjectPath);
+            Assert.Single(Directory.GetFiles(folder));
+            occupied.Close();
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     });
 }
