@@ -21,3 +21,27 @@ Use existing cards and edges first. Preserve IDs, scripts and exports. Compare a
 ## Execution
 
 Restore, build and test via existing CI on a draft PR. Actual study project is private and must not be copied into this public repository or public CI artifacts. Use a synthetic fixture for public tests; inspect the private project locally or in an authorized private environment.
+
+## Repeating a local comparison
+
+Build with .NET 10. Run `dotnet restore VnTool.sln`, `dotnet build VnTool.sln -c Release --no-restore` and `dotnet test VnTool.sln -c Release --no-build`. On Linux, use a Fontconfig profile with a working OpenType or TrueType default font and Korean coverage. A WOFF2-only default can fail before the first window appears. The line-weight test now measures its baseline at 100% because the opening fit varies with the viewport.
+
+The default `BoardCaptureProbe` test opens the synthetic hierarchy fixture, renders both tabs through App, MainWindow and Skia, checks the scale, then removes its temporary screenshots. For a local inspection, use a copy of the project outside this checkout. Put the following JSON in an external file and replace the example paths and coordinates.
+
+```json
+{
+  "Manifest": "/private/copy/project.vnproject.json",
+  "Output": "/private/captures/run-01",
+  "Shots": [
+    { "Chapter": "ch01", "Structure": false, "Zoom": 0.75, "X": 700, "Y": 450 },
+    { "Chapter": "ch01", "Structure": true, "Zoom": 1, "X": 400, "Y": 300 }
+  ]
+}
+```
+
+```sh
+VN_TEST_THEME=clear-sky VN_BOARD_CAPTURE=/private/run.json \
+  dotnet test tests/Vn.App.Tests -c Release --no-build --filter FullyQualifiedName~BoardCaptureProbe
+```
+
+Use a new output folder for each run. The probe opens a 1920 × 1200 window, expands the boards, folds the inspector, hides the minimap and uses names in Structure. X and Y denote the desired center in that tab's canvas units. Structure subtracts the minimum episode coordinates per chapter. Script uses the shared canvas. The viewport clamps at its edges. An optional Node selects a card by ID. Compare the PNGs by sequence and check the actual zoom, viewport and scroll offset in views.tsv. The probe never calls Save or Export. Keep the request, images and measurements private. Run it alone and locally. External input is rejected when CI is set.
