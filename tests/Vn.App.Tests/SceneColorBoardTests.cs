@@ -30,6 +30,32 @@ public sealed class SceneColorBoardTests : IDisposable
     }
 
     [Fact]
+    public void 흰_장면도_테두리가_보이고_메모는_강조색으로_둘러싼다() => HeadlessUi.Run(() =>
+    {
+        var (graph, session, board) = Show();
+        int white = SceneColors.Custom(0xFFFFFF);
+        session.Editor.SetSceneColor("ch01", "hall", white);
+        graph.AddSceneMemo("ch01", "hall");
+        graph.Rebuild();
+        Settle(graph);
+
+        var frame = Frame(graph, "hall");
+        Assert.Equal(Skin.SceneTintOf(white), ((ISolidColorBrush)frame.Background!).Color);
+        var stroke = ((ISolidColorBrush)frame.BorderBrush!).Color;
+        Assert.Equal(255, stroke.A);
+        Assert.NotEqual(Avalonia.Media.Colors.White, stroke);
+        Assert.False(frame.IsHitTestVisible);
+        var memo = graph.FindControl<Canvas>("GraphCanvas")!.Children.OfType<Grid>()
+            .Single(g => Equals(g.Tag, $"pin:{board}:Scene:hall"));
+        var face = Assert.IsType<Border>(memo.Children[0]);
+        Assert.NotEqual(Skin.Surface, ((ISolidColorBrush)face.Background!).Color);
+        Assert.True(face.BorderThickness.Top > 0 && face.BorderThickness.Right > 0 && face.BorderThickness.Bottom > 0);
+        Assert.True(face.BorderThickness.Left > face.BorderThickness.Right);
+        Assert.Equal(BoardItemText.Padding.Right, face.BorderThickness.Right + face.Padding.Right);
+        Assert.Equal(BoardItemText.Padding.Top, face.BorderThickness.Top + face.Padding.Top);
+    });
+
+    [Fact]
     public void 장면마다_그_장면_색의_비치는_바탕이고_이름표_앞에_같은_색의_점이_선다() => HeadlessUi.Run(() =>
     {
         (GraphEditorView graph, AuthoringSession session, _) = Show();

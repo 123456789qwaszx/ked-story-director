@@ -78,10 +78,8 @@
     <Color x:Key="BranchLine6">#B08C70</Color>
 
     <!-- [대본] 판 — 테두리 · 머리 띠 · 선택지 칸 -->
-    <!-- 챕터 · 장면은 면만 있고 테두리가 없다(2026-11-26 — 디자인 점검 4번 「면이나 테두리 중 하나만」): 챕터는 흰 면 + 부드러운 그림자로 책상에서 떠 있고,
-         장면은 차가운 회색 면이다. 테두리는 카드에만 남아 무게가 카드에 모인다. 지금 챕터(콤보의 챕터)는 흰 면 · 짙은 이름표, 다른 챕터는 옅은 회색 면 · 흐린
-         이름표다. ⛔ 그 전에는 챕터(흰 면 + 테두리 + 그림자) 안에 장면(베이지 면 + 테두리), 그 안에 카드(테두리 + 아래로 진 그림자)로 테두리가 세 겹이었고,
-         판의 차가운 회청색 위에 따뜻한 베이지가 얹혀 색온도도 섞였다. 테두리 자리(두께)는 남아 치수는 같다. -->
+    <!-- 챕터는 종이와 그림자로, 장면은 안쪽의 둥근 테두리로 구별한다.
+         흰색에 가까운 RGB를 장면에 골라도 챕터와 카드 사이의 경계를 읽을 수 있어야 한다. -->
     <Color x:Key="ChapterFrameBorder">#005B8FB3</Color>
     <Color x:Key="ChapterFrameBorderIdle">#00A7B4C0</Color>
     <Color x:Key="ChapterFrameFill">#FFFDFCFA</Color>
@@ -89,7 +87,7 @@
     <Color x:Key="ChapterLabel">#FF34414F</Color>
     <Color x:Key="ChapterLabelIdle">#FF8796A4</Color>
     <Color x:Key="ChapterLabelInk">#FFFFFF</Color>
-    <Color x:Key="SceneFrameBorder">#00B0AB9F</Color>
+    <Color x:Key="SceneFrameBorder">#677F8F</Color>
     <!-- 장면 바탕은 장면마다 다섯 색 가운데 하나다(design/scene-colors.md — 2026-11-26 소유자가 견본에서 「옅게」를 골랐다): 세이지 · 장미 · 민트 · 연두 · 라일락.
          다섯 모두 세이지와 밝기가 같아 줄인 판의 덩어리와 대비 3:1이 지켜지고, 고름의 파랑 · 시작의 금빛 · 분기의 갈색 · 카드 띠의 회청 색조는 비운다.
          비치는 색(알파 0x59)이다 — 챕터 바탕(#FDFCFA) 위 한 겹이면 견본의 색(#D5EBDC · #F8DFE7 · #CEEBEC · #E7E7D0 · #E9E2F8)이고, 장면이 겹친 자리는

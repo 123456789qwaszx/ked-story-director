@@ -290,10 +290,16 @@ public partial class GraphEditorView
         }
 
         var text = BoardItemText.Compose(item, FontFamily, linked is not null);
+        // 장면 메모와 에피소드 지시는 왼쪽 띠 외에도 가장자리를 두른다. 선 두께는 여백에서 빼서
+        // 기존 원고의 줄바꿈과 글 맞춤, 머리글을 끄는 범위는 그대로 둔다.
+        double edge = linked is null ? 0 : 1.5;
+        var padding = BoardItemText.Padding;
         var face = new Border
         {
-            Background = Skin.Surface.Brush(), BorderBrush = color.Brush(), BorderThickness = BoardItemText.Stripe,
-            CornerRadius = new CornerRadius(6), Padding = BoardItemText.Padding,
+            Background = linked is null ? Skin.Surface.Brush() : Skin.Over(color.Alpha(17), Skin.Surface).Brush(),
+            BorderBrush = color.Brush(), BorderThickness = new Thickness(BoardItemText.Stripe.Left, edge, edge, edge),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(padding.Left, padding.Top - edge, padding.Right - edge, padding.Bottom - edge),
             Child = text, HorizontalAlignment = frame ? HorizontalAlignment.Left : HorizontalAlignment.Stretch,
             VerticalAlignment = frame ? VerticalAlignment.Top : VerticalAlignment.Stretch,
             Cursor = new Cursor(StandardCursorType.SizeAll)
