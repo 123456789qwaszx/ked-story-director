@@ -38,7 +38,7 @@ The original pilot led to the following scope. P08–P10 reflect the subsequent 
 | P08 | Display the existing scene note and episode direction on the board. Keep a single source for each text. Editing that text still updates Yarn comments. Moving or folding a note only changes its presentation. |
 | P09 | Improve long-form note editing, wrapping, measured height and title visibility. Preserve the existing choice gesture and branch semantics. Defer separate editorial relations and table editing. |
 | P10 | Extend multi-selection, fit and F to visible editorial items. Align edges and centers, distribute equal gaps and support optional snapping. Keep each move or layout command as one undo step. Defer automatic arrangement of mixed boards. |
-| P11 | Default to the existing narrative policy. Only editorial items bypass narrative checks and delivery. Check missing endpoints, duplicate IDs and membership independently. Existing episodes, including those in mixed boards, keep all current validation and export rules. |
+| P11 | [Validation report and delivery review](p11-validation.md). Group issues, filter by severity, navigate to known targets and keep a complete copy. Mixed boards retain story validation and delivery. Editorial items have their own identity and membership checks. |
 
 For P12, repeat the same views and compare the number of moves, unreadable titles, crossings and unintended runtime changes. Keep full-project conversion and release separate.
 
