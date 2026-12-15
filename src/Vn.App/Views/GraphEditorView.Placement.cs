@@ -12,7 +12,6 @@ public partial class GraphEditorView
     // 카드의 고유 선택/서식 동작은 그대로 둔다. 작가 요소는 시작점, 대사, 삭제 대상이 될 수 없다.
     private readonly HashSet<string> _pickedItems = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Border> _itemOutlines = new(StringComparer.Ordinal);
-    private bool _snapToGrid;
     private PlacementDrag? _placementDrag;
     private sealed record Part(string Id, Rect Bounds, StoryFile File, BoardItem? Item = null, NotePin? Pin = null);
 
@@ -31,7 +30,7 @@ public partial class GraphEditorView
 
         foreach (var file in _session.Project.Files.Where(board => _session.ExpandedFileIds.Contains(board.Id)))
         {
-            foreach (var item in file.BoardItems)
+            foreach (var item in VisibleBoardItems(file))
             {
                 yield return new Part(item.Id, ItemBounds(item), file, item);
             }
@@ -128,7 +127,6 @@ public partial class GraphEditorView
             menu.Items.Add(choice);
         }
 
-        menu.Items.Add(ItemCommand(Ui.Place_Focus, () => FocusSelection()));
         return menu;
     }
 
@@ -188,7 +186,7 @@ public partial class GraphEditorView
 
     private Vector GridMove(Point start, Vector delta)
     {
-        if (!_snapToGrid)
+        if (!BoardPlacement.GridSnap)
         {
             return delta;
         }

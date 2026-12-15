@@ -7,6 +7,7 @@ using Path = System.IO.Path;
 using Vn.App.Services;
 using Vn.App.Views;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Model;
 
 namespace Vn.App.Tests;
 
@@ -185,6 +186,46 @@ public sealed class FrameLabelLayerTests : IDisposable
         Settle(graph);
 
         Assert.NotEqual(before, zoomText.Text);
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void SceneGroupsFollowOnlyTheirOwnerAndUndoTogether(bool folded, bool chapter) => HeadlessUi.Run(() =>
+    {
+        var (graph, session) = Show();
+        var file = session.Project.Files[0];
+        var editor = session.Editor;
+        var own = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "단서", "", BoardTone.Blue,
+            3200, 1200, 490, 240, sceneId: "opening");
+        var other = editor.AddBoardItem(file.Id, BoardItemKind.Frame, "복도", "", BoardTone.Green,
+            3200, 1800, 490, 240, sceneId: "hall");
+        editor.SetNotePin(file.Id, new NotePin(new(NoteScope.Scene, "opening"), -400, 0, 320, 140, BoardTone.Blue));
+        session.SetSceneCollapsed(file.Id, "opening", folded);
+        graph.ZoomTo(1);
+        Settle(graph);
+        var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+        bool OnBoard(string id) => canvas.Children.OfType<Grid>().Any(g => Equals(g.Tag, id));
+        Assert.Equal(!folded, OnBoard(own.Id));
+        Assert.True(OnBoard(other.Id));
+
+        long before = editor.Revision;
+        DragLabel(graph, chapter ? GraphEditorView.ChapterLabelTag + "ch01" : GraphEditorView.SceneLabelTag + "opening", new Point(80, 60));
+        Assert.Equal(before + 1, editor.Revision);
+        Assert.Equal(2480, Positions(session)["root"].X, 3);
+        Assert.Equal(own.X + 80, file.BoardItems[0].X, 3);
+        Assert.Equal(own.Y + 60, file.BoardItems[0].Y, 3);
+        Assert.Equal(other.X + (chapter ? 80 : 0), file.BoardItems[1].X, 3);
+        Assert.Equal(-400, Assert.Single(file.NotePins).OffsetX);
+        session.SetSceneCollapsed(file.Id, "opening", false);
+        Settle(graph);
+        Assert.True(OnBoard(own.Id));
+        Assert.Equal(2080, Canvas.GetLeft(canvas.Children.OfType<Grid>().Single(g => Equals(g.Tag, $"pin:{file.Id}:Scene:opening"))), 3);
+        editor.Undo();
+        Settle(graph);
+        Assert.Equal(own.X, session.Project.Files[0].BoardItems[0].X);
+        Assert.Equal(2400, Positions(session)["root"].X, 3);
     });
 
     // ── 기반 ────────────────────────────────────────────────────────────────

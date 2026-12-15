@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -220,34 +221,6 @@ public partial class MainWindow
                 UiGuard.Run(_session, Ui.Side_HierarchyMenu, () => OnHierarchyCommand(command, row, anchor));
             tree.RenameRequested += (row, name) =>
                 UiGuard.Run(_session, Ui.Board_Rename, () => OnHierarchyRename(tree, row, name));
-            tree.SceneColorRequested += (rows, color) =>
-                UiGuard.Run(_session, Ui.SceneColor_Menu, () => SceneColorMenu.Apply(
-                    _session,
-                    rows.Where(row => row.ChapterId is not null && row.SceneId is not null)
-                        .Select(row => (row.ChapterId!, row.SceneId!, row.Text))
-                        .ToList(),
-                    color));
-
-            // 「직접 고르기 (RGB)…」 — 색 차림을 그 줄에 연다. 직접 고르기는 누른 줄 장면의 지금 색에서 시작한다(2026-11-27).
-            tree.SceneColorChooserRequested += (rows, anchor) =>
-            {
-                List<(string ChapterId, string SceneId, string Name)> scenes = rows
-                    .Where(row => row.ChapterId is not null && row.SceneId is not null)
-                    .Select(row => (row.ChapterId!, row.SceneId!, row.Text))
-                    .ToList();
-
-                if (scenes.Count == 0)
-                {
-                    return;
-                }
-
-                (string ChapterId, string SceneId, string Name) first = scenes[0];
-                SceneColorMenu.ShowChooser(
-                    anchor,
-                    _session,
-                    () => SceneColorMenu.ColorNow(_session, first.ChapterId, first.SceneId),
-                    color => UiGuard.Run(_session, Ui.SceneColor_Menu, () => SceneColorMenu.Apply(_session, scenes, color)));
-            };
             StoryHierarchy dropTree = tree;
             tree.Dropped += (source, target) =>
                 UiGuard.Run(_session, Ui.Side_MoveScene, () => OnHierarchyDropped(dropTree, source, target));
@@ -299,6 +272,23 @@ public partial class MainWindow
 
         // 판의 빈 곳을 누르면 하이어아키에서 그 줄을 고른 것과 같다(2026-11-17) — 장면 영역은 메모 공간, 챕터 영역은 스탯 · 조건,
         // 챕터 밖의 빈 판은 화자.
+        Graph.BeforeBoardEdit += () => _commitInspectorNote?.Invoke();
+        Graph.MemoPicked += target =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                var button = DirectorSummary.GetLogicalDescendants().OfType<Button>()
+                    .FirstOrDefault(b => Equals(b.CommandParameter, target));
+                if (button?.Parent is Control row) row.BringIntoView();
+            }, DispatcherPriority.Loaded);
+        };
+        Graph.BoardItemPicked += () =>
+        {
+            _directorSummary = null;
+            _directorLine = null;
+            Graph.ShowSideTab(SideTab.Inspector);
+            ShowSelectedNode();
+        };
         Graph.AreaPicked += pick => UiGuard.Run(_session, Ui.Side_Board, () => PickInDirector(pick));
 
         // [대본] 툴바의 [삭제]가 고른 챕터 · 장면을 지우자고 한다 — 확인 칸은 셸이 띄운다(챕터 · 장면 지우기는 셸의 일이다).
@@ -625,10 +615,15 @@ public partial class MainWindow
     /// <summary>연출 그래프 인스펙터의 머리글과 요약 칸 — <see cref="ShowSelectedNode"/>가 부른다.</summary>
     private void ShowDirectorInspector(StoryNode? node)
     {
-        bool summary = (_directorSummary is not null || _directorLine is not null) && node is null;
+        var pickedItem = node is null ? Graph.PickedStandalone() : null;
+        bool summary = (_directorSummary is not null || _directorLine is not null || pickedItem is not null) && node is null;
         DirectorSummary.IsVisible = summary;
 
-        if (summary && _directorLine is { } line)
+        if (pickedItem is { } picked)
+        {
+            FillItemInspector(picked.File, picked.Item);
+        }
+        else if (summary && _directorLine is { } line)
         {
             FillLineSummary(line);
         }

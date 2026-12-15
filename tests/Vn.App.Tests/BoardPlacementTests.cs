@@ -52,7 +52,7 @@ public sealed class BoardPlacementTests
         Assert.Equal(id, Assert.Single(graph.GroupedNodeIds));
         Assert.True(graph.FocusSelection());
         Settle();
-        Press(canvas, Face(canvas, note.Id), right: true);
+        Press(canvas, canvas, at: new Point(2900, 2900), right: true);
         var commands = Menu(graph, "placement").Items.OfType<MenuItem>();
         Assert.False(commands.Single(i => i.Tag is Placement.SpaceX).IsEnabled);
         long before = editor.Revision;
@@ -82,10 +82,20 @@ public sealed class BoardPlacementTests
         Settle();
         Press(canvas, canvas, at: new Point(2980, 2980), by: new Point(950, 510));
         Assert.Contains(card.Id, graph.GroupedNodeIds);
-        Press(canvas, canvas, at: new Point(2900, 2900), right: true);
-        Invoke(Menu(graph, "author-tools").Items.OfType<MenuItem>().Single(i => i.Tag as string == "grid-snap"));
+        var settings = new SettingsWindow(session);
+        bool previous = BoardPlacement.GridSnap;
         long before = editor.Revision;
-        Press(canvas, Face(canvas, loose.Id), by: new Point(29, 46));
+        try
+        {
+            settings.GridSnapCheck.IsChecked = true;
+            Assert.True(AppSettingsService.LoadGridSnap());
+            Press(canvas, Face(canvas, loose.Id), by: new Point(29, 46));
+        }
+        finally
+        {
+            settings.GridSnapCheck.IsChecked = previous;
+            settings.Close();
+        }
         Assert.Equal(before + 1, editor.Revision);
         Assert.Equal(3123, card.Layout.X, 3);
         Assert.Equal(3177, card.Layout.Y, 3);
@@ -111,7 +121,7 @@ public sealed class BoardPlacementTests
         Press(canvas, Face(canvas, second.Id), control: true);
         Press(canvas, Face(canvas, first.Id));
         Press(canvas, Face(canvas, first.Id), right: true);
-        Assert.DoesNotContain(graph.BoardMenu!.ItemsSource!.OfType<MenuItem>(), i => i.Tag as string == "placement");
+        Assert.Null(graph.BoardMenu);
         Assert.False(graph.DeleteSelectedCard());
         Assert.Equal(before, editor.Revision);
     });
@@ -132,7 +142,7 @@ public sealed class BoardPlacementTests
             .GetVisualDescendants().OfType<TextBlock>().First(t => t.Tag as string == GraphEditorView.CardTitleTag);
         Press(canvas, title, control: true);
         Press(canvas, Face(canvas, id), control: true);
-        Press(canvas, Face(canvas, id), right: true);
+        Press(canvas, canvas, at: new Point(2900, 2900), right: true);
         long before = editor.Revision;
         Invoke(Menu(graph, "placement").Items.OfType<MenuItem>().Single(i => i.Tag is Placement.Top));
         Assert.Equal(before + 1, editor.Revision);

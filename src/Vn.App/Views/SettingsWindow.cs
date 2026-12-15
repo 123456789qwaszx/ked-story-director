@@ -95,6 +95,13 @@ internal sealed class SettingsWindow : Window
         HideMinimapCheck.IsCheckedChanged += (_, _) => UiGuard.Run(_session, Ui.Settings_Minimap, () =>
             _session.SetShowMinimap(HideMinimapCheck.IsChecked != true));
 
+        GridSnapCheck = new CheckBox
+        {
+            Content = Ui.Place_GridOn, IsChecked = BoardPlacement.GridSnap, FontSize = Skin.Font(12)
+        };
+        GridSnapCheck.IsCheckedChanged += (_, _) => UiGuard.Run(_session, Ui.Place_GridOn, () =>
+            BoardPlacement.GridSnap = GridSnapCheck.IsChecked == true);
+
         // 휠로 판 옮기기 — 두 판([구성] · [대본])의 휠이 하는 일을 가른다(2026-11-19 소유자 「트랙패드 수정」 · writer-app WA3). 맥만 처음부터 켜져 있다.
         // 누르는 즉시 — 다음 휠부터 따른다.
         WheelPansCheck = new CheckBox
@@ -402,7 +409,9 @@ internal sealed class SettingsWindow : Window
                         Children =
                         {
                             HideMinimapCheck,
+                            HideBoardItemsCheck,
                             BriefGuidesCheck,
+                            GridSnapCheck,
                             WheelPansCheck,
                             WritingWheelCheck,
                             LabelWordsCheck,
@@ -567,6 +576,8 @@ internal sealed class SettingsWindow : Window
 
     /// <summary>「기타」의 「휠로 판 옮기기 (터치패드용)」 — 켜면 두 판의 휠이 판을 옮긴다(<see cref="BoardWheel"/>). 누르는 즉시 반영한다.</summary>
     internal CheckBox WheelPansCheck { get; }
+    internal CheckBox GridSnapCheck { get; }
+    internal CheckBox HideBoardItemsCheck { get; } = new() { Content = Ui.Author_Hide, FontSize = Skin.Font(12) };
 
     /// <summary>「카드 글 칸 위의 휠은 글을 스크롤」 — 화면 시험의 손잡이.</summary>
     internal CheckBox WritingWheelCheck { get; }

@@ -1,4 +1,5 @@
 using Avalonia;
+using Vn.App.Services;
 
 namespace Vn.App.Views;
 
@@ -11,6 +12,17 @@ internal enum Placement
 internal static class BoardPlacement
 {
     internal const int GridStep = 24;
+    private static bool? _snap;
+
+    internal static bool GridSnap
+    {
+        get => _snap ??= AppSettingsService.LoadGridSnap();
+        set
+        {
+            AppSettingsService.SaveGridSnap(value);
+            _snap = value;
+        }
+    }
 
     internal static Vector Snap(Point anchor, Vector delta)
     {

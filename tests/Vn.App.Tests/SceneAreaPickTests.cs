@@ -429,14 +429,7 @@ public sealed class SceneAreaPickTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    // 작가 도구는 별도 하위 메뉴이며 원래의 서사 명령은 여전히 한 개, 맨 앞이다.
-    private static MenuItem StoryCommand(GraphEditorView graph)
-    {
-        var items = MenuItems(graph);
-        Assert.Equal(2, items.Count);
-        Assert.Equal("author-tools", items[1].Tag);
-        return items[0];
-    }
+    private static MenuItem StoryCommand(GraphEditorView graph) => Assert.Single(MenuItems(graph));
 
     private static void Choose(GraphEditorView graph, string header)
     {

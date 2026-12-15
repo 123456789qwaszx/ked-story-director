@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
-using Avalonia.Threading;
 using Vn.App.Services;
 using Vn.App.Strings;
 using Vn.App.Theming;
@@ -12,14 +11,9 @@ using Vn.Authoring.Strings;
 
 namespace Vn.App.Views;
 
-/// <summary>
-/// <b>장면 색을 고르는 손잡이</b>(design/scene-colors.md 5.1 · 2026-11-27 소유자 — 「권고대로」) — 하이어아키 장면 줄의 우클릭 「장면 색」, 판의 장면 이름표 우클릭,
-/// 인스펙터의 장면 색 줄이 같은 항목 · 같은 넣기를 쓴다. 항목은 「자동(지금: 그 색)」과 다섯 색이고, 지금 색에 ✓가 붙는다. 넣기는 되돌리기 한 칸이다 —
-/// 여러 장면을 함께 칠해도 한 칸이다. 「직접 고르기 (RGB)…」는 색 차림을 연다(<see cref="Chooser"/> · 2026-11-27).
-/// </summary>
+/// <summary>장면 색은 인스펙터에서 고른다. 판과 하이어아키는 같은 색을 표시한다.</summary>
 internal static class SceneColorMenu
 {
-    /// <summary>메뉴 항목의 Tag 머리 — 뒤에 칸 번호(1 ~ 5) 또는 <c>auto</c>가 붙는다. 화면 시험이 찾는다.</summary>
     internal const string ItemTag = "scene-color:";
 
     /// <summary>그 칸의 이름(세이지 · 장미 · 민트 · 연두 · 라일락) — RGB로 고른 색이면 <c>#RRGGBB</c>.</summary>
@@ -41,71 +35,6 @@ internal static class SceneColorMenu
         Fill = Skin.SceneMarkOf(color).Brush(),
         VerticalAlignment = VerticalAlignment.Center
     };
-
-    /// <summary>
-    /// 메뉴 항목 — 「자동(지금: <paramref name="shown"/>)」과 다섯 색. <paramref name="chosen"/>이 null이면 자동에, 아니면 그 색에 ✓(RGB로 고른 색이면 그 색이 한 줄 더 선다).
-    /// 누르면 <paramref name="pick"/>(자동이면 null). <paramref name="chooseRgb"/>를 주면 맨 끝에 「직접 고르기 (RGB)…」 — 색 차림을 연다(<see cref="ShowChooser"/>).
-    /// </summary>
-    internal static List<Control> Items(int shown, int? chosen, Action<int?> pick, Action? chooseRgb = null)
-    {
-        var items = new List<Control>();
-
-        var auto = new MenuItem
-        {
-            Header = string.Format(Ui.SceneColor_AutoNow, NameOf(shown)) + (chosen is null ? "  ✓" : string.Empty),
-            FontSize = Skin.Font(11),
-            Tag = ItemTag + "auto"
-        };
-        auto.Click += (_, _) => pick(null);
-        items.Add(auto);
-        items.Add(new Separator());
-
-        for (int color = 1; color <= SceneColors.Count; color++)
-        {
-            int slot = color;
-            var item = new MenuItem
-            {
-                Header = NameOf(slot) + (chosen == slot ? "  ✓" : string.Empty),
-                Icon = Dot(slot, 10),
-                FontSize = Skin.Font(11),
-                Tag = ItemTag + slot
-            };
-            item.Click += (_, _) => pick(slot);
-            items.Add(item);
-        }
-
-        // RGB로 고른 색이면 그 색도 한 줄 — 메뉴에서 지금 색이 보인다.
-        if (chosen is int custom && SceneColors.IsCustom(custom))
-        {
-            var mine = new MenuItem
-            {
-                Header = NameOf(custom) + "  ✓",
-                Icon = Dot(custom, 10),
-                FontSize = Skin.Font(11),
-                Tag = ItemTag + "custom"
-            };
-            mine.Click += (_, _) => pick(custom);
-            items.Add(mine);
-        }
-
-        if (chooseRgb is not null)
-        {
-            items.Add(new Separator());
-            var rgb = new MenuItem
-            {
-                Header = Ui.SceneColor_ChooseRgb,
-                FontSize = Skin.Font(11),
-                Tag = ItemTag + "rgb"
-            };
-            ToolTip.SetTip(rgb, Ui.SceneColor_ChooseRgbTip);
-
-            // 메뉴가 닫힌 뒤에 차림을 연다 — 닫히는 메뉴가 막 연 차림까지 걷지 않게.
-            rgb.Click += (_, _) => Dispatcher.UIThread.Post(chooseRgb);
-            items.Add(rgb);
-        }
-
-        return items;
-    }
 
     // ── 색 차림 (RGB · 2026-11-27) ─────────────────────────────────────────────
 
@@ -178,10 +107,6 @@ internal static class SceneColorMenu
         LastChooser = chooser;
         return flyout;
     }
-
-    /// <summary>색 차림을 그 자리(<paramref name="anchor"/>)에 연다 — 메뉴의 「직접 고르기 (RGB)…」.</summary>
-    internal static void ShowChooser(Control anchor, AuthoringSession session, Func<int> current, Action<int?> pick) =>
-        Chooser(session, current, pick).ShowAt(anchor);
 
     /// <summary>
     /// 장면들의 색을 넣는다 — 하나면 그 장면, 여럿이면 함께(되돌리기 한 칸). <paramref name="color"/>가 null이면 자동으로 돌린다. 상태줄이 한 일을 말한다.

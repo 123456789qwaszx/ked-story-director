@@ -1,14 +1,15 @@
-using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Vn.App.Services;
 using Vn.App.Strings;
 using Vn.App.Theming;
 using Vn.Authoring.Chapters;
+using Vn.Authoring.Graph;
 using Vn.Authoring.Model;
 
 namespace Vn.App.Views;
@@ -35,138 +36,16 @@ public partial class GraphEditorView
         return command;
     }
 
-    private MenuItem? AuthorTools(Point at)
+    internal bool HideBoardItems
     {
-        if (_session is null)
+        get => _hideBoardItems;
+        set
         {
-            return null;
-        }
-
-        // 챕터의 여백에서는 그 챕터, 바깥에서는 콤보가 가리키는 판에 쓴다.
-        StoryFile? file = ChapterAt(at) is { } chapter
-            ? EpisodeNaming.BoardOf(_session.Project, chapter)
-            : _session.ActiveFile;
-        if (file is null)
-        {
-            return null;
-        }
-
-        var menu = new MenuItem { Header = Ui.Author_Tools, Tag = "author-tools" };
-        if (!_hideBoardItems)
-        {
-            void Add(string label, BoardItemKind kind)
-            {
-                menu.Items.Add(ItemCommand(label, () => EditBoardItem(file, Draft(kind, at))));
-            }
-
-            Add(Ui.Author_AddHeading, BoardItemKind.Heading);
-            Add(Ui.Author_AddNote, BoardItemKind.Note);
-            Add(Ui.Author_AddFrame, BoardItemKind.Frame);
-            var available = AvailableMembers(file, null)
-                .Where(pair => _multiSelected.Contains(pair.Id) || _pickedItems.Contains(pair.Id)).ToList();
-            if (available.Count > 0)
-            {
-                var area = available.Select(pair => pair.Rect).Aggregate((a, b) => a.Union(b));
-                var group = Draft(BoardItemKind.Frame, new Point(area.X - 24, area.Y - 68)) with
-                {
-                    Width = area.Width + 48, Height = area.Height + 100,
-                    Members = [.. available.Select(pair => pair.Id)]
-                };
-                menu.Items.Add(ItemCommand(Ui.Author_Selected, () => EditBoardItem(file, group)));
-            }
-        }
-
-        if (_hideBoardItems || _session.Project.Files.Any(board => board.BoardItems.Count > 0 || board.NotePins.Count > 0))
-        {
-            menu.Items.Add(ItemCommand(_hideBoardItems ? Ui.Author_Show : Ui.Author_Hide, () =>
-            {
-                ClearItemSelection();
-                _hideBoardItems = !_hideBoardItems;
-                DrawChapterFrames();
-                DrawBoardItems();
-            }));
-        }
-
-        if (PlacementMenu() is { } placement)
-        {
-            menu.Items.Add(placement);
-        }
-
-        var snap = ItemCommand(_snapToGrid ? Ui.Place_GridOff : Ui.Place_GridOn, () =>
-        {
-            _snapToGrid = !_snapToGrid;
-            _session.SetStatus(_snapToGrid ? Ui.Place_Snapped : Ui.Place_Free);
-        });
-        snap.Tag = "grid-snap";
-        menu.Items.Add(snap);
-        menu.Items.Add(ItemCommand(Ui.Board_FitAll, FitAll));
-        return menu;
-    }
-
-    private BoardItem Draft(BoardItemKind kind, Point at)
-    {
-        var (width, height) = kind switch
-        {
-            BoardItemKind.Frame => (640, 420),
-            BoardItemKind.Heading => (420, 90),
-            _ => (330, 184)
-        };
-        return new BoardItem("", kind, "", "", kind == BoardItemKind.Note ? BoardTone.Amber : BoardTone.Blue,
-            Math.Clamp(at.X, 0, CanvasWidth - width), Math.Clamp(at.Y, 0, CanvasHeight - height), width, height, []);
-    }
-
-    private void EditBoardItem(StoryFile file, BoardItem draft)
-    {
-        // 팝업이 초점을 돌려 준 뒤 열어야 새 창에서 곧바로 글을 쓸 수 있다.
-        Dispatcher.UIThread.Post(() => _ = UiGuard.RunAsync(_session, Ui.Author_Tools, async () =>
-        {
-            if (_session is null || TopLevel.GetTopLevel(this) is not Window owner ||
-                _session.Project.FindFile(file.Id) != file)
-            {
-                return;
-            }
-
-            var dialog = new BoardItemWindow(draft, file.BoardItems.Count == 0, boardFont: FontFamily);
-            if (await dialog.ShowDialog<BoardItem?>(owner) is not { } updated || _session.Project.FindFile(file.Id) != file)
-            {
-                return;
-            }
-
-            if (draft.Id.Length == 0)
-            {
-                ClearStoryPick();
-                _session.SetFileExpanded(file.Id, true);
-                _session.Editor.AddBoardItem(file.Id, updated.Kind, updated.Title, updated.Body, updated.Tone,
-                    updated.X, updated.Y, updated.Width, updated.Height, updated.Members);
-                if (_zoom < 0.4)
-                {
-                    FitRect(ItemBounds(updated).Inflate(52));
-                }
-            }
-            else
-            {
-                _session.Editor.UpdateBoardItem(file.Id, updated);
-            }
-
-            WarnIfCoveringCards(draft, updated);
-        }), DispatcherPriority.Input);
-    }
-
-    private IEnumerable<(string Id, Rect Rect)> AvailableMembers(StoryFile file, string? groupId)
-    {
-        var taken = file.BoardItems.Where(item => item.Id != groupId)
-            .SelectMany(item => item.Members).ToHashSet(StringComparer.Ordinal);
-        foreach (var node in file.Nodes)
-        {
-            if (!taken.Contains(node.Id) && FindCard(node.Id) is { } card)
-            {
-                yield return (node.Id, new Rect(node.Layout.X, node.Layout.Y, card.Visual.Width, CardHeightOf(card)));
-            }
-        }
-
-        foreach (var item in file.BoardItems.Where(item => item.Kind != BoardItemKind.Frame && !taken.Contains(item.Id)))
-        {
-            yield return (item.Id, ItemBounds(item));
+            if (value == _hideBoardItems) return;
+            FinishInlineEdit(true);
+            ClearItemSelection();
+            _hideBoardItems = value;
+            RefreshPositions();
         }
     }
 
@@ -187,7 +66,7 @@ public partial class GraphEditorView
         }
     }
 
-    private void FitBoardText(StoryFile file, BoardItem item, NotePin? pin = null)
+    internal void FitBoardText(StoryFile file, BoardItem item, NotePin? pin = null)
     {
         if (_session is null)
         {
@@ -207,69 +86,98 @@ public partial class GraphEditorView
         WarnIfCoveringCards(item, updated);
     }
 
-    private void ShowItemMenu(StoryFile file, BoardItem item)
+    // 구 버전 그룹은 연결된 카드가 한 장면에만 속할 때 그 장면을 따른다.
+    // 사각형이 겹친다는 이유로 대본이나 메모의 소속을 바꾸지 않는다.
+    private Dictionary<string, string> ItemScenes(StoryFile file)
     {
-        var commands = new List<MenuItem> { ItemCommand(Ui.Author_Edit, () => EditBoardItem(file, item)) };
-        bool frame = item.Kind == BoardItemKind.Frame;
-        if (frame)
+        var owners = new Dictionary<string, string>();
+        Dictionary<string, string>? cards = null;
+        foreach (var group in file.BoardItems.Where(i => i.Kind == BoardItemKind.Frame))
         {
-            // 갱신을 명시한 때만 다시 모은다. 접힌 장면에 속한 기존 카드는 소속을 잃지 않는다.
-            var members = AvailableMembers(file, item.Id).Where(pair => ItemBounds(item).Contains(pair.Rect.Center))
-                .Select(pair => pair.Id).Concat(item.Members.Where(id =>
-                    file.Nodes.Any(node => node.Id == id) && FindCard(id) is null)).ToImmutableArray();
-            var collect = ItemCommand(string.Format(Ui.Author_Collect, members.Length),
-                () => _session!.Editor.UpdateBoardItem(file.Id, item with { Members = members }));
-            collect.IsEnabled = !item.Members.ToHashSet().SetEquals(members);
-            commands.Add(collect);
-        }
-        else
-        {
-            commands.Add(ItemCommand(Ui.Author_FitText, () => FitBoardText(file, item)));
+            string? scene = group.SceneId;
+            if (scene is null && group.Members.Length > 0 && _session is not null)
+            {
+                if (cards is null)
+                {
+                    var chapter = EpisodeNaming.ChapterOfBoard(_session.Project, file);
+                    var scenes = chapter.Episodes.ToDictionary(e => e.EpisodeId, e => e.SceneId);
+                    cards = file.Nodes.OfType<DialogueNode>().Where(n => !n.IsBranchCard)
+                        .ToDictionary(n => n.Id, n => scenes.GetValueOrDefault(EpisodeNaming.EpisodeIdOf(n), ""));
+                    foreach (var branch in ChapterBranchCards.HomesOf(_session.Project, file.Name))
+                    {
+                        cards[branch.Card.Id] = scenes.GetValueOrDefault(branch.EpisodeId, "");
+                    }
+                }
+
+                var matches = group.Members.Where(cards.ContainsKey).Select(id => cards[id]).Distinct().Take(2).ToArray();
+                if (matches.Length == 1 && matches[0].Length != 0) scene = matches[0];
+            }
+
+            if (scene is null) continue;
+            owners[group.Id] = scene;
+            foreach (string id in group.Members) owners[id] = scene;
         }
 
-        if (PlacementMenu() is { } placement)
-        {
-            commands.Add(placement);
-        }
-
-        commands.Add(ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(item).Inflate(52))));
-        commands.Add(ItemCommand(frame ? Ui.Author_RemoveFrame :
-            string.Format(Ui.Author_Remove, BoardItemWindow.KindName(item.Kind)),
-            () => _session!.Editor.RemoveBoardItem(file.Id, item.Id)));
-        OpenBoardMenu([.. commands]);
+        return owners;
     }
 
-    // 장면 레이블과 같은 구성원 목록을 쓴다. 분기 카드는 부른 에피소드의 장면에 속한다.
-    // 위치만으로 그룹의 소속을 추측하면 옆 장면이나 독립 메모까지 화면에 들어온다.
-    private Rect IncludeSceneGroups(Rect focus, StoryFile file, IReadOnlyList<string> sceneCards)
+    private IEnumerable<BoardItem> VisibleBoardItems(StoryFile file)
     {
-        if (_hideBoardItems || !file.BoardItems.Any(item => item.Kind == BoardItemKind.Frame))
-        {
-            return focus;
-        }
+        if (_session is null || _hideBoardItems) return [];
+        if (_session.CollapsedScenes.Count == 0) return file.BoardItems;
+        var scenes = ItemScenes(file);
+        return file.BoardItems.Where(item => !scenes.TryGetValue(item.Id, out string? owner) ||
+            !_session.CollapsedScenes.Contains(new GraphSceneKey(file.Id, owner)));
+    }
 
-        var cards = sceneCards.ToHashSet(StringComparer.Ordinal);
-        var items = file.BoardItems.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        foreach (var frame in file.BoardItems.Where(item => item.Kind == BoardItemKind.Frame))
+    private Rect IncludeSceneGroups(Rect focus, StoryFile file, string sceneId)
+    {
+        if (_hideBoardItems) return focus;
+        var owners = ItemScenes(file);
+        foreach (var item in file.BoardItems.Where(i => owners.GetValueOrDefault(i.Id) == sceneId))
         {
-            // 카드가 하나 이상이고 모든 카드가 이 장면에 속한 그룹만 포함한다.
-            if (!frame.Members.Any(cards.Contains) ||
-                frame.Members.Any(id => !cards.Contains(id) && !items.ContainsKey(id)))
-            {
-                continue;
-            }
-
-            focus = focus.Union(ItemBounds(frame));
-            foreach (string id in frame.Members)
-            {
-                if (items.TryGetValue(id, out var member))
-                {
-                    focus = focus.Union(ItemBounds(member));
-                }
-            }
+            focus = focus.Union(ItemBounds(item));
         }
 
         return focus;
+    }
+
+    private sealed record AreaFollowers(string FileId, BoardItem[] Items)
+    {
+        public Vector Delta { get; set; }
+    }
+
+    private AreaFollowers? _followers;
+
+    private void FollowArea(string fileId, string? sceneId)
+    {
+        _followers = null;
+        if (_session?.Project.FindFile(fileId) is not { BoardItems.Count: > 0 } file) return;
+        var owners = sceneId is null ? null : ItemScenes(file);
+        _followers = new AreaFollowers(fileId, file.BoardItems
+            .Where(i => owners is null || owners.GetValueOrDefault(i.Id) == sceneId).ToArray());
+    }
+
+    private Vector PreviewFollowers(Vector delta)
+    {
+        if (_followers is not { } area) return delta;
+        foreach (var item in area.Items)
+        {
+            delta = new Vector(Math.Clamp(delta.X, -item.X, Math.Max(0, BoardSize.Maximum - item.X - item.Width)),
+                Math.Clamp(delta.Y, -item.Y, Math.Max(0, BoardSize.Maximum - item.Y - item.Height)));
+        }
+
+        area.Delta = delta;
+        foreach (var item in area.Items)
+        {
+            if (_itemVisuals.TryGetValue(item.Id, out Grid? visual))
+            {
+                Canvas.SetLeft(visual, item.X + delta.X);
+                Canvas.SetTop(visual, item.Y + delta.Y);
+            }
+        }
+
+        return delta;
     }
 
     private void DrawBoardItems()
@@ -294,7 +202,7 @@ public partial class GraphEditorView
         int behind = _frames.Count;
         foreach (StoryFile file in _session.Project.Files.Where(file => _session.ExpandedFileIds.Contains(file.Id)))
         {
-            foreach (BoardItem item in file.BoardItems)
+            foreach (BoardItem item in VisibleBoardItems(file))
             {
                 Grid visual = ItemVisual(file, item);
                 _itemVisuals.Add(item.Id, visual);
@@ -350,11 +258,10 @@ public partial class GraphEditorView
             VerticalAlignment = frame ? VerticalAlignment.Top : VerticalAlignment.Stretch,
             Cursor = new Cursor(StandardCursorType.SizeAll)
         };
-        ToolTip.SetTip(face, new TextBlock
+        ToolTip.SetTip(text.Children[0], new TextBlock
         {
-            Text = item.Title + (item.Body.Length > 0 ? "\n" + item.Body : "") +
-                "\n" + Ui.Author_Hint + (linked is null ? "" : "\n" + Ui.Pin_Usage) + (frame ? "\n" + Ui.Author_GroupHint : ""),
-            TextWrapping = TextWrapping.Wrap, MaxWidth = 460, MaxLines = 12
+            Text = item.Title + "\n" + (frame ? Ui.Author_GroupHint : Ui.Author_Hint),
+            MaxWidth = 430, TextWrapping = TextWrapping.Wrap
         });
         var grip = new Border
         {
@@ -374,7 +281,27 @@ public partial class GraphEditorView
         _itemOutlines.Add(item.Id, outline);
         root.Children.Add(outline);
         root.Children.Add(grip);
-        face.PointerPressed += (_, args) => StartItemDrag(file, item, args, false, linked);
+        double HeaderBottom() => Math.Min(item.Height - 16,
+            BoardItemText.Padding.Top + text.Children[0].Bounds.Height + text.Spacing);
+        bool IsBody(PointerEventArgs e) => !frame && e.GetPosition(face).Y >= HeaderBottom() - 2;
+        var move = face.Cursor;
+        var type = new Cursor(StandardCursorType.Ibeam);
+        face.PointerMoved += (_, args) => face.Cursor = IsBody(args) ? type : move;
+        face.PointerPressed += (_, args) =>
+        {
+            if (args.GetCurrentPoint(face).Properties.IsLeftButtonPressed && !PlatformKeys.HasCommand(args.KeyModifiers) &&
+                (IsBody(args) || linked is null && Clicks.IsDouble(args)))
+            {
+                args.Handled = true;
+                bool title = !IsBody(args);
+                Point at = args.GetPosition(root);
+                ReleaseWritingFocus();
+                PickItem(file, item, linked);
+                BeginInlineEdit(file, item, linked, title, HeaderBottom(), at);
+                return;
+            }
+            StartItemDrag(file, item, args, false, linked);
+        };
         grip.PointerPressed += (_, args) => StartItemDrag(file, item, args, true, linked);
         return root;
     }
@@ -397,61 +324,147 @@ public partial class GraphEditorView
         HighlightSelection();
     }
 
+    internal event Action? BoardItemPicked;
+    internal event Action<NoteTarget>? MemoPicked;
+    internal (StoryFile File, BoardItem Item)? PickedStandalone()
+    {
+        if (_session is null || _pickedItems.Count != 1 || _multiSelected.Count > 0) return null;
+        foreach (var file in _session.Project.Files)
+        {
+            if (file.BoardItems.Find(item => _pickedItems.Contains(item.Id)) is { } item) return (file, item);
+        }
+
+        return null;
+    }
+
+    private void PickItem(StoryFile file, BoardItem item, PinView? linked)
+    {
+        ClearStoryPick();
+        if (linked is not null)
+        {
+            AreaPicked?.Invoke(new HierarchyPick(HierarchyKind.Scene, file.Name, SceneId: linked.SceneId));
+        }
+        _pickedItems.Add(item.Id);
+        HighlightItems();
+        if (linked is null) BoardItemPicked?.Invoke();
+        else MemoPicked?.Invoke(linked.Pin.Target);
+    }
+
     private void StartItemDrag(StoryFile file, BoardItem item, PointerPressedEventArgs args, bool resize, PinView? linked)
     {
         var buttons = args.GetCurrentPoint(GraphCanvas).Properties;
-        if (!buttons.IsLeftButtonPressed && !buttons.IsRightButtonPressed)
-        {
-            return;
-        }
-
+        if (!buttons.IsLeftButtonPressed && !buttons.IsRightButtonPressed) return;
         args.Handled = true;
+        if (buttons.IsRightButtonPressed) return;
+
         ReleaseWritingFocus();
-        if (buttons.IsLeftButtonPressed && !resize && PlatformKeys.HasCommand(args.KeyModifiers))
+        if (!resize && PlatformKeys.HasCommand(args.KeyModifiers))
         {
             TogglePart(item.Id, card: false);
             return;
         }
 
-        if (_pickedItems.Contains(item.Id) && !resize && buttons.IsLeftButtonPressed &&
-            args.ClickCount != 2 && _pickedItems.Count + _multiSelected.Count > 1 && StartPlacementDrag(args, item.Id, card: false))
+        if (_pickedItems.Contains(item.Id) && !resize && _pickedItems.Count + _multiSelected.Count > 1 &&
+            StartPlacementDrag(args, item.Id, card: false)) return;
+
+        if (!_pickedItems.Contains(item.Id) || resize) PickItem(file, item, linked);
+        _itemDrag = new ItemDrag(file, item, args.GetPosition(GraphCanvas), resize, args.Pointer, linked);
+        args.Pointer.Capture(GraphCanvas);
+    }
+
+    internal event Action? BeforeBoardEdit;
+    internal bool CommittingBoardMemo { get; private set; }
+    private Action<bool>? _finishInline;
+    private void FinishInlineEdit(bool commit) => _finishInline?.Invoke(commit);
+
+    private void BeginInlineEdit(StoryFile file, BoardItem item, PinView? linked, bool title, double top, Point at)
+    {
+        if (linked is not null)
         {
-            return;
+            var pin = file.NotePins.Find(p => p.Target == linked.Pin.Target);
+            if (pin is null || ResolvePin(file, pin) is not { } current) return;
+            item = current.Item;
+        }
+        else if (file.BoardItems.Find(i => i.Id == item.Id) is { } saved)
+        {
+            item = saved;
         }
 
-        if (!_pickedItems.Contains(item.Id) || resize || (buttons.IsLeftButtonPressed && args.ClickCount == 2))
+        if (!_itemVisuals.TryGetValue(item.Id, out var root)) return;
+        var box = new TextBox
         {
-            ClearStoryPick();
-            _pickedItems.Add(item.Id);
-            HighlightItems();
+            Tag = "inline:" + item.Id, Text = title ? item.Title : item.Body, FontFamily = FontFamily,
+            FontSize = title ? 18 : 15, FontWeight = title ? FontWeight.Bold : FontWeight.Normal,
+            TextWrapping = title ? TextWrapping.NoWrap : TextWrapping.Wrap, AcceptsReturn = !title,
+            Background = Skin.Surface.Brush(), Padding = new Thickness(8, 2),
+            Margin = new Thickness(6, title ? 2 : Math.Min(top - 4, item.Height - 36), 5, 2),
+            VerticalAlignment = title ? VerticalAlignment.Top : VerticalAlignment.Stretch,
+            VerticalContentAlignment = title ? VerticalAlignment.Center : VerticalAlignment.Top,
+            MinHeight = 0, ZIndex = 5
+        };
+        box.ContextRequested += (_, e) => e.Handled = true;
+        box.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(box).Properties.IsRightButtonPressed) e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        void End(bool commit)
+        {
+            if (_finishInline != End) return;
+            _finishInline = null;
+            string value = box.Text ?? "";
+            if (title) value = value.Trim();
+            root.Children.Remove(box);
+            if (!commit || _session?.Project.FindFile(file.Id) != file ||
+                (title ? value.Length == 0 || value == item.Title : value == item.Body)) return;
+            UiGuard.Run(_session, title ? Ui.Author_Title : Ui.Notes_SceneNote, () =>
+            {
+                var editor = _session.Editor;
+                if (linked is null)
+                {
+                    if (file.BoardItems.Find(i => i.Id == item.Id) is not { } found) return;
+                    editor.UpdateBoardItem(file.Id, title ? found with { Title = value } : found with { Body = value });
+                    BoardItemPicked?.Invoke();
+                }
+                else if (file.NotePins.Any(p => p.Target == linked.Pin.Target))
+                {
+                    CommittingBoardMemo = true;
+                    try
+                    {
+                        if (linked.EpisodeId is { } episode)
+                            editor.UpdateEpisodeMemo(file.Name, episode, value);
+                        else
+                            editor.EditSceneMemo(file.Name, linked.Pin.Target, value);
+                    }
+                    finally
+                    {
+                        CommittingBoardMemo = false;
+                    }
+                }
+            });
         }
 
-        if (buttons.IsRightButtonPressed)
+        _finishInline = End;
+        box.LostFocus += (_, _) => End(true);
+        box.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (linked is null)
+            if (e.Key == Key.Escape || e.Key == Key.Enter && (title || PlatformKeys.HasCommand(e.KeyModifiers)))
             {
-                ShowItemMenu(file, item);
+                e.Handled = true;
+                End(e.Key != Key.Escape);
             }
-            else
-            {
-                ShowPinMenu(file, linked);
-            }
-        }
-        else if (args.ClickCount == 2 && !resize)
-        {
-            if (linked is null)
-            {
-                EditBoardItem(file, item);
-            }
-            else
-            {
-                EditPin(file, linked.Pin);
-            }
-        }
+        }, RoutingStrategies.Tunnel);
+        root.Children.Add(box);
+        box.Focus();
+        if (title) box.SelectAll();
         else
         {
-            _itemDrag = new ItemDrag(file, item, args.GetPosition(GraphCanvas), resize, args.Pointer, linked);
-            args.Pointer.Capture(GraphCanvas);
+            box.UpdateLayout();
+            if (box.FindDescendantOfType<Avalonia.Controls.Presenters.TextPresenter>() is { } presenter &&
+                root.TranslatePoint(at, presenter) is { } hit)
+            {
+                box.CaretIndex = presenter.TextLayout.HitTestPoint(hit).TextPosition;
+            }
         }
     }
 

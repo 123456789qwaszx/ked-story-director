@@ -36,7 +36,7 @@ internal static class BoardItemText
         {
             Text = item.Title, FontFamily = family, FontSize = heading ? 24 : linked ? 16 : 18,
             FontWeight = FontWeight.Bold, LineHeight = heading ? 32 : 25,
-            TextWrapping = frame ? TextWrapping.NoWrap : TextWrapping.Wrap,
+            TextWrapping = frame || linked ? TextWrapping.NoWrap : TextWrapping.Wrap,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
         if (frame)
@@ -48,7 +48,7 @@ internal static class BoardItemText
                 Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
             };
             DockPanel.SetDock(count, Dock.Right);
-            header.Children.Add(count);
+            if (item.Members.Length > 0) header.Children.Add(count);
             header.Children.Add(title);
             text.Children.Add(header);
         }
@@ -57,7 +57,7 @@ internal static class BoardItemText
             text.Children.Add(title);
         }
 
-        if (item.Body.Length > 0 || linked)
+        if (item.Body.Length > 0 || linked || item.Kind == BoardItemKind.Note)
         {
             text.Children.Add(new TextBlock
             {

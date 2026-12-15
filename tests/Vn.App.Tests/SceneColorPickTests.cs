@@ -16,11 +16,7 @@ using Vn.Authoring.Model;
 
 namespace Vn.App.Tests;
 
-/// <summary>
-/// <b>장면 색을 고르는 손잡이</b>(design/scene-colors.md 5.1 · 장면 색 4단계 · 2026-11-27 소유자 — 「권고대로」). 하이어아키의 장면 줄은 이름 앞에 그 장면 색의
-/// 점이 서고(두 탭 모두), [대본] 하이어아키의 장면 줄 우클릭 「장면 색」 · 판의 장면 이름표 우클릭 · 인스펙터의 장면 색 줄에서 고른다. 여러 장면 줄을 골랐으면
-/// 모두에 한 번에 칠하고 되돌리기도 한 번이다.
-/// </summary>
+/// <summary>장면 색은 인스펙터에서만 고른다. 하이어아키와 이름표는 그 색을 표시한다.</summary>
 public sealed class SceneColorPickTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "vn-scene-color-pick", Guid.NewGuid().ToString("N"));
@@ -54,58 +50,19 @@ public sealed class SceneColorPickTests : IDisposable
     });
 
     [Fact]
-    public void 장면_줄_우클릭_장면_색으로_고르면_칠하고_되돌리기_한_칸이다() => HeadlessUi.Run(() =>
+    public void 장면_줄에는_메모와_그룹_추가만_남기고_색상은_인스펙터에서_편집한다() => HeadlessUi.Run(() =>
     {
-        (MainWindow window, AuthoringSession session, GraphEditorView graph) = Open();
-        int auto = SceneColorsOf(session)["hall"];
-        int picked = (auto % SceneColors.Count) + 1;
-        long revision = session.Editor.Revision;
-
-        MenuItem item = ColorItem(graph.HierarchyView, "hall", picked.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Contains("✓", (string)ColorItem(graph.HierarchyView, "hall", "auto").Header!, StringComparison.Ordinal);   // 처음은 자동
-        Click(item);
-
-        Assert.Equal(picked, Chosen(session, "hall"));
-        Assert.Equal(revision + 1, session.Editor.Revision);
-        Assert.Contains(SceneColorMenu.NameOf(picked), session.StatusMessage, StringComparison.Ordinal);
-
-        // 다시 세운 줄의 점 · 메뉴의 ✓가 그 색을 따른다.
-        var line = (StackPanel)graph.HierarchyView.RowButton(StoryHierarchy.SceneKey("ch01", "hall"))!.Content!;
-        Assert.Equal(Skin.SceneMarkOf(picked), ((ISolidColorBrush)((Avalonia.Controls.Shapes.Ellipse)line.Children[0]).Fill!).Color);
-        Assert.EndsWith("✓", (string)ColorItem(graph.HierarchyView, "hall", picked.ToString(System.Globalization.CultureInfo.InvariantCulture)).Header!, StringComparison.Ordinal);
-
-        // 자동으로 돌린다.
-        Click(ColorItem(graph.HierarchyView, "hall", "auto"));
-        Assert.Null(Chosen(session, "hall"));
-
-        session.Editor.Undo();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal(picked, Chosen(session, "hall"));
-
+        var (window, _, graph) = Open();
+        var row = graph.HierarchyView.RowButton(StoryHierarchy.SceneKey("ch01", "hall"))!;
+        var labels = row.ContextMenu!.ItemsSource!.OfType<MenuItem>().Select(i => i.Header).ToList();
+        Assert.DoesNotContain(Ui.SceneColor_Menu, labels);
+        Assert.Contains(Ui.Notes_AddSceneMemo, labels);
+        Assert.Contains(Ui.Author_AddFrame, labels);
         window.Close();
     });
 
     [Fact]
-    public void 여러_장면_줄을_골랐으면_모두에_한_번에_칠한다() => HeadlessUi.Run(() =>
-    {
-        (MainWindow window, AuthoringSession session, GraphEditorView graph) = Open();
-        StoryHierarchy tree = graph.HierarchyView;
-        Press(window, tree, StoryHierarchy.SceneKey("ch01", "opening"));
-        Press(window, tree, StoryHierarchy.SceneKey("ch01", "hall"), RawInputModifiers.Control);
-        Assert.Equal(2, tree.Selections.Count);
-        long revision = session.Editor.Revision;
-
-        Click(ColorItem(tree, "hall", "5"));
-
-        Assert.Equal(5, Chosen(session, "opening"));
-        Assert.Equal(5, Chosen(session, "hall"));
-        Assert.Equal(revision + 1, session.Editor.Revision);   // 함께 한 칸
-
-        window.Close();
-    });
-
-    [Fact]
-    public void 판의_장면_이름표를_우클릭해도_같은_색_메뉴다() => HeadlessUi.Run(() =>
+    public void 장면_머리_우클릭에는_메모와_그룹_추가만_있다() => HeadlessUi.Run(() =>
     {
         (MainWindow window, AuthoringSession session, GraphEditorView graph) = Open();
         Border label = graph.FindControl<Canvas>("FrameLabelLayer")!.Children.OfType<Border>()
@@ -115,12 +72,13 @@ public sealed class SceneColorPickTests : IDisposable
             new PointerPointProperties(RawInputModifiers.RightMouseButton, PointerUpdateKind.RightButtonPressed), KeyModifiers.None));
         Dispatcher.UIThread.RunJobs();
 
-        ContextMenu menu = Assert.IsType<ContextMenu>(graph.SceneColorMenuShown);
-        MenuItem two = menu.ItemsSource!.OfType<MenuItem>().Single(item => item.Tag as string == SceneColorMenu.ItemTag + "2");
-        Click(two);
-
-        Assert.Equal(2, Chosen(session, "opening"));
-
+        ContextMenu menu = Assert.IsType<ContextMenu>(graph.SceneMenu);
+        var items = menu.ItemsSource!.OfType<MenuItem>().ToArray();
+        Assert.Equal(new object[] { Ui.Notes_AddSceneMemo, Ui.Author_AddFrame }, items.Select(i => i.Header).ToArray());
+        Click(items[1]);
+        Assert.Empty(window.OwnedWindows);
+        Assert.Equal("opening", Assert.Single(session.Project.Files[0].BoardItems).SceneId);
+        Assert.Null(Chosen(session, "opening"));
         window.Close();
     });
 
@@ -191,34 +149,6 @@ public sealed class SceneColorPickTests : IDisposable
         window.Close();
     });
 
-    [Fact]
-    public void 장면_줄_우클릭에도_직접_고르기가_있고_고른_RGB는_메뉴에_한_줄로_선다() => HeadlessUi.Run(() =>
-    {
-        (MainWindow window, AuthoringSession session, GraphEditorView graph) = Open();
-        int now = SceneColorsOf(session)["hall"];
-
-        Click(ColorItem(graph.HierarchyView, "hall", "rgb"));
-        Dispatcher.UIThread.RunJobs();
-        WriterColorChooser chooser = SceneColorMenu.LastChooser!;
-        Assert.Equal(SceneColorMenu.RgbOf(now).Hex, chooser.Hex.Text);   // 자동 색에서 시작한다
-
-        chooser.Hex.Text = "#8A2BE2";
-        Dispatcher.UIThread.RunJobs();
-        Click(chooser.Apply);
-
-        int violet = SceneColors.Custom(0x8A2BE2);
-        Assert.Equal(violet, Chosen(session, "hall"));
-
-        // 다시 세운 줄의 점이 그 색(점 색)이고, 메뉴에 그 색이 ✓로 한 줄 선다.
-        var line = (StackPanel)graph.HierarchyView.RowButton(StoryHierarchy.SceneKey("ch01", "hall"))!.Content!;
-        Assert.Equal(Skin.SceneMarkOf(violet), ((ISolidColorBrush)((Avalonia.Controls.Shapes.Ellipse)line.Children[0]).Fill!).Color);
-        Assert.Equal("#8A2BE2  ✓", (string)ColorItem(graph.HierarchyView, "hall", "custom").Header!);
-
-        window.Close();
-    });
-
-    // ── 기반 ────────────────────────────────────────────────────────────────
-
     private (MainWindow Window, AuthoringSession Session, GraphEditorView Graph) Open()
     {
         (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
@@ -236,14 +166,6 @@ public sealed class SceneColorPickTests : IDisposable
 
     private static int? Chosen(AuthoringSession session, string sceneId) =>
         ChapterSceneNotes.ColorOf(session.Editor.FindChapter("ch01")!.SceneNotes, sceneId);
-
-    /// <summary>그 장면 줄의 우클릭 「장면 색」 아래 항목(칸 번호 또는 auto).</summary>
-    private static MenuItem ColorItem(StoryHierarchy tree, string sceneId, string tag)
-    {
-        ContextMenu menu = tree.RowButton(StoryHierarchy.SceneKey("ch01", sceneId))!.ContextMenu!;
-        MenuItem colors = menu.ItemsSource!.OfType<MenuItem>().Single(item => item.Tag as string == "scene-color");
-        return colors.ItemsSource!.OfType<MenuItem>().Single(item => item.Tag as string == SceneColorMenu.ItemTag + tag);
-    }
 
     private static void Click(Control control)
     {

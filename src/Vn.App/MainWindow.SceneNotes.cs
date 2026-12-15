@@ -15,18 +15,7 @@ using Vn.App.Strings;
 
 namespace Vn.App;
 
-/// <summary>
-/// <b>장면 메모 공간</b> — [대본] 탭 하이어아키에서 장면을 고르면 인스펙터에 선다(scene-notes S4).
-///
-/// 둘로 이루어진다: 작가가 자유롭게 적는 <b>장면 메모</b> 한 칸과, [+ 에피소드]로 그 장면의 에피소드를 골라 붙이는 <b>에피소드 카드</b>
-/// (그 에피소드에만 해당하는 지시 — 에피소드의 <see cref="ChapterEpisode.Memo"/>). 카드를 붙였다는 것은 에피소드에
-/// 저장된다(<see cref="ChapterEpisode.NoteCard"/>) — 지시가 비어도 카드는 남고 [빼기]만 뗀다. 카드의 차례는 장면 안 에피소드 차례다.
-///
-/// 칸은 초점이 떠날 때와 Ctrl+Enter에 넣는다(Enter는 줄바꿈 — 여러 줄 글이다). Esc는 넣지 않은 글을 걷는다. 넣기는 되돌리기 한
-/// 칸이고 인스펙터를 다시 세우지 않는다(<c>NodeMetadata</c>) — 다른 칸으로 옮겨 가는 누름이 사라진 칸에 떨어지지 않게.
-///
-/// 챕터를 고르면 <b>주인 없는 장면 메모</b>(그 장면의 에피소드가 없어진 메모)가 [지우기]와 함께 선다.
-/// </summary>
+/// <summary>판의 메모와 인스펙터가 같은 장면 메모 및 에피소드 지시를 편집한다.</summary>
 public partial class MainWindow
 {
     internal static string SceneNoteGuide =>
@@ -39,21 +28,35 @@ public partial class MainWindow
     {
         string sceneId = scene.SceneId;
 
-        var sceneHead = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        AddPinButton(sceneHead, chapterId, new NoteTarget(NoteScope.Scene, sceneId));
-        sceneHead.Children.Add(new TextBlock
+        var entry = _session.Editor.FindChapter(chapterId)?.SceneNotes.Find(n => n.SceneId == sceneId);
+        var memos = entry?.Additional ?? [];
+        for (int index = 0; index <= memos.Length; index++)
         {
-            Text = Ui.Notes_SceneNote, FontSize = Skin.Font(12), FontWeight = FontWeight.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        _sheet.Children.Add(sceneHead);
+            string? id = index == 0 ? null : memos[index - 1].Id;
+            var target = new NoteTarget(NoteScope.Scene, sceneId) { MemoId = id };
+            var head = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+            if (index == 0)
+            {
+                var addMemo = SmallButton("＋", "scene-memo-add", () => Graph.AddSceneMemo(chapterId, sceneId, additional: true));
+                ToolTip.SetTip(addMemo, Ui.Notes_AddSceneMemo);
+                DockPanel.SetDock(addMemo, Dock.Right);
+                head.Children.Add(addMemo);
+            }
 
-        TextBox sceneBox = NoteBox("scene-note", SceneNoteNow(chapterId, sceneId), SceneNoteGuide, minHeight: 72);
-        WireNote(sceneBox, Ui.Notes_SceneNote,
-            () => SceneNoteNow(chapterId, sceneId),
-            text => _session.Editor.SetSceneNote(chapterId, sceneId, text),
-            committed: null);
-        _sheet.Children.Add(sceneBox);
+            AddPinButton(head, chapterId, target);
+            head.Children.Add(new TextBlock
+            {
+                Text = Ui.Notes_SceneNote + (memos.IsEmpty ? "" : $" {index + 1}"),
+                FontSize = Skin.Font(12), FontWeight = FontWeight.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+            });
+            _sheet.Children.Add(head);
+
+            string? Now() => SceneNoteNow(chapterId, sceneId, id);
+            var box = NoteBox(id is null ? "scene-note" : "scene-note:" + id, Now(), SceneNoteGuide, minHeight: 72);
+            WireNote(box, Ui.Notes_SceneNote, Now, text => _session.Editor.EditSceneMemo(chapterId, target, text), null);
+            _sheet.Children.Add(box);
+        }
 
         Heading(Ui.Notes_EpisodeDirection);
         Guide(Ui.Notes_ChooseEpisodeInSceneAnd);
@@ -238,8 +241,10 @@ public partial class MainWindow
             row.Children.Add(remove);
             row.Children.Add(new SelectableTextBlock
             {
-                Text = $"{orphan.Name?.Trim() ?? sceneId}" +
-                       (string.IsNullOrWhiteSpace(orphan.Text) ? Ui.Notes_NameOnly : $" — {orphan.Text}"),
+                Text = (orphan.Name?.Trim() ?? sceneId) +
+                    (string.IsNullOrWhiteSpace(orphan.Text) && orphan.Additional.IsEmpty ? Ui.Notes_NameOnly :
+                        " — " + string.Join("\n", orphan.Additional.Select(m => m.Text).Prepend(orphan.Text)
+                            .Where(t => !string.IsNullOrWhiteSpace(t)))),
                 FontSize = Skin.Font(11),
                 TextWrapping = TextWrapping.Wrap
             });
@@ -248,8 +253,8 @@ public partial class MainWindow
         }
     }
 
-    private string? SceneNoteNow(string chapterId, string sceneId) =>
-        _session.Editor.FindChapter(chapterId) is { } chapter ? ChapterSceneNotes.TextOf(chapter.SceneNotes, sceneId) : null;
+    private string? SceneNoteNow(string chapterId, string sceneId, string? memoId = null) =>
+        _session.Editor.FindChapter(chapterId) is { } chapter ? ChapterSceneNotes.MemoText(chapter.SceneNotes, sceneId, memoId) : null;
 
     private bool HasCardNow(string chapterId, string episodeId) =>
         _session.Editor.FindChapter(chapterId)?.Episodes.FirstOrDefault(episode =>
@@ -269,9 +274,19 @@ public partial class MainWindow
             return;
         }
 
+        string key = $"{target.Scope}:{target.Id}" + (target.MemoId is null ? "" : ":" + target.MemoId);
+        var options = new Button { Content = "…", Tag = "note-options:" + key, FontSize = Skin.Font(11), Padding = new Thickness(6, 1) };
+        ToolTip.SetTip(options, Ui.Notes_More);
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        flyout.Opening += (_, _) => flyout.Content = MemoOptions(chapterId, target, flyout);
+        options.Flyout = flyout;
+        DockPanel.SetDock(options, Dock.Right);
+        options.IsVisible = target.Scope == NoteScope.Scene || file.NotePins.Any(p => p.Target == target);
+        head.Children.Add(options);
+
         var button = new Button
         {
-            Tag = $"note-pin:{target.Scope}:{target.Id}", CommandParameter = target,
+            Tag = "note-pin:" + key, CommandParameter = target,
             FontSize = Skin.Font(10), Padding = new Thickness(6, 1), Margin = new Thickness(4, 0),
             Content = PinLabel(file, target)
         };
@@ -285,6 +300,127 @@ public partial class MainWindow
         });
         DockPanel.SetDock(button, Dock.Right);
         head.Children.Add(button);
+    }
+
+    private Button SmallButton(string label, string tag, Action action)
+    {
+        var button = new Button { Content = label, Tag = tag, FontSize = Skin.Font(11), Padding = new Thickness(7, 2) };
+        button.Click += (_, _) => UiGuard.Run(_session, label, action);
+        return button;
+    }
+
+    private Control TonePicker(BoardTone current, Action<BoardTone> choose)
+    {
+        var picker = new ComboBox
+        {
+            Tag = "board-tone", ItemsSource = new[] { Ui.Author_Blue, Ui.Author_Green, Ui.Author_Amber },
+            SelectedIndex = (int)current, MinWidth = 105, FontSize = Skin.Font(11)
+        };
+        picker.SelectionChanged += (_, _) =>
+        {
+            if (picker.SelectedIndex >= 0) UiGuard.Run(_session, Ui.Author_Color, () => choose((BoardTone)picker.SelectedIndex));
+        };
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            Children = { new TextBlock { Text = Ui.Author_Color, VerticalAlignment = VerticalAlignment.Center }, picker }
+        };
+    }
+
+    private Control MemoOptions(string chapterId, NoteTarget target, Flyout flyout)
+    {
+        var panel = new StackPanel { Spacing = 8, MaxWidth = 290 };
+        if (EpisodeNaming.BoardOf(_session.Project, chapterId) is not { } file ||
+            _session.Editor.FindChapter(chapterId) is not { } chapter) return panel;
+
+        void Apply(Action run)
+        {
+            flyout.Hide();
+            run();
+        }
+
+        if (file.NotePins.Find(p => p.Target == target) is { } pin)
+        {
+            panel.Children.Add(TonePicker(pin.Tone, tone =>
+                Apply(() => _session.Editor.SetNotePin(file.Id, pin with { Tone = tone }))));
+            panel.Children.Add(SmallButton(Ui.Author_FitText, "memo-fit", () => Apply(() => Graph.FitPin(file, pin))));
+        }
+
+        if (target.Scope == NoteScope.Scene)
+        {
+            var choose = new ComboBox
+            {
+                Tag = "memo-to-episode", PlaceholderText = Ui.Notes_ToEpisode, MinWidth = 205, MaxWidth = 280,
+                ItemsSource = chapter.Episodes.Where(e => e.SceneId == target.Id).Select(e => new ComboBoxItem
+                {
+                    Tag = e.EpisodeId, Content = string.IsNullOrWhiteSpace(e.Memo) ? e.ShownTitle : string.Format(Ui.Notes_Append, e.ShownTitle)
+                }).ToArray()
+            };
+            choose.SelectionChanged += (_, _) =>
+            {
+                if (choose.SelectedItem is not ComboBoxItem { Tag: string episode }) return;
+                Dispatcher.UIThread.Post(() => UiGuard.Run(_session, Ui.Notes_ToEpisode, () => Apply(() =>
+                {
+                    _session.Editor.SendSceneMemo(chapterId, target, episode);
+                    ShowSelectedNode();
+                })));
+            };
+            panel.Children.Add(choose);
+            panel.Children.Add(SmallButton(Ui.Notes_DeleteMemo, "memo-delete", () =>
+                Apply(() => _session.Editor.DeleteSceneMemo(chapterId, target))));
+        }
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = Ui.Pin_Usage, FontSize = Skin.Font(10), TextWrapping = TextWrapping.Wrap, MaxWidth = 225, Opacity = 0.8
+        });
+        return panel;
+    }
+
+    private void FillItemInspector(StoryFile file, BoardItem item)
+    {
+        DirectorSummary.Children.Clear();
+        _textAmount = null;
+        bool frame = item.Kind == BoardItemKind.Frame;
+        string kind = item.Kind switch
+        {
+            BoardItemKind.Frame => Ui.Author_Frame,
+            BoardItemKind.Heading => Ui.Author_Heading,
+            _ => Ui.Author_Note
+        };
+        string owner = item.SceneId is { } scene && _session.Editor.FindChapter(file.Name) is { } chapter
+            ? ChapterSceneNotes.NameOf(chapter.SceneNotes, scene) ?? scene : "";
+        Graph.SetInspectorHeader(kind, owner);
+        BoardItem? Latest() => _session.Project.FindFile(file.Id)?.BoardItems.Find(i => i.Id == item.Id);
+        void Update(Func<BoardItem, BoardItem> change)
+        {
+            if (Latest() is { } current) _session.Editor.UpdateBoardItem(file.Id, change(current));
+        }
+        Heading(Ui.Author_Title);
+        var title = new TextBox { Text = item.Title, Tag = "item-title" };
+        WireNote(title, Ui.Author_Title, () => Latest()?.Title, value =>
+        {
+            if (!string.IsNullOrWhiteSpace(value)) Update(i => i with { Title = value.Trim() });
+        }, null);
+        _sheet.Children.Add(title);
+        if (!frame || item.Body.Length > 0)
+        {
+            var body = NoteBox("item-body", item.Body, Ui.Author_Body, 72);
+            WireNote(body, Ui.Author_Body, () => Latest()?.Body, value => Update(i => i with { Body = value }), null);
+            _sheet.Children.Add(body);
+        }
+        _sheet.Children.Add(TonePicker(item.Tone, tone => Update(i => i with { Tone = tone })));
+        if (!frame)
+            _sheet.Children.Add(SmallButton(Ui.Author_FitText, "item-fit", () =>
+            {
+                if (Latest() is { } found) Graph.FitBoardText(file, found);
+            }));
+        _sheet.Children.Add(SmallButton(frame ? Ui.Author_RemoveFrame : string.Format(Ui.Author_Remove, kind), "item-remove", () =>
+        {
+            _session.Editor.RemoveBoardItem(file.Id, item.Id);
+            Graph.ClearItemSelection();
+            ShowSelectedNode();
+        }));
     }
 
     private static string PinLabel(StoryFile file, NoteTarget target) =>
@@ -304,11 +440,19 @@ public partial class MainWindow
             if (child is Button { CommandParameter: NoteTarget target } button)
             {
                 button.Content = PinLabel(file, target);
+                if (target.Scope == NoteScope.Episode && button.Parent is DockPanel head)
+                {
+                    var options = head.Children.OfType<Button>().FirstOrDefault(b => b.Flyout is not null);
+                    if (options is not null) options.IsVisible = file.NotePins.Any(p => p.Target == target);
+                }
             }
-            else if (child is TextBox { IsKeyboardFocusWithin: false, Tag: string key } box &&
-                     (key == "scene-note" || key.StartsWith("episode-note:", StringComparison.Ordinal)))
+            else if (child is TextBox { Tag: string key } box && (!box.IsKeyboardFocusWithin || Graph.CommittingBoardMemo) &&
+                     (key == "scene-note" || key.StartsWith("scene-note:", StringComparison.Ordinal) ||
+                      key.StartsWith("episode-note:", StringComparison.Ordinal)))
             {
                 string? current = key == "scene-note" ? SceneNoteNow(chapter, scene) :
+                    key.StartsWith("scene-note:", StringComparison.Ordinal) ?
+                        SceneNoteNow(chapter, scene, key["scene-note:".Length..]) :
                     EpisodeMemoNow(chapter, key["episode-note:".Length..]);
                 if (box.Text != (current ?? ""))
                 {
@@ -329,15 +473,20 @@ public partial class MainWindow
         Tag = tag
     };
 
+    private Action? _commitInspectorNote;
+
     /// <summary>
     /// 메모 칸의 넣기 — 초점이 떠날 때 · Ctrl+Enter. Esc는 넣지 않은 글을 걷는다. 넣은 뒤 칸을 모델의 값(앞뒤 빈칸을 걷은 글)으로
     /// 맞추고 <paramref name="committed"/>를 부른다.
     /// </summary>
     private void WireNote(TextBox box, string what, Func<string?> now, Action<string> commit, Action? committed)
     {
+        // 되돌리기로 교체된 프로젝트에, 사라지는 칸의 LostFocus가 이전 글을 다시 쓰지 않는다.
+        var source = _session.Project;
         void Commit() => UiGuard.Run(_session, what, () =>
         {
-            commit(box.Text ?? string.Empty);
+            if (!ReferenceEquals(source, _session.Project)) return;
+            if ((box.Text ?? "") != (now() ?? "")) commit(box.Text ?? string.Empty);
             string stored = now() ?? string.Empty;
 
             if (!string.Equals(box.Text, stored, StringComparison.Ordinal))
@@ -348,7 +497,16 @@ public partial class MainWindow
             committed?.Invoke();
         });
 
-        box.LostFocus += (_, _) => Commit();
+        box.GotFocus += (_, _) =>
+        {
+            source = _session.Project;
+            _commitInspectorNote = Commit;
+        };
+        box.LostFocus += (_, _) =>
+        {
+            if (_commitInspectorNote == Commit) _commitInspectorNote = null;
+            if ((box.Text ?? "") != (now() ?? "")) Commit();
+        };
         box.AddHandler(KeyDownEvent, (_, args) =>
         {
             if (args.Key == Key.Enter && PlatformKeys.HasCommand(args.KeyModifiers))   // 맥은 ⌘Enter도

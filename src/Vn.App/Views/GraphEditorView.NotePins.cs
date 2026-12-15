@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using Vn.App.Services;
 using Vn.App.Strings;
 using Vn.Authoring.Chapters;
@@ -40,8 +39,15 @@ public partial class GraphEditorView
             }
 
             anchor = new Point(points.Min(p => p.X), points.Min(p => p.Y));
-            title = Ui.Notes_SceneNote + " · " + (ChapterSceneNotes.NameOf(chapter.SceneNotes, sceneId) ?? sceneId);
-            body = ChapterSceneNotes.TextOf(chapter.SceneNotes, sceneId) ?? "";
+            title = Ui.Notes_SceneNote;
+            if (chapter.SceneNotes.FirstOrDefault(n => n.SceneId == sceneId) is { Additional.Length: > 0 } note)
+            {
+                int number = target.MemoId is null ? 1 : 2 + note.Additional.ToList().FindIndex(m => m.Id == target.MemoId);
+                title += " " + number;
+            }
+
+            title += " · " + (ChapterSceneNotes.NameOf(chapter.SceneNotes, sceneId) ?? sceneId);
+            body = ChapterSceneNotes.MemoText(chapter.SceneNotes, sceneId, target.MemoId) ?? "";
         }
         else
         {
@@ -58,7 +64,8 @@ public partial class GraphEditorView
             body = episode.Memo ?? "";
         }
 
-        var item = new BoardItem($"pin:{file.Id}:{target.Scope}:{target.Id}", BoardItemKind.Note, title, body,
+        string key = $"pin:{file.Id}:{target.Scope}:{target.Id}" + (target.MemoId is null ? "" : ":" + target.MemoId);
+        var item = new BoardItem(key, BoardItemKind.Note, title, body,
             pin.Tone, Math.Clamp(anchor.X + pin.OffsetX, 0, BoardSize.Maximum - pin.Width),
             Math.Clamp(anchor.Y + pin.OffsetY, 0, BoardSize.Maximum - pin.Height), pin.Width, pin.Height, []);
         return new PinView(pin, sceneId, episodeId, anchor, item);
@@ -199,63 +206,60 @@ public partial class GraphEditorView
         return pin with { OffsetX = right.X - origin.X };
     }
 
-    private void EditPin(StoryFile file, NotePin pin)
+    private StoryFile? PrepareScene(string chapterId, string sceneId)
     {
-        // 떠난 칸의 LostFocus가 넣은 글까지 읽고 창을 연다.
-        Dispatcher.UIThread.Post(() => _ = UiGuard.RunAsync(_session, Ui.Author_Edit, async () =>
-        {
-            if (_session is null || TopLevel.GetTopLevel(this) is not Window owner ||
-                _session.Project.FindFile(file.Id) != file || !file.NotePins.Contains(pin) ||
-                ResolvePin(file, pin) is not { } view)
-            {
-                return;
-            }
-
-            var dialog = new BoardItemWindow(view.Item, first: false, linked: true, boardFont: FontFamily);
-            if (await dialog.ShowDialog<BoardItem?>(owner) is not { } updated ||
-                _session.Project.FindFile(file.Id) != file || !file.NotePins.Contains(pin))
-            {
-                return;
-            }
-
-            _session.Editor.Batch(() =>
-            {
-                if (updated.Body != view.Item.Body)
-                {
-                    if (view.EpisodeId is { } id)
-                    {
-                        _session.Editor.UpdateEpisodeMemo(file.Name, id, updated.Body);
-                    }
-                    else
-                    {
-                        _session.Editor.SetSceneNote(file.Name, view.SceneId, updated.Body);
-                    }
-                }
-
-                if (updated.Tone != pin.Tone || updated.Height != pin.Height)
-                {
-                    _session.Editor.SetNotePin(file.Id, pin with { Tone = updated.Tone, Height = updated.Height });
-                }
-            });
-            WarnIfCoveringCards(view.Item, updated);
-        }), DispatcherPriority.Input);
+        if (_session is null) return null;
+        ReleaseWritingFocus();
+        AreaPicked?.Invoke(new HierarchyPick(HierarchyKind.Scene, chapterId, SceneId: sceneId));
+        if (EpisodeNaming.BoardOf(_session.Project, chapterId) is not { } file) return null;
+        _hideBoardItems = false;
+        _session.SetFileExpanded(file.Id, true);
+        _session.SetSceneCollapsed(file.Id, sceneId, false);
+        return file;
     }
 
-    private void ShowPinMenu(StoryFile file, PinView view)
+    internal void AddSceneMemo(string chapterId, string sceneId, bool additional = false)
     {
-        var commands = new List<MenuItem>
+        if (PrepareScene(chapterId, sceneId) is not { } file || _session is null) return;
+        var target = new NoteTarget(NoteScope.Scene, sceneId);
+        var note = _session.Editor.FindChapter(chapterId)?.SceneNotes.Find(n => n.SceneId == sceneId);
+        _session.Editor.Batch(() =>
         {
-            ItemCommand(Ui.Author_Edit, () => EditPin(file, view.Pin)),
-            ItemCommand(Ui.Author_FitText, () => FitBoardText(file, view.Item, view.Pin))
-        };
-        if (PlacementMenu() is { } placement)
-        {
-            commands.Add(placement);
-        }
+            if (additional || !string.IsNullOrWhiteSpace(note?.Text) || note?.Additional.Length > 0 ||
+                file.NotePins.Any(pin => pin.Target == target))
+            {
+                target = _session.Editor.AddSceneMemo(chapterId, sceneId);
+            }
 
-        commands.Add(ItemCommand(Ui.Main_FitToScreen, () => FitRect(ItemBounds(view.Item).Inflate(52))));
-        commands.Add(ItemCommand(Ui.Pin_Fold, () => ToggleNotePin(file, view.Pin.Target)));
-        commands.Add(ItemCommand(Ui.Pin_Reset, () => _session!.Editor.RemoveNotePin(file.Id, view.Pin.Target)));
-        OpenBoardMenu([.. commands]);
+            ToggleNotePin(file, target);
+        });
+    }
+
+    internal void AddSceneGroup(string chapterId, string sceneId)
+    {
+        if (PrepareScene(chapterId, sceneId) is not { } file || _session is null) return;
+        var size = new NotePin(new NoteTarget(NoteScope.Scene, sceneId), 0, 0, 460, 256, BoardTone.Blue);
+        if (ResolvePin(file, size) is not { } origin ||
+            ResolvePin(file, PlacePin(file, origin)) is not { Item: var box }) return;
+
+        int number = 1;
+        string name;
+        do
+        {
+            name = string.Format(Ui.Notes_NewGroup, number++);
+        }
+        while (file.BoardItems.Any(item => item.SceneId == sceneId && item.Title == name));
+
+        var group = _session.Editor.AddBoardItem(file.Id, BoardItemKind.Frame, name, "", box.Tone,
+            box.X, box.Y, box.Width, box.Height, sceneId: sceneId);
+        PickItem(file, group, null);
+        var view = new Rect(GraphScroll.Offset.X / _zoom, GraphScroll.Offset.Y / _zoom,
+            GraphScroll.Viewport.Width / _zoom, GraphScroll.Viewport.Height / _zoom);
+        if (!view.Contains(ItemBounds(group))) CenterOn(ItemBounds(group).Center);
+    }
+
+    internal void FitPin(StoryFile file, NotePin pin)
+    {
+        if (ResolvePin(file, pin) is { } view) FitBoardText(file, view.Item, pin);
     }
 }

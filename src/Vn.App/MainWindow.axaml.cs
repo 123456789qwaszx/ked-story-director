@@ -49,6 +49,9 @@ public partial class MainWindow : Window
     internal SettingsWindow OpenSettings()
     {
         var settings = new SettingsWindow(_session);
+        settings.HideBoardItemsCheck.IsChecked = Graph.HideBoardItems;
+        settings.HideBoardItemsCheck.IsCheckedChanged += (_, _) =>
+            Graph.HideBoardItems = settings.HideBoardItemsCheck.IsChecked == true;
 
         // 처음 세로가 이 창이 선 화면을 넘지 않게(UX1) — 화면을 모르면(헤드리스) 내용에 맞춘 그대로다.
         if (Screens.ScreenFromWindow(this) is { } screen)
@@ -819,6 +822,7 @@ public partial class MainWindow : Window
             Graph.HierarchyView.CommitOpenRename();
             ChapterGraph.HierarchyView.CommitOpenRename();
             DialogueEditor.CommitPendingName();
+            _commitInspectorNote?.Invoke();
             Graph.FlushWriting();
 
             if (_session.ProjectPath is null)
@@ -871,6 +875,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _commitInspectorNote?.Invoke();
         Graph.FlushWriting();
 
         if (_session.IsDirty)
@@ -901,6 +906,7 @@ public partial class MainWindow : Window
 
     private void OnOutsideOverwriteClick(object? sender, RoutedEventArgs e) => UiGuard.Run(_session, Ui.Main_Overwrite, () =>
     {
+        _commitInspectorNote?.Invoke();
         Graph.FlushWriting();
         _session.Save(overwriteOutsideChanges: true);
         OutsideChangeBar.IsVisible = false;
@@ -948,7 +954,7 @@ public partial class MainWindow : Window
     private void ShowSelectedNode()
     {
         StoryNode? node = _session.SelectedNode;
-        bool summary = (_directorSummary is not null || _directorLine is not null) && node is null;
+        bool summary = (_directorSummary is not null || _directorLine is not null || Graph.PickedStandalone() is not null) && node is null;
 
         DialogueEditor.IsVisible = !summary && node is DialogueNode;
         EmptyText.IsVisible = !summary && node is null;

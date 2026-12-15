@@ -124,41 +124,32 @@ public partial class GraphEditorView : UserControl
     /// <summary>장면 이름표의 Tag 머리 — 뒤에 장면ID가 붙는다. 누르면 그 장면을 접는다.</summary>
     internal const string SceneLabelTag = "scene-label:";
 
-    /// <summary>판의 장면 이름표 우클릭 — 「자동」과 다섯 색. 고르면 넣고(되돌리기 한 칸) 판이 다시 선다.</summary>
-    private void OpenSceneColorMenu(Control anchor, string chapterId, string sceneId, string name, int color, int? chosen)
-    {
-        var menu = new ContextMenu
-        {
-            ItemsSource = SceneColorMenu.Items(
-                color,
-                chosen,
-                picked => UiGuard.Run(_session, Ui.SceneColor_Menu, () =>
-                {
-                    if (_session is { } session)
-                    {
-                        SceneColorMenu.Apply(session, [(chapterId, sceneId, name)], picked);
-                    }
-                }),
-                // 「직접 고르기 (RGB)…」 — 색 차림을 이름표 자리에 연다(2026-11-27). 직접 고르기는 그 장면의 지금 색에서 시작한다.
-                () =>
-                {
-                    if (_session is { } session)
-                    {
-                        SceneColorMenu.ShowChooser(
-                            anchor,
-                            session,
-                            () => SceneColorMenu.ColorNow(session, chapterId, sceneId),
-                            picked => UiGuard.Run(session, Ui.SceneColor_Menu, () => SceneColorMenu.Apply(session, [(chapterId, sceneId, name)], picked)));
-                    }
-                })
-        };
+    internal ContextMenu? SceneMenu { get; private set; }
 
-        SceneColorMenuShown = menu;
+    private void OpenSceneMenu(Control anchor, string chapterId, string sceneId)
+    {
+        SceneMenu?.Close();
+        BoardMenu?.Close();
+        var menu = new ContextMenu();
+        MenuItem Add(string label, Action create)
+        {
+            var command = new MenuItem { Header = label };
+            command.Click += (_, _) =>
+            {
+                menu.Close();
+                UiGuard.Run(_session, label, create);
+            };
+            return command;
+        }
+
+        menu.ItemsSource = new[]
+        {
+            Add(Ui.Notes_AddSceneMemo, () => AddSceneMemo(chapterId, sceneId)),
+            Add(Ui.Author_AddFrame, () => AddSceneGroup(chapterId, sceneId))
+        };
+        SceneMenu = menu;
         menu.Open(anchor);
     }
-
-    /// <summary>마지막으로 연 장면 이름표의 색 메뉴 — 화면 시험이 찾는다.</summary>
-    internal ContextMenu? SceneColorMenuShown { get; private set; }
 
     /// <summary>장면 이름표 앞 장면 색 점의 Tag — 시험이 찾는다.</summary>
     internal const string SceneDotTag = "scene-dot";
@@ -1069,7 +1060,6 @@ public partial class GraphEditorView : UserControl
         if (_cardsGeneration != _session.ProjectGeneration)
         {
             _hideBoardItems = false;
-            _snapToGrid = false;
             _pickedItems.Clear();
             _multiSelected.Clear();
         }
@@ -1229,7 +1219,7 @@ public partial class GraphEditorView : UserControl
 
             if (!_hideBoardItems && _session.Project.FindFile(group.Key) is { } owner)
             {
-                foreach (BoardItem item in owner.BoardItems.Concat(VisiblePins(owner).Select(p => p.Item)))
+                foreach (BoardItem item in VisibleBoardItems(owner).Concat(VisiblePins(owner).Select(p => p.Item)))
                 {
                     bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
                 }
@@ -1417,7 +1407,7 @@ public partial class GraphEditorView : UserControl
                 {
                     Border folded = SceneLabel(
                         fileId, chapter.ChapterId, scene, [], ChapterSceneNotes.HasMemo(chapter.SceneNotes, scene),
-                        SceneColors.ColorOf(colors, scene.SceneId), ChapterSceneNotes.ColorOf(chapter.SceneNotes, scene.SceneId), proxy);
+                        SceneColors.ColorOf(colors, scene.SceneId), proxy);
                     AddFrameLabel(new FrameLabel(folded, chapter: false, ProxyRect(proxy).Inflate(SceneFramePad), 10 + (6 * Skin.FrameLabelGrow))
                     {
                         Container = chapterArea
@@ -1436,7 +1426,7 @@ public partial class GraphEditorView : UserControl
 
             Border label = SceneLabel(
                 fileId, chapter.ChapterId, scene, members, ChapterSceneNotes.HasMemo(chapter.SceneNotes, scene),
-                color, ChapterSceneNotes.ColorOf(chapter.SceneNotes, scene.SceneId));
+                color);
             AddFrameLabel(new FrameLabel(label, chapter: false, area, 10 + (6 * Skin.FrameLabelGrow))
             {
                 Container = chapterArea
@@ -1493,13 +1483,12 @@ public partial class GraphEditorView : UserControl
     /// <param name="members">그 장면에 서 있는 카드(에피소드와 집이 그 장면인 분기 카드) — 테두리를 잰 그 카드들이다.</param>
     /// <returns>이름표 — 자리는 화면 겹에서 <see cref="PlaceFrameLabels"/>가 정한다(늘 장면의 왼위 · 이름 그대로).</returns>
     /// <param name="color">그 장면의 색 칸(1 ~ 5) — 이름 앞 점의 색.</param>
-    /// <param name="chosen">작가가 고른 칸 — null이면 자동(우클릭 「장면 색」의 ✓).</param>
     /// <param name="folded">
     /// 접은 장면이면 그 상자 — 접어도 이름표는 펼쳤을 때와 같다(2026-11-27 소유자 — 「당신이 권하는 방향대로」 · ⛔ 그 전에는 상자 머리의 작은 글뿐이라 접으면 크고
     /// 또렷하던 이름이 사라졌다). 끝의 표만 「›」(접힘)이고, 한 번 누르면 그 장면을 골라 그대로 끌면 상자째 옮기고, 두 번 누르면 편다.
     /// </param>
     private Border SceneLabel(
-        string fileId, string chapterId, ChapterScene scene, IReadOnlyList<string> members, bool hasMemo, int color, int? chosen,
+        string fileId, string chapterId, ChapterScene scene, IReadOnlyList<string> members, bool hasMemo, int color,
         FileProxyVisual? folded = null)
     {
         Color mark = Skin.SceneMarkOf(color);
@@ -1552,13 +1541,12 @@ public partial class GraphEditorView : UserControl
 
         string sceneId = scene.SceneId;
 
-        // 우클릭 = 장면 색(자동 · 다섯 색 — 하이어아키의 「장면 색」과 같은 항목 · 2026-11-27 소유자 — 「권고대로」). 왼쪽 누름은 고르기 · 끌기, 두 번은 접기.
         void Pressed(object? sender, PointerPressedEventArgs args)
         {
             if (args.GetCurrentPoint(label).Properties.IsRightButtonPressed)
             {
                 args.Handled = true;
-                OpenSceneColorMenu(label, chapterId, sceneId, scene.DisplayName, color, chosen);
+                OpenSceneMenu(label, chapterId, sceneId);
                 return;
             }
 
@@ -3616,7 +3604,7 @@ public partial class GraphEditorView : UserControl
         }
 
         foreach (BoardItem item in _session.Project.Files.SelectMany(file =>
-            file.BoardItems.Concat(VisiblePins(file).Select(pin => pin.Item))))
+            VisibleBoardItems(file).Concat(VisiblePins(file).Select(pin => pin.Item))))
         {
             width = Math.Max(width, item.X + item.Width);
             height = Math.Max(height, item.Y + item.Height);
@@ -3745,6 +3733,8 @@ public partial class GraphEditorView : UserControl
 
         _groupPressedNodeId = null;
         _draggingCard = null;
+        var followers = _followers;
+        _followers = null;
         _draggingGroup = false;
         _draggingProxyFileId = null;
         _draggingProxySceneId = null;
@@ -3764,7 +3754,15 @@ public partial class GraphEditorView : UserControl
 
         try
         {
-            _session?.Editor.MoveNodes(positions);
+            if (followers is null)
+            {
+                _session?.Editor.MoveNodes(positions);
+            }
+            else
+            {
+                _session?.Editor.MoveArea(positions, followers.FileId, followers.Items.Select(i => i.Id).ToArray(),
+                    followers.Delta.X, followers.Delta.Y);
+            }
         }
         finally
         {
@@ -4597,6 +4595,7 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void CancelDrag()
     {
+        _followers = null;
         _groupPressedNodeId = null;
         _pendingBasePin = null;
         _draggingCard = null;
@@ -5641,6 +5640,7 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     internal void FlushWriting()
     {
+        FinishInlineEdit(true);
         _noticedBox = null;
 
         // 열린 카드 제목 칸 · 인스펙터 이름 칸도 넣는다 — Ctrl+S는 칸의 초점을 빼앗지 않아 그대로면 고친 이름이 저장에서 빠진다(2026-12-04 소유자).
@@ -5839,6 +5839,8 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void ReleaseWritingFocus()
     {
+        BeforeBoardEdit?.Invoke();
+        FinishInlineEdit(true);
         if (CaptureWritingFocus() is not null)
         {
             WritingFocusSink.Focus();
@@ -6171,6 +6173,7 @@ public partial class GraphEditorView : UserControl
             return;
         }
 
+        FollowArea(fileId, sceneId);
         _draggingProxyFileId = fileId;
         _draggingProxySceneId = sceneId;
         _proxyDragStart = args.GetPosition(GraphCanvas);
@@ -7746,7 +7749,7 @@ public partial class GraphEditorView : UserControl
 
         if (_session?.Project.FindFile(fileId) is { } file)
         {
-            foreach (BoardItem item in file.BoardItems.Concat(VisiblePins(file).Select(p => p.Item))
+            foreach (BoardItem item in VisibleBoardItems(file).Concat(VisiblePins(file).Select(p => p.Item))
                          .Where(item => _itemVisuals.ContainsKey(item.Id)))
             {
                 bounds = bounds is { } current ? current.Union(ItemBounds(item)) : ItemBounds(item);
@@ -7823,7 +7826,7 @@ public partial class GraphEditorView : UserControl
                     Rect focus = shown.Area;
                     if (_session.Project.FindFile(shown.FileId) is { } sceneBoard)
                     {
-                        focus = IncludeSceneGroups(focus, sceneBoard, shown.Cards);
+                        focus = IncludeSceneGroups(focus, sceneBoard, sceneId);
                         foreach (var view in VisiblePins(sceneBoard).Where(view => view.SceneId == sceneId))
                         {
                             focus = focus.Union(ItemBounds(view.Item));
@@ -8314,6 +8317,7 @@ public partial class GraphEditorView : UserControl
     /// <summary>무리(<see cref="_multiSelected"/>)를 함께 끌기 시작한다 — 움직임은 판이 받고(<see cref="OnCanvasPointerMoved"/>) 놓을 때 한 번 적는다.</summary>
     private void BeginGroupDrag(Point at)
     {
+        _followers = null;
         _draggingGroup = true;
         _groupDragStart = at;
         _groupStartPositions.Clear();
@@ -8447,6 +8451,11 @@ public partial class GraphEditorView : UserControl
         _multiSelected.UnionWith(members);
         _groupPressedNodeId = null;
         BeginGroupDrag(args.GetPosition(GraphCanvas));
+        if (_session is not null && pick.ChapterId is { } chapterId &&
+            EpisodeNaming.BoardOf(_session.Project, chapterId) is { } owner)
+        {
+            FollowArea(owner.Id, pick.SceneId);
+        }
         args.Pointer.Capture(GraphCanvas);   // 이름표는 판 밖의 화면 겹에 있다 — 끄는 움직임 · 놓음은 판이 받는다
     }
 
@@ -8493,7 +8502,9 @@ public partial class GraphEditorView : UserControl
         if (args.GetCurrentPoint(GraphCanvas).Properties.IsRightButtonPressed)
         {
             args.Handled = true;
-            ShowBoardMenu(args.GetPosition(GraphCanvas));
+            Point at = args.GetPosition(GraphCanvas);
+            if (!ShownItems().Any(p => p.Item?.Kind == BoardItemKind.Frame && p.Bounds.Contains(at)))
+                ShowBoardMenu(at);
             return;
         }
 
@@ -8531,7 +8542,7 @@ public partial class GraphEditorView : UserControl
 
     /// <summary>
     /// <b>판의 빈 곳 우클릭</b>(2026-11-18 소유자 — 「챕터 바깥 빈 공간에서 우클릭 하면 챕터 추가. 챕터 내에서 우클릭 하면 장면 추가, 장면 내에서
-    /// 우클릭 하면 에피소드 추가」) — 그 자리에 맞는 서사 명령 하나를 맨 앞에 둔다. 작가 도구는 별도 하위 메뉴다. 자리는 좌클릭이 고르는 자리와 같은 테두리로 잰다(<see cref="SceneAt"/> ·
+    /// 우클릭 하면 에피소드 추가」) — 그 자리에 맞는 서사 명령 하나를 맨 앞에 둔다. 자리는 좌클릭이 고르는 자리와 같은 테두리로 잰다(<see cref="SceneAt"/> ·
     /// <see cref="ChapterAt"/>). 에피소드 · 장면은 누른 자리에 카드가 선다.
     /// </summary>
     private void ShowBoardMenu(Point at)
@@ -8549,7 +8560,7 @@ public partial class GraphEditorView : UserControl
             UiGuard.Run(_session, header, act);
         };
 
-        OpenBoardMenu(AuthorTools(at) is { } tools ? [item, tools] : [item]);
+        OpenBoardMenu(PlacementMenu() is { } placement ? [item, placement] : [item]);
     }
 
     /// <summary>
@@ -9156,13 +9167,13 @@ public partial class GraphEditorView : UserControl
         if (_draggingGroup)
         {
             Vector delta = position - _groupDragStart;
-            if (_snapToGrid && _groupStartPositions.Count > 0)
+            if (BoardPlacement.GridSnap && _groupStartPositions.Count > 0)
             {
                 delta = GridMove(new Point(_groupStartPositions.Values.Min(p => p.X),
                     _groupStartPositions.Values.Min(p => p.Y)), delta);
             }
 
-            Vector move = ClampDragMove(_groupStartPositions.Values, delta.X, delta.Y);
+            Vector move = PreviewFollowers(ClampDragMove(_groupStartPositions.Values, delta.X, delta.Y));
 
             foreach ((string nodeId, Point start) in _groupStartPositions)
             {
@@ -9175,7 +9186,8 @@ public partial class GraphEditorView : UserControl
 
         if (_draggingProxyFileId is not null)
         {
-            Vector move = ClampDragMove(_proxyStartPositions.Values, position.X - _proxyDragStart.X, position.Y - _proxyDragStart.Y);
+            Vector delta = GridMove(new Point(_proxyPositionStart.X, _proxyPositionStart.Y), position - _proxyDragStart);
+            Vector move = PreviewFollowers(ClampDragMove(_proxyStartPositions.Values, delta.X, delta.Y));
 
             foreach ((string nodeId, Point start) in _proxyStartPositions)
             {

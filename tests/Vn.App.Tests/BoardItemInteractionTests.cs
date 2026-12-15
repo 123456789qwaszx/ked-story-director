@@ -31,69 +31,77 @@ public sealed class BoardItemInteractionTests : IDisposable
             session.SelectFile(file.Id);
             session.SetFileExpanded(file.Id, true);
             var ids = session.Project.EnumerateNodes().Select(n => n.Id).ToArray();
-            long revision = session.Editor.Revision;
-            void Tools(string label)
-            {
-                RightClick(window, canvas, new Point(3200, 3200));
-                var tools = Items(graph).Single(i => i.Tag as string == "author-tools");
-                Invoke(tools.Items.OfType<MenuItem>().Single(i => (string?)i.Header == label));
-            }
-
-            Tools(Ui.Author_AddHeading);
-            Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>()).Close();
+            RightClick(window, canvas, new Point(3200, 3200));
+            Assert.Single(Items(graph));
+            graph.BoardMenu!.Close();
+            var item = session.Editor.AddBoardItem(file.Id, BoardItemKind.Note, "복선", "첫 대사", BoardTone.Green,
+                3100, 3100, 280, 140);
             Settle();
-            Assert.Equal(revision, session.Editor.Revision);
-
-            session.Select(file.Nodes[0].Id);
-            graph.ZoomTo(0.11);
+            Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == item.Id);
+            Border Face() => (Border)Visual().Children[0];
+            RightClick(window, Face(), new Point(15, 10));
+            Assert.False(graph.BoardMenu.IsOpen);
+            LeftClick(window, Face(), new Point(15, 62));
+            var box = Assert.Single(Visual().Children.OfType<TextBox>());
+            box.Text = "마지막 날에 회수";
+            graph.FlushWriting();
             Settle();
-            Tools(Ui.Author_AddNote);
-            var dialog = Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
-            Assert.False(dialog.ApplyButton.IsEnabled);
-            dialog.TitleBox.Text = "복선";
-            dialog.BodyBox.Text = "첫 대사에 등장\n마지막 날에 회수";
-            dialog.ToneBox.SelectedIndex = 1;
-            Settle();
-            dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Settle();
-            BoardItem item = Assert.Single(file.BoardItems);
-            Assert.Equal(BoardTone.Green, item.Tone);
-            Assert.Equal(1, graph.Zoom, 2);
+            Assert.Equal("마지막 날에 회수", Assert.Single(file.BoardItems).Body);
             Assert.Null(session.SelectedNodeId);
             Assert.False(graph.DeleteSelectedCard());
-            Assert.Equal(revision + 1, session.Editor.Revision);
-            Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == item.Id);
-            Border Face() => Visual().Children.OfType<Border>().First();
-            RightClick(window, Face(), new Point(15, 10));
-            Invoke(Items(graph).First());
-            dialog = Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
-            Assert.Contains("마지막 날", dialog.BodyBox.Text);
-            dialog.TitleBox.Text = "회수";
+            var settings = window.OpenSettings();
+            settings.HideBoardItemsCheck.IsChecked = true;
             Settle();
-            dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Settle();
-            Assert.Equal("회수", file.BoardItems[0].Title);
-            graph.ZoomTo(0.60);
-            Settle();
-            RightClick(window, Face(), new Point(15, 10));
-            Invoke(Items(graph).Single(c => c.Header as string == Ui.Main_FitToScreen));
-            Assert.Equal(1, graph.Zoom, 2);
-
-            Tools(Ui.Author_Hide);
             Assert.DoesNotContain(canvas.Children, c => c.Tag as string == item.Id);
-            Tools(Ui.Author_Show);
-            Assert.Equal(revision + 2, session.Editor.Revision);
+            settings.HideBoardItemsCheck.IsChecked = false;
+            settings.Close();
+            Settle();
             session.SetFileExpanded(file.Id, false);
             Settle();
             Assert.DoesNotContain(canvas.Children, c => c.Tag as string == item.Id);
             session.SetFileExpanded(file.Id, true);
             Settle();
-            RightClick(window, Face(), new Point(15, 10));
-            Invoke(Items(graph).Last());
+            LeftClick(window, Face(), new Point(15, 62));
+            KeyPress(Assert.Single(Visual().Children.OfType<TextBox>()), Key.Escape);
+            InspectorButton(graph, "item-remove");
             Assert.Empty(file.BoardItems);
             session.Editor.Undo();
-            Assert.Equal("회수", Assert.Single(session.Project.Files[0].BoardItems).Title);
+            Assert.Equal("마지막 날에 회수", Assert.Single(session.Project.Files[0].BoardItems).Body);
             Assert.Equal(ids, session.Project.EnumerateNodes().Select(n => n.Id).ToArray());
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public void GroupTitleIsEditedInPlaceAndItsRightClickDoesNothing() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
+        try
+        {
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
+            graph.AddSceneGroup("ch01", "opening");
+            Settle();
+            Assert.Empty(window.OwnedWindows);
+            var file = session.Project.Files[0];
+            var group = Assert.Single(file.BoardItems);
+            Grid Visual() => canvas.Children.OfType<Grid>().Single(g => Equals(g.Tag, group.Id));
+            var header = (Border)Visual().Children[1];
+            RightClick(window, header, new Point(14, 10));
+            RightClick(window, canvas, new Point(group.X + 140, group.Y + 80));
+            Assert.Null(graph.BoardMenu);
+            LeftClick(window, header, new Point(14, 10), 2);
+            var box = Assert.Single(Visual().Children.OfType<TextBox>());
+            box.Text = "복선 정리";
+            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, Source = box });
+            Settle();
+            Assert.Equal("복선 정리", file.BoardItems[0].Title);
+            Assert.Empty(file.BoardItems[0].Members);
+            Assert.Equal("opening", file.BoardItems[0].SceneId);
+            Assert.Empty(window.OwnedWindows);
         }
         finally
         {
@@ -120,6 +128,7 @@ public sealed class BoardItemInteractionTests : IDisposable
                 3000, 3000, 560, 420);
             var heading = editor.AddBoardItem(file.Id, BoardItemKind.Heading, "프롤로그", "", BoardTone.Blue,
                 3370, 3160, 170, 90);
+            editor.UpdateBoardItem(file.Id, group with { Members = [card.Id, heading.Id] });
             Settle();
             graph.ZoomTo(0.75);
             Settle();
@@ -128,7 +137,7 @@ public sealed class BoardItemInteractionTests : IDisposable
             Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == group.Id);
             Border Face() => (Border)Visual().Children[1];
             RightClick(window, Face(), new Point(10, 10));
-            Invoke(Items(graph)[1]);
+            Assert.Null(graph.BoardMenu);
             Assert.Equal(2, file.BoardItems[0].Members.Length);
             Assert.Contains(heading.Id, file.BoardItems[0].Members);
             Assert.Contains(card.Id, file.BoardItems[0].Members);
@@ -156,7 +165,8 @@ public sealed class BoardItemInteractionTests : IDisposable
             Assert.Equal(460, file.BoardItems[0].Height, 1);
             Assert.Equal(3200, card.Layout.X, 1);
             RightClick(window, Face(), new Point(10, 10));
-            Invoke(Items(graph).Last());
+            Assert.Null(graph.BoardMenu);
+            InspectorButton(graph, "item-remove");
             Assert.Equal(heading.Id, Assert.Single(file.BoardItems).Id);
             Assert.NotNull(session.Project.FindNode(card.Id));
             editor.Undo();
@@ -198,42 +208,38 @@ public sealed class BoardItemInteractionTests : IDisposable
             Settle();
             Grid Visual() => canvas.Children.OfType<Grid>().Single(v => v.Tag as string == $"pin:{file.Id}:{scope}:{target.Id}");
             Border Face() => (Border)Visual().Children[0];
-            BoardItemWindow Edit()
+            TextBox Edit()
             {
                 RightClick(window, Face(), new Point(15, 10));
-                Invoke(Items(graph).First());
-                return Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
+                RightClick(window, Face(), new Point(15, 65));
+                Assert.Null(graph.BoardMenu);
+                LeftClick(window, Face(), new Point(15, 65));
+                Assert.Empty(window.OwnedWindows);
+                return Assert.Single(Visual().Children.OfType<TextBox>());
             }
 
-            var dialog = Edit();
-            Assert.True(dialog.TitleBox.IsReadOnly);
-            dialog.BodyBox.Text = "창밖으로 시선을 돌린다";
-            dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Settle();
+            var edit = Edit();
+            edit.Text = "창밖으로 시선을 돌린다";
+            KeyPress(edit, Key.Enter);
             Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
             Assert.False(graph.DeleteSelectedCard());
             long revision = editor.Revision;
-            dialog = Edit();
-            Assert.Equal(Box().Text, dialog.BodyBox.Text);
-            dialog.BodyBox.Text = "취소";
-            dialog.Close();
-            Settle();
+            edit = Edit();
+            Assert.Equal(Box().Text, edit.Text);
+            edit.Text = "취소";
+            KeyPress(edit, Key.Escape);
             Assert.Equal(revision, editor.Revision);
-            dialog = Edit();
-            dialog.ToneBox.SelectedIndex = (int)BoardTone.Amber;
-            dialog.BodyBox.Text = "한 걸음 물러선다";
-            dialog.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            edit = Edit();
+            edit.Text = "한 걸음 물러선다";
+            Box().Focus();
             Settle();
             Assert.Equal(revision + 1, editor.Revision);
             Assert.Equal("한 걸음 물러선다", Box().Text);
-            Assert.Equal(BoardTone.Amber, Assert.Single(file.NotePins).Tone);
             editor.Undo();
             Settle();
             Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
-            Assert.NotEqual(BoardTone.Amber, session.Project.Files[0].NotePins[0].Tone);
-            RightClick(window, Face(), new Point(15, 10));
-            Invoke(Items(graph).Single(command => command.Header as string == Ui.Pin_Reset));
-            Assert.Empty(session.Project.Files[0].NotePins);
+            InspectorButton(graph, $"note-pin:{scope}:{target.Id}");
+            Assert.False(Assert.Single(session.Project.Files[0].NotePins).Visible);
             Assert.Equal("창밖으로 시선을 돌린다", Box().Text);
         }
         finally
@@ -312,8 +318,8 @@ public sealed class BoardItemInteractionTests : IDisposable
             Grid Visual() => canvas.Children.OfType<Grid>().Single(c => c.Tag as string == note.Id);
             void Fit()
             {
-                RightClick(window, (Border)Visual().Children[0], new Point(12, 10));
-                Invoke(Items(graph).Single(i => i.Header as string == Ui.Author_FitText));
+                graph.FitBoardText(file, file.BoardItems.Single());
+                Settle();
             }
 
             long revision = editor.Revision;
@@ -336,7 +342,7 @@ public sealed class BoardItemInteractionTests : IDisposable
             Assert.Equal(fitted.Height, Visual().Height);
             var wide = BoardItemText.Fit(note with { Width = 520 }, graph.FontFamily, false);
             Assert.True(wide.Height < fitted.Height);
-            Assert.Equal(BoardItem.MinHeight, BoardItemText.Fit(note with { Body = "" }, graph.FontFamily, false).Height);
+            Assert.True(BoardItemText.Fit(note with { Body = "" }, graph.FontFamily, false).Height < wide.Height);
         }
         finally
         {
@@ -345,45 +351,40 @@ public sealed class BoardItemInteractionTests : IDisposable
     });
 
     [Fact]
-    public void ResizeDialogAndApplyNoteTextAndHeightTogetherWithCommandEnter() => HeadlessUi.Run(() =>
+    public void AdditionalMemoMovesToExistingDirectionThroughInspectorAndUndoRestoresBoth() => HeadlessUi.Run(() =>
     {
         var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
         try
         {
             var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var editor = session.Editor;
+            editor.UpdateEpisodeMemo("ch01", "root", "기존 지시");
+            graph.AddSceneMemo("ch01", "opening");
+            Settle();
+            InspectorButton(graph, "scene-memo-add");
             var file = session.Project.Files[0];
-            var canvas = graph.FindControl<Canvas>("GraphCanvas")!;
-            var target = new NoteTarget(NoteScope.Scene, "opening");
-            session.Editor.SetNotePin(file.Id, new NotePin(target, 200, 200, 255, 80, BoardTone.Green));
+            Assert.Equal(2, file.NotePins.Count);
+            var target = file.NotePins[1].Target;
+            Assert.NotNull(target.MemoId);
+            var side = graph.ShownSideHost;
+            var note = side.GetLogicalDescendants().OfType<TextBox>().Single(b => Equals(b.Tag, "scene-note:" + target.MemoId));
+            note.Text = "두 번째 메모";
+            KeyPress(note, Key.Enter);
+            var options = side.GetLogicalDescendants().OfType<Button>().Single(b =>
+                Equals(b.Tag, "note-options:Scene:opening:" + target.MemoId));
+            var menu = Assert.IsType<Flyout>(options.Flyout);
+            menu.ShowAt(options);
             Settle();
-            var visual = canvas.Children.OfType<Grid>().Single(v => v.Tag as string == $"pin:{file.Id}:Scene:opening");
-            RightClick(window, (Border)visual.Children[0], new Point(10, 10));
-            Invoke(Items(graph).First());
-            var dialog = Assert.Single(window.OwnedWindows.OfType<BoardItemWindow>());
-            Assert.True(dialog.CanResize);
-            Assert.False(dialog.FitBox.IsChecked);
-            double h = dialog.BodyBox.Bounds.Height;
-            dialog.Height += 110;
-            dialog.BodyBox.Text = "조명\n\n첫 대사에 맞춰\n천천히 밝아진다.";
-            dialog.FitBox.IsChecked = true;
+            var controls = Assert.IsType<StackPanel>(menu.Content);
+            var picker = controls.Children.OfType<ComboBox>().Single();
+            picker.SelectedItem = picker.Items.OfType<ComboBoxItem>().Single(i => Equals(i.Tag, "root"));
             Settle();
-            Assert.True(dialog.BodyBox.Bounds.Height > h);
-            Assert.Contains("4", dialog.Count.Text);
-            long revision = session.Editor.Revision;
-            dialog.BodyBox.RaiseEvent(new KeyEventArgs
-            {
-                RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter,
-                KeyModifiers = KeyModifiers.Control, Source = dialog.BodyBox
-            });
+            Assert.Equal("기존 지시\n두 번째 메모", editor.FindChapter("ch01")!.Episodes.Single(e => e.EpisodeId == "root").Memo);
+            Assert.Contains(file.NotePins, p => p.Target.Scope == NoteScope.Episode);
+            Assert.DoesNotContain(file.NotePins, p => p.Target == target);
+            editor.Undo();
             Settle();
-            Assert.Empty(window.OwnedWindows);
-            Assert.Equal(revision + 1, session.Editor.Revision);
-            Assert.True(file.NotePins[0].Height >= 140);
-            Assert.Contains("첫 대사에 맞춰", session.Project.Chapters[0].SceneNotes.Single().Text);
-            session.Editor.Undo();
-            Settle();
-            Assert.Equal(80, session.Project.Files[0].NotePins[0].Height);
-            Assert.Empty(session.Project.Chapters[0].SceneNotes);
+            Assert.Equal("두 번째 메모", ChapterSceneNotes.MemoText(editor.FindChapter("ch01")!.SceneNotes, "opening", target.MemoId));
         }
         finally
         {
@@ -438,9 +439,7 @@ public sealed class BoardItemInteractionTests : IDisposable
             editor.UpdateBoardItem(file.Id, frame with { Members = [root.Id] });
             double withoutNote = Focus();
             Assert.InRange(withoutNote, withNote + 0.01, initial - 0.01);
-            RightClick(window, canvas, new Point(4000, 3400));
-            var tools = Items(graph).Single(i => i.Tag as string == "author-tools");
-            Invoke(tools.Items.OfType<MenuItem>().Single(i => (string?)i.Header == Ui.Author_Hide));
+            graph.HideBoardItems = true;
             Assert.Equal(initial, Focus(), 4);
         }
         finally
@@ -461,10 +460,28 @@ public sealed class BoardItemInteractionTests : IDisposable
         Settle();
     }
 
-    private static void Invoke(MenuItem command)
+    private static void LeftClick(Window window, Control control, Point at, int count = 1)
     {
-        Assert.True(command.IsEnabled);
-        command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        control.RaiseEvent(new PointerPressedEventArgs(control, new Pointer(0, PointerType.Mouse, true),
+            window, control.TranslatePoint(at, window)!.Value, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+            KeyModifiers.None, count));
+        Settle();
+    }
+
+    private static void KeyPress(TextBox box, Key key)
+    {
+        box.RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = KeyModifiers.Control, Source = box
+        });
+        Settle();
+    }
+
+    private static void InspectorButton(GraphEditorView graph, string tag)
+    {
+        var command = graph.ShownSideHost.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Tag, tag));
+        command.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Settle();
     }
 

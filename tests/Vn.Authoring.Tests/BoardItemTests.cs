@@ -260,6 +260,8 @@ public sealed class BoardItemTests
         var episode = chapter.Episodes[0];
         string[] before = Delivery(project).ToArray();
         editor.SetSceneNote(chapter.ChapterId, episode.SceneId, "SCENE_CHECK\n<<jump END>>");
+        var extra = editor.AddSceneMemo(chapter.ChapterId, episode.SceneId);
+        editor.EditSceneMemo(chapter.ChapterId, extra, "SECOND_CHECK\n<<stop>>");
         editor.UpdateEpisodeMemo(chapter.ChapterId, episode.EpisodeId, "DIRECTION_CHECK\n#pause");
         string[] after = Delivery(project).ToArray();
         static string Content(string text) => string.Join('\n', text.Split('\n')
@@ -267,6 +269,7 @@ public sealed class BoardItemTests
         Assert.Equal(before.Select(Content), after.Select(Content));
         var changed = Assert.Single(before.Zip(after), pair => pair.First != pair.Second);
         Assert.Contains("// SCENE_CHECK", changed.Second);
+        Assert.Contains("// SECOND_CHECK", changed.Second);
         Assert.Contains("// DIRECTION_CHECK", changed.Second);
     }
 

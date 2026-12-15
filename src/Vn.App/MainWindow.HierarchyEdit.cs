@@ -47,6 +47,13 @@ public partial class MainWindow
                 break;
             }
 
+            case HierarchyCommand.AddSceneMemo when scene is not null:
+                Graph.AddSceneMemo(chapterId, scene.SceneId);
+                break;
+            case HierarchyCommand.AddSceneGroup when scene is not null:
+                Graph.AddSceneGroup(chapterId, scene.SceneId);
+                break;
+
             // 장면 줄에서만 — 그 장면에 길 없이 선다(2026-11-18 소유자 · ⛔ 에피소드 줄에서 그 뒤에 「계속」 길로 잇던 것은 걷었다).
             case HierarchyCommand.AddEpisode when row.Kind == HierarchyKind.Scene && scene is not null:
                 CreateEpisode(chapter, scene.SceneId);

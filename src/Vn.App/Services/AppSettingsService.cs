@@ -158,6 +158,16 @@ internal static class AppSettingsService
         Save(settings);
     }
 
+    /// <summary>격자 이동은 앱 설정에만 저장한다.</summary>
+    public static bool LoadGridSnap() => Load(SettingsPath).GridSnap;
+
+    public static void SaveGridSnap(bool value)
+    {
+        var settings = Load(SettingsPath);
+        settings.GridSnap = value;
+        Save(settings);
+    }
+
     /// <summary>
     /// [구성] 탭 툴바의 「빈 선택지 숨기기」(앱 전체 하나). 하이어아키 접힘과 같은 까닭으로 프로젝트 파일이 아니라 여기다
     /// (내 화면 편의가 팀의 파일을 바꾸면 안 된다).
@@ -488,6 +498,7 @@ internal static class AppSettingsService
 
         /// <summary>[구성] 탭의 「빈 선택지 숨기기」 — <see cref="LoadHideEmptyChoices"/>.</summary>
         public bool HideEmptyChoices { get; set; }
+        public bool GridSnap { get; set; }
 
         /// <summary>[구성] 탭의 「ID로 보기」 — <see cref="LoadShowIds"/>. 처음(이 칸이 없는 설정 파일)에는 켜져 있다.</summary>
         public bool ShowIds { get; set; } = true;
