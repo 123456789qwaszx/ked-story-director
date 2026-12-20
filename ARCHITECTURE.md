@@ -465,3 +465,7 @@ powershell -ExecutionPolicy Bypass -File .\publish-windows.ps1
 ## K05-2 이야기 트리 결합 실험
 
 Vn.App의 StudioModule은 별도 `-p:K05Module=true` 빌드에서만 사용한다. 빌드 입력은 `artifacts/k05/`의 Ked.Studio.Contract.dll과 Module.targets이다. 선택한 이야기의 원고 한 편을 ProjectStore로 읽어 기존 StoryHierarchy에 표시한다. 줄 ID가 한 에피소드를 가리킬 때 그 에피소드를 선택한다. 이 트리는 읽기 전용이며 독립판의 초기화, 원고 저장과 내보내기를 실행하지 않는다. 테마 토큰은 호스트의 전역 테마를 바꾸지 않고 준비한다.
+
+## K06-1 Studio의 이야기 재생
+
+화면 계약 2의 PlayerPort를 통해 현재 작품과 이야기의 처음부터 재생한다. 호스트에서 선택과 호환성을 확인한다. 일반 재생은 이어하기를 변경할 수 있어 버튼 옆에 안내한다. 독립 앱은 기존 PlayerLink를 사용한다.
