@@ -49,7 +49,9 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 켤 때 받은 경로가 있으면 그 프로젝트를 연 채 뜬다(런처가 이야기를 골라 열 때). 없으면 마지막에 연 것.
+            var session = Ked.Workspace.WorkspaceWire.Take();
             desktop.MainWindow = CreateMainWindow(desktop.Args);
+            if (desktop.MainWindow is MainWindow window) window.ConnectWorkspace(session, StartPath(desktop.Args));
         }
 
         if (SlowLog.Enabled)
