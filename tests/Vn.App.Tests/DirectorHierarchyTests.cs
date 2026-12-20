@@ -229,6 +229,31 @@ public sealed class DirectorHierarchyTests : IDisposable
 
     // ── 기반 ────────────────────────────────────────────────────────────────
 
+    [Fact]
+    public void WorkspaceSelectionRevealsFoldedAncestorsAndKeepsPendingChanges() => HeadlessUi.Run(() =>
+    {
+        var (window,session) = Show();
+        try
+        {
+            var tree = window.FindControl<GraphEditorView>("Graph")!.HierarchyView;
+            var target = Card(session,"ch02","y");
+            string line = target.Script.ActiveLines.FirstOrDefault()?.Id ?? session.Editor.InsertScriptLine(target.Id).Id;
+            session.AcceptStudioSave();
+            tree.Fold(StoryHierarchy.SceneKey("ch02","street"),true);
+            tree.Fold(StoryHierarchy.ChapterKey("ch02"),true);
+            Assert.True(window.LocateWorkspaceLine(line));
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(tree.RowButton(StoryHierarchy.EpisodeKey("ch02","y")));
+            Assert.Equal(target.Id,session.SelectedNodeId);
+            Assert.Equal(line,Editor(window).SelectedLineId);
+            Assert.False(window.LocateWorkspaceLine("missing"));
+            session.Editor.InsertScriptLine(target.Id);
+            Assert.False(window.LocateWorkspaceLine(line));
+            Assert.True(session.IsDirty);
+        }
+        finally { window.Close(); }
+    });
+
     private static DialogueNode Card(AuthoringSession session, string chapterId, string episodeId) =>
         EpisodeNaming.CardFor(session.Project, chapterId, episodeId)!;
 
