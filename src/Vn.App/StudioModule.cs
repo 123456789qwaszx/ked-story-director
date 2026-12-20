@@ -42,7 +42,7 @@ public sealed class StudioModule : IModule<Control>, IDialogueExporter
             throw new InvalidDataException(result.Notice ?? "대사 층을 내보내지 못했습니다.");
     }
 
-    private sealed class Hierarchy : IView<Control>, IDialogueView
+    private sealed class Hierarchy : IView<Control>, IDialogueView, ILinePosition
     {
         private readonly StoryProject _story;
         private readonly StoryHierarchy _tree;
@@ -55,7 +55,7 @@ public sealed class StudioModule : IModule<Control>, IDialogueExporter
         }
 
         private readonly ComboBox _lines = new() { MinWidth = 220 };
-        private readonly TextBox _text = new() { PlaceholderText = "대사 한 줄", TextWrapping = TextWrapping.Wrap };
+        private readonly TextBox _text = new() { PlaceholderText = "대사 한 줄", TextWrapping = TextWrapping.Wrap, ClearSelectionOnLostFocus = false };
         private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Black };
         private readonly Button _retry = new() { Content = "백업 후 다시 합성", IsVisible = false };
         private Func<LineEdit, SaveReply>? _save;
@@ -64,6 +64,7 @@ public sealed class StudioModule : IModule<Control>, IDialogueExporter
         private string? _confirmation;
         private bool _preview;
 
+        public string? CurrentLine => _index >= 0 ? _items[_index].Id : null;
         public bool Pending => _index >= 0 && (GraphEditorView.IsComposing(_text) || _items[_index].Text != _text.Text);
         public void Bind(Func<LineEdit, SaveReply> save) => _save = save;
 
@@ -181,7 +182,8 @@ public sealed class StudioModule : IModule<Control>, IDialogueExporter
                            where episode.EpisodeId == node.MarkedEpisodeId
                            select new HierarchyPick(HierarchyKind.Episode, chapter.ChapterId, episode.SceneId, episode.EpisodeId)).Take(2).ToArray();
             int index = Array.FindIndex(_items, item => item.Id == id);
-            if (matches.Length != 1 || index < 0 || (Pending && _index != index)) return false;
+            if (matches.Length != 1 || index < 0 || Array.FindLastIndex(_items, item => item.Id == id) != index ||
+                (Pending && _index != index)) return false;
             _lines.SelectedIndex = index;
             _tree.Show(matches[0]);
             return true;
