@@ -5778,6 +5778,9 @@ public partial class GraphEditorView : UserControl
     /// <summary>방금 넣지 못한 알림을 띄운 칸 — 저장이 같은 칸에 두 번 띄우지 않게(<see cref="FlushWriting"/>가 비운다).</summary>
     private TextBox? _noticedBox;
 
+    internal bool HasPendingWriting => _writingBoxes.Any(pair =>
+        (pair.Value.IsFocused && IsComposing(pair.Value)) || PendingWriting(pair.Key, pair.Value) != null);
+
     /// <summary>
     /// <b>저장한 뒤 — 넣지 못해 저장에 빠진 글이 있으면 그 칸을 보이고 알린다</b>(2026-12-04 소유자 — 「저장이 안 됐다는 사실조차 모르겠는 경우가 많네」).
     /// 칸의 글이 모델과 다른(넣지 못한) 칸의 수를 낸다. 하나라도 있으면 첫 칸으로 화면을 옮기고 그 옆에 까닭을 띄운다. 셸의 저장이 부른다.

@@ -186,6 +186,47 @@ public sealed class DirectorHierarchyTests : IDisposable
         window.Close();
     });
 
+    [Fact]
+    public void 스튜디오에서_같은_두_판이_선택을_공유하고_원본_내보내기를_실행하지_않는다() => HeadlessUi.Run(() =>
+    {
+        var (window, session) = Show();
+        try
+        {
+            var file = session.ProjectPath!;
+            var files = Directory.GetFiles(_directory, "*", SearchOption.AllDirectories);
+            var before = files.ToDictionary(path => path, File.ReadAllBytes);
+            session.OpenInStudio(file);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(session.ProjectPath);
+            var tabs = window.FindControl<TabControl>("MainTabs")!;
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            var structure = window.FindControl<ChapterGraphView>("ChapterGraph")!;
+            tabs.SelectedIndex = MainTab.Structure;
+            structure.SelectChapter("ch02");
+            structure.SelectEpisode("y");
+            tabs.SelectedIndex = MainTab.Script;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Card(session, "ch02", "y").Id, Editor(window).NodeId);
+            Assert.Equal(StoryHierarchy.EpisodeKey("ch02", "y"), graph.HierarchyView.Selection?.Key);
+            session.Select(Card(session, "ch01", "b").Id);
+            tabs.SelectedIndex = MainTab.Structure;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("b", structure.FindControl<TextBox>("IdBox")!.Text);
+            Assert.Equal(StoryHierarchy.EpisodeKey("ch01", "b"), structure.HierarchyView.Selection?.Key);
+            Assert.False(session.IsDirty);
+            session.Editor.EnsureChapter("ch03");
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(session.IsDirty);
+            Assert.Throws<InvalidOperationException>(() => session.Save());
+            session.DiscardStudioEdits();
+            Assert.False(session.IsDirty);
+            Assert.DoesNotContain(session.Project.Chapters, c => c.ChapterId == "ch03");
+            Assert.Equal(files.Order(), Directory.GetFiles(_directory, "*", SearchOption.AllDirectories).Order());
+            foreach (var (path, content) in before) Assert.Equal(content, File.ReadAllBytes(path));
+        }
+        finally { window.Close(); }
+    });
+
     // ── 기반 ────────────────────────────────────────────────────────────────
 
     private static DialogueNode Card(AuthoringSession session, string chapterId, string episodeId) =>

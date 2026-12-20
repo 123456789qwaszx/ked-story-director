@@ -37,12 +37,14 @@ internal static class ThemeService
 
 #if K05_MODULE
     // 호스트의 전역 리소스와 스타일을 바꾸지 않고 이 모듈의 Skin만 준비한다.
-    internal static void PrepareHierarchy()
+    internal static ResourceDictionary PrepareEditor()
     {
-        if (_base != null) return;
         var tokens = (ResourceDictionary)AvaloniaXamlLoader.Load(ThemeCatalog.Classic.TokensUri);
         ParseShadows(tokens);
-        _base = tokens;
+        _base ??= tokens;
+        foreach (var (key, size) in TextSteps) tokens[key] = Skin.Font(size);
+        foreach (var (key, opacity) in DimSteps) tokens[key] = Skin.Dim(opacity);
+        return tokens;
     }
 #endif
 

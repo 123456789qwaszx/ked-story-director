@@ -36,6 +36,7 @@ public partial class MainWindow
 
     private void RefreshPlayButton()
     {
+        if (StudioSave != null) return;
         bool inProject = _session.ProjectPath is { } path && KedProject.StoryOf(path) is not null;
 
         PlayButton.IsEnabled = inProject;
@@ -46,6 +47,12 @@ public partial class MainWindow
     /// <summary>저장하고, 고른 줄을 플레이어에서 튼다 — 단추와 F6이 부른다.</summary>
     internal void Play()
     {
+        if (StudioSave != null)
+        {
+            StudioSave(true);
+            return;
+        }
+
         if (_session.ProjectPath is not { } saved || KedProject.StoryOf(saved) is null)
         {
             _session.SetStatus(Ui.Main_PlayOutsideTip);

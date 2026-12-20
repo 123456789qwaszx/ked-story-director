@@ -226,7 +226,22 @@ internal sealed class AuthoringSession
             fileListChanged: true);
     }
 
-    public void Open(string path)
+    public void Open(string path) => OpenProject(path, hosted: false);
+
+    // Studio에서는 원고를 읽되 원본 경로를 편집기의 쓰기 대상으로 주지 않는다.
+    // 자동 내보내기와 챕터 이름 변경·삭제도 같은 경계를 따른다.
+    internal void OpenInStudio(string path) => OpenProject(path, hosted: true);
+
+    internal StoryProject LastSavedProject() => ProjectSnapshotCodec.Decode(_savedSnapshot);
+
+    internal void DiscardStudioEdits() => ShowLoadedProject(LastSavedProject());
+
+    internal void AcceptStudioSave()
+    {
+        _savedSnapshot = ProjectSnapshotCodec.Encode(Project);
+    }
+
+    private void OpenProject(string path, bool hosted)
     {
         ProjectLoadResult loaded = ProjectStore.Load(path);
         StoryProject project = loaded.Project;
@@ -235,16 +250,21 @@ internal sealed class AuthoringSession
         // 「저장 안 한 변경」이 되지 않는다. 다음 저장에 파일로 간다(writer-formatting WF-D13).
         WriterBaseFill.Fill(project, Views.ScriptFont.CardBase);
 
-        ProjectPath = loaded.ManifestPath;
-        _diskStamp = ProjectDiskStamp.Read(loaded.ManifestPath);
+        ProjectPath = hosted ? null : loaded.ManifestPath;
+        _diskStamp = hosted ? null : ProjectDiskStamp.Read(loaded.ManifestPath);
         ReloadDestinations();
         _deliveryRequested = false;
         _savedSnapshot = ProjectSnapshotCodec.Encode(project);
         StatusMessage =
-            Plural.Format(Ui.Session_Nodes, Path.GetFileName(Path.GetDirectoryName(ProjectPath)), project.EnumerateNodes().Count()) +
+            Plural.Format(Ui.Session_Nodes, Path.GetFileName(Path.GetDirectoryName(loaded.ManifestPath)), project.EnumerateNodes().Count()) +
             DestinationsNote();
 
-        AppSettingsService.SaveRecentProject(loaded.ManifestPath);
+        if (!hosted) AppSettingsService.SaveRecentProject(loaded.ManifestPath);
+        ShowLoadedProject(project);
+    }
+
+    private void ShowLoadedProject(StoryProject project)
+    {
 
         string? activeFileId = project.FindFileContainingNode(project.StartNodeId)?.Id
             ?? project.Files.FirstOrDefault()?.Id;

@@ -384,6 +384,7 @@ public partial class DialogueNodeEditor : UserControl
             _lineCards.Clear();
             _speakerBoxes.Clear();
             _textBoxes.Clear();
+            _pendingEdits.Clear();
 
             // 분기로 다녀오는 카드의 첫머리 조건 묶음도 그 분기의 색이다 — 판의 분기 선 · 카드 표와 같은 번호로 칠한다.
             _entryGate = BranchEntryCondition.EntryPalette(_session.Project, node.Id) is { } gatePalette &&
@@ -560,6 +561,9 @@ public partial class DialogueNodeEditor : UserControl
 
     /// <summary>고른 줄(파란 띠) — 시험의 손잡이.</summary>
     internal string? SelectedLineId => _selectedLineId;
+
+    private readonly List<Func<bool>> _pendingEdits = [];
+    internal bool HasPendingText => _pendingEdits.Any(changed => changed());
 
     /// <summary>
     /// [대본] 판의 카드 글 칸에서 커서가 선 줄을 고른 줄로 삼는다(2026-11-26 소유자 — 「그래프 뷰에서 특정 줄을 수정하는데, 그것과 별개로 우측 인스펙터에서는
@@ -872,6 +876,10 @@ public partial class DialogueNodeEditor : UserControl
         //   곧 다시 실행) 앞선 칸이 옛 글을 도로 넣고, 표가 다시 서고, 그 칸이 또 옛 글을 넣어 두 값 사이를 끝없이 오갔다(board-speed PF1).
         string appliedSpeaker = resolved.Line.Speaker;
         string? appliedText = resolved.Line.Text;
+        // 화면에 표시한 언어의 마지막 반영값과 비교한다. 지연된 TextChanged와 거절된 입력도 포함한다.
+        _pendingEdits.Add(() => (text.Text ?? string.Empty) != appliedText ||
+            (speaker?.Text ?? resolved.Line.Speaker) != appliedSpeaker ||
+            (text.IsFocused && GraphEditorView.IsComposing(text)));
         string? Commit()
         {
             if (_building || nodeId.Length == 0 || generation != _generation)
