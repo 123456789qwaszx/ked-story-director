@@ -30,14 +30,16 @@ public partial class MainWindow
     internal void ConnectWorkspace(string? session, string? path)
     {
         if (session == null || string.IsNullOrWhiteSpace(path)) return;
+        PrepareSave(session,path);
         var wire = new WorkspaceWire(session, "writer", path);
         var stop = new CancellationTokenSource();
         Closed += (_, _) => stop.Cancel();
-        _ = wire.Serve(["hello", "focus", "locate"], async call =>
+        _ = wire.Serve(["hello", "focus", "locate", "export"], async call =>
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (stop.IsCancellationRequested || !IsVisible || !IsEnabled || Environment.TickCount64 >= call.Deadline ||
-                    !wire.Matches(_session.ProjectPath)) return "rejected";
+                    !wire.Matches(_workspacePath) || _session.ProjectPath != null) return "rejected";
+                if (call.Command == "export") return ExportWorkspace(call) ? "completed" : "rejected";
                 if (call.Command == "locate" && (call.Revision <= 0 || call.Value is not { Length: > 0 } id ||
                     !LocateWorkspaceLine(id))) return "rejected";
                 if (call.Command is "focus" or "locate")

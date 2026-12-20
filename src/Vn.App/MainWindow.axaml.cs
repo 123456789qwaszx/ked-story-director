@@ -408,7 +408,14 @@ public partial class MainWindow : Window
             }
             else if (File.Exists(path))
             {
-                _session.Open(Path.GetFullPath(path));
+                if (_savePort == null) _session.Open(Path.GetFullPath(path));
+                else
+                {
+                    var full = Path.GetFullPath(path);
+                    _session.OpenInStudio(full);
+                    _workspacePath = full;
+                    _session.SetStatus("작업 공간 · Ctrl+S로 저장·합성 · F6로 미리보기");
+                }
             }
             else
             {
