@@ -118,7 +118,10 @@ public partial class GraphEditorView
         }
     }
 
-    internal void ToggleNotePin(StoryFile file, NoteTarget target)
+    private Rect BoardViewport => new(GraphScroll.Offset.X / _zoom, GraphScroll.Offset.Y / _zoom,
+        GraphScroll.Viewport.Width / _zoom, GraphScroll.Viewport.Height / _zoom);
+
+    internal void ToggleNotePin(StoryFile file, NoteTarget target, bool reveal = true)
     {
         if (_session is null)
         {
@@ -147,17 +150,15 @@ public partial class GraphEditorView
         if (previous is null)
         {
             var episode = view.EpisodeId is null ? null : file.Nodes.First(node => node.Id == target.Id);
-            var offset = FindFreePosition(view.Anchor, new Size(pin.Width, pin.Height), episode) - view.Anchor;
+            var offset = FindFreePosition(view.Anchor, new Size(pin.Width, pin.Height), episode, preferVisible: !reveal) - view.Anchor;
             pin = pin with { OffsetX = offset.X, OffsetY = offset.Y };
         }
 
         _session.Editor.SetNotePin(file.Id, pin);
-        if (ResolvePin(file, pin) is { } shown)
+        if (reveal && ResolvePin(file, pin) is { } shown)
         {
             var rect = ItemBounds(shown.Item);
-            var viewport = new Rect(GraphScroll.Offset.X / _zoom, GraphScroll.Offset.Y / _zoom,
-                GraphScroll.Viewport.Width / _zoom, GraphScroll.Viewport.Height / _zoom);
-            if (_zoom < 0.4 || !viewport.Contains(rect))
+            if (_zoom < 0.4 || !BoardViewport.Contains(rect))
             {
                 // 가까운 에피소드는 지시와 함께 읽는다. 멀리 옮긴 메모까지 억지로 축소하지 않는다.
                 if (shown.EpisodeId is not null && FindCard(target.Id) is { } owner)
@@ -176,7 +177,7 @@ public partial class GraphEditorView
     }
 
     // 처음 펼칠 때만 주변 빈자리를 찾는다. 이후에는 카드와의 거리를 작가가 정한다.
-    private Point FindFreePosition(Point origin, Size size, StoryNode? episode = null)
+    private Point FindFreePosition(Point origin, Size size, StoryNode? episode = null, bool preferVisible = false)
     {
         Rect CardRect(StoryNode node) => new(node.Layout.X, node.Layout.Y, BoardSize.CardWidthOf(node),
             FindCard(node.Id) is { } card ? Math.Max(CardHeightOf(card), BoardSize.CardHeightOf(node)) : BoardSize.CardHeightOf(node));
@@ -206,17 +207,22 @@ public partial class GraphEditorView
         var nearby = occupied.Where(r => r.Right >= origin.X - 24 && r.Left <= origin.X + size.Width + 24)
             .SelectMany(r => new[] { new Point(origin.X, r.Bottom + 48), new Point(origin.X, r.Top - size.Height - 48) })
             .OrderBy(at => Math.Abs(at.Y - origin.Y));
+        // 새 메모와 그룹은 현재 화면 안에서 먼저 찾는다. 자리가 없으면 원래의 가장 가까운 빈 곳을 쓴다.
+        var viewport = BoardViewport;
+        Point? fallback = null;
         foreach (var at in candidates.Concat(nearby))
         {
             var rect = new Rect(at, size);
+            if (fallback is not null && !viewport.Contains(rect)) continue;
             if (rect.X >= 0 && rect.Y >= 0 && rect.Right <= BoardSize.Maximum && rect.Bottom <= BoardSize.Maximum &&
                 !occupied.Any(r => r.Inflate(24).Intersects(rect)))
             {
-                return at;
+                if (!preferVisible || viewport.Contains(rect)) return at;
+                fallback ??= at;
             }
         }
 
-        return right;
+        return fallback ?? right;
     }
 
     private StoryFile? PrepareScene(string chapterId, string sceneId)
@@ -244,7 +250,8 @@ public partial class GraphEditorView
                 target = _session.Editor.AddSceneMemo(chapterId, sceneId);
             }
 
-            ToggleNotePin(file, target);
+            // 추가는 화면을 유지한다. 인스펙터의 명시적인 「판에 표시」만 메모를 찾아간다.
+            ToggleNotePin(file, target, reveal: false);
         });
     }
 
@@ -254,7 +261,7 @@ public partial class GraphEditorView
         var chapter = EpisodeNaming.ChapterOfBoard(_session.Project, file);
         if (SceneAnchor(file, chapter, sceneId) is not { } origin) return;
         var size = new Size(460, 256);
-        var at = ClampToBoard(FindFreePosition(origin, size), size);
+        var at = ClampToBoard(FindFreePosition(origin, size, preferVisible: true), size);
 
         int number = 1;
         string name;
@@ -267,9 +274,6 @@ public partial class GraphEditorView
         var group = _session.Editor.AddBoardItem(file.Id, BoardItemKind.Frame, name, "", BoardTone.Blue,
             at.X, at.Y, size.Width, size.Height, sceneId: sceneId);
         PickItem(file, group, null);
-        var view = new Rect(GraphScroll.Offset.X / _zoom, GraphScroll.Offset.Y / _zoom,
-            GraphScroll.Viewport.Width / _zoom, GraphScroll.Viewport.Height / _zoom);
-        if (!view.Contains(ItemBounds(group))) CenterOn(ItemBounds(group).Center);
     }
 
     internal void FitPin(StoryFile file, NotePin pin)

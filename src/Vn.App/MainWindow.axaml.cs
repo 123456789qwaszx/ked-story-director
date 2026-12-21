@@ -143,6 +143,7 @@ public partial class MainWindow : Window
         });
         ChapterGraph.Attach(_session);
         DialogueEditor.Attach(_session);
+        DialogueEditor.AddLineBranch = Graph.AddLineBranch;
 
         // 인스펙터에서 쓰고 있는 줄을 [대본] 판의 카드 왼쪽에 표시한다(2026-11-26 소유자).
         DialogueEditor.EditingLineChanged += (nodeId, lineId) => UiGuard.Run(_session, Ui.Dialogue_Dialogue, () => Graph.ShowEditingLine(nodeId, lineId));

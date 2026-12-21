@@ -7331,34 +7331,11 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     private void MeasureLineAnchors(NodeCard card)
     {
-        if (card.WritingBox is not { } box ||
-            box.FindDescendantOfType<Avalonia.Controls.Presenters.TextPresenter>() is not { } presenter ||
-            box.TranslatePoint(default, card.Visual) is not { } boxTop ||
-            box.Bounds.Height <= 0)
-        {
-            return;
-        }
-
-        string text = box.Text ?? string.Empty;
-        IReadOnlyDictionary<string, int> rows =
-            _writingLayouts.GetValueOrDefault(card.NodeId)?.RowOfLine ?? new Dictionary<string, int>();
-        double top = boxTop.Y + BranchHubRadius + 1;
-        double bottom = boxTop.Y + box.Bounds.Height - BranchHubRadius - 1;
+        if (LineMetricsOf(card) is not { } metrics) return;
         bool changed = false;
-
         foreach (string key in card.BranchLines)
         {
-            double wanted = top;
-
-            if (rows.TryGetValue(key, out int row) &&
-                presenter.TranslatePoint(new Point(0, RowMiddle(presenter, text, row)), card.Visual) is { } at)
-            {
-                wanted = at.Y;
-            }
-
-            double y = Math.Clamp(wanted, top, Math.Max(top, bottom));
-            bool outOfView = Math.Abs(y - wanted) > 0.5;
-
+            var (y, outOfView) = metrics.Anchor(key);
             if (!card.LineAnchorY.TryGetValue(key, out double was) || Math.Abs(was - y) > 0.5 ||
                 card.LineOutOfView.Contains(key) != outOfView)
             {
@@ -7388,6 +7365,40 @@ public partial class GraphEditorView : UserControl
         {
             PositionEdge(edge);
         }
+    }
+
+    // 아직 분기점이 없는 대사에 분기를 추가할 때도, 이후 그 점을 그릴 때도 같은 글 배치를 읽는다.
+    private readonly record struct LineMetrics(NodeCard Card, TextPresenter Presenter, string Text,
+        IReadOnlyDictionary<string, int>? Rows, double Top, double Bottom)
+    {
+        internal (double Y, bool OutOfView) Anchor(string key)
+        {
+            double wanted = Top;
+            if (Rows is not null && Rows.TryGetValue(key, out int row) &&
+                Presenter.TranslatePoint(new Point(0, RowMiddle(Presenter, Text, row)), Card.Visual) is { } at)
+            {
+                wanted = at.Y;
+            }
+
+            double y = Math.Clamp(wanted, Top, Math.Max(Top, Bottom));
+            return (y, Math.Abs(y - wanted) > 0.5);
+        }
+    }
+
+    private LineMetrics? LineMetricsOf(NodeCard card)
+    {
+        if (card.WritingBox is not { } box ||
+            box.FindDescendantOfType<TextPresenter>() is not { } presenter ||
+            box.TranslatePoint(default, card.Visual) is not { } boxTop ||
+            box.Bounds.Height <= 0)
+        {
+            return null;
+        }
+
+        double top = boxTop.Y + BranchHubRadius + 1;
+        double bottom = boxTop.Y + box.Bounds.Height - BranchHubRadius - 1;
+        return new LineMetrics(card, presenter, box.Text ?? string.Empty,
+            _writingLayouts.GetValueOrDefault(card.NodeId)?.RowOfLine, top, bottom);
     }
 
     // ── 카드 글 칸의 커서 줄 → 인스펙터 ─────────────────────────────────────
@@ -7678,11 +7689,13 @@ public partial class GraphEditorView : UserControl
         return caret.Y + (caret.Height / 2);
     }
 
+    private const double InputHeight = CardBorder + CardPadding + (TitleHeight / 2);
+
     private static Point InputAnchor(NodeCard card)
     {
         return new Point(
             Canvas.GetLeft(card.Visual),
-            Canvas.GetTop(card.Visual) + CardBorder + CardPadding + (TitleHeight / 2));
+            Canvas.GetTop(card.Visual) + InputHeight);
     }
 
     private static Point ProxyRowAnchor(FileProxyVisual proxy, int rowIndex, bool output)

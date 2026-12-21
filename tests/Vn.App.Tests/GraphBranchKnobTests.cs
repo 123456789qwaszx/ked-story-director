@@ -26,6 +26,71 @@ public sealed class GraphBranchKnobTests
 {
     private const int GraphTab = MainTab.Script;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 줄_메뉴에서_만든_분기는_그_대사_옆에_서고_오른쪽이_차면_왼쪽을_쓴다(bool blocked) => HeadlessUi.Run(() =>
+    {
+        var (window, session, card, lines) = Stage("첫 줄", "둘째 줄", "셋째 줄", "넷째 줄");
+        try
+        {
+            var editor = session.Editor;
+            editor.MoveNode(card.Id, 1500, 800);
+            if (blocked)
+            {
+                var file = session.Project.FindFileContainingNode(card.Id)!;
+                for (int i = 0; i < 3; i++)
+                {
+                    var other = editor.AddDialogueNode(file.Id, "옆 카드", name: $"side{i}");
+                    editor.MoveNode(other.Id, 1500 + CardDefaults.Width + 110, 800 + i * 400);
+                }
+            }
+
+            ShowGraph(window);
+            session.Select(card.Id);
+            Dispatcher.UIThread.RunJobs();
+            var graph = window.FindControl<GraphEditorView>("Graph")!;
+            graph.ZoomTo(0.6);
+            Dispatcher.UIThread.RunJobs();
+            var canvas = Canvas(window);
+            var original = session.Project.EnumerateNodes().ToDictionary(n => n.Id, n => (n.Layout.X, n.Layout.Y));
+            var inspector = window.DialogueEditorProbe;
+            var plus = inspector.LineHost.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "＋")).ElementAt(2);
+            void ClickButton(Button button)
+            {
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+            }
+            ClickButton(plus);
+            ClickButton(inspector.LineMetaPanel!.Children.OfType<Button>().Single(b => Equals(b.Content, "＋ 분기 추가")));
+
+            var id = Assert.Single(card.FindExtension(lines[2])!.DetourTargetNodeIds);
+            var branch = session.Project.FindDialogue(id)!;
+            Assert.True(blocked ? branch.Layout.X + CardWidthOf(canvas, id) < card.Layout.X
+                : branch.Layout.X > card.Layout.X + CardWidthOf(canvas, card.Id));
+            var knob = Center(Assert.Single(Knobs(canvas, card.Id)));
+            Assert.Equal(RowMiddle(window, card.Id, "셋째 줄"), knob.Y, 1.5);
+            Assert.InRange(knob.Y - branch.Layout.Y, 10, 25);
+            Assert.Equal(0.6, graph.Zoom, 4);
+            foreach (var (key, position) in original)
+            {
+                var layout = session.Project.FindNode(key)!.Layout;
+                Assert.Equal(position, (layout.X, layout.Y));
+            }
+
+            var at = (branch.Layout.X, branch.Layout.Y);
+            editor.Undo();
+            Assert.Null(session.Project.FindNode(id));
+            editor.Redo();
+            var again = session.Project.FindNode(id)!.Layout;
+            Assert.Equal(at, (again.X, again.Y));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public void 분기_하나의_점은_그_대사_옆_카드_가장자리에_서고_선도_거기서_나간다() => HeadlessUi.Run(() =>
     {
