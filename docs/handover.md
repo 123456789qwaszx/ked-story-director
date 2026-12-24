@@ -76,6 +76,7 @@ desktop.ini
 
 0. `dev`의 CI(Actions의 「test」 — Windows · 맥)가 초록인지 본다. 그다음 `dev`를 `main`에 올린다(PowerShell · 저장소 폴더에서):
    `git checkout main` → `git pull --ff-only` → `git merge --ff-only dev` → `git push origin main` → `git checkout dev`. 이미 같으면 건너뛴다.
+   정식 버전은 `docs/release-notes/{판}.md`를 포함한 main 커밋에 `v주.부.수` 태그를 붙여 푸시해도 된다. 두 운영체제의 시험과 패키징이 끝나면 ZIP 두 개와 `release.json`의 지문을 대조하고 함께 게시한다. 이 경우 아래 웹 게시 단계는 생략한다.
 1. github.com의 ked-story-director → **Releases** → **Draft a new release**.
 2. **Choose a tag** → `v0.1.0`처럼 적고 **Create new tag: v0.1.0 on publish** → **Target: `main`**.
 3. 제목(예: `스토리 디렉터 0.1.0`)과 릴리스 노트 → **[Publish release]**. 노트는 「받을 파일」(두 zip · 안에 든 「먼저 읽어주세요.txt」 ·

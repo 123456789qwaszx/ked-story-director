@@ -11,8 +11,10 @@ name: release
 # 저장소 뿌리의 release.json이 바탕이고, 판 번호와 zip 둘의 이름 · 지문을 여기서 채운다. 런처는 release.json이 붙은 릴리스만 보므로
 # 굽는 동안(zip이 하나만 붙은 때)의 릴리스는 런처에 나오지 않는다.
 #
-# 릴리스를 펴는 것이 곧 실행이다 — 「Run workflow」 단추는 두지 않는다: 구운 꾸러미는 늘 릴리스(태그 · 판 번호)에 붙는다.
+# 정식 버전 태그를 직접 푸시한 경우에는 두 플랫폼의 검증과 패키징을 끝낸 뒤 한 번에 공개한다.
 on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   release:
     types: [published]
 
@@ -34,7 +36,7 @@ jobs:
         id: version
         shell: pwsh
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           if ($env:TAG -match '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?)$') {
             "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
@@ -62,7 +64,15 @@ jobs:
         run: |
           $hash = (Get-FileHash "artifacts\StoryDirector-$env:VERSION-windows.zip" -Algorithm SHA256).Hash.ToLower()
           "sha256=$hash" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: director-windows
+          path: artifacts/StoryDirector-${{ steps.version.outputs.version }}-windows.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Attach to release
+        if: github.event_name == 'release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,7 +93,7 @@ jobs:
       - name: Version from tag
         id: version
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then
             echo "릴리스 태그는 v0.1.0 모양이어야 합니다: $TAG" >&2
@@ -107,7 +117,15 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: echo "sha256=$(shasum -a 256 "artifacts/StoryDirector-$VERSION-mac.zip" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: director-macos
+          path: artifacts/StoryDirector-${{ steps.version.outputs.version }}-mac.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Attach to release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
@@ -123,7 +141,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Release manifest
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
           WIN_SHA256: ${{ needs.windows.outputs.sha256 }}
           MAC_SHA256: ${{ needs.macos.outputs.sha256 }}
         run: |
@@ -147,7 +165,26 @@ jobs:
               f.write("\n")
           PY
           cat manifest/release.json
+      - uses: actions/download-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          pattern: director-*
+          merge-multiple: true
+          path: packages
+      - name: Publish tested packages for a pushed tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          notes="docs/release-notes/$version.md"
+          test -s "$notes"
+          jq -r '.packages[] | "\(.sha256)  packages/\(.asset)"' manifest/release.json | sha256sum --check
+          gh release create "$TAG" --verify-tag --title "Story Director $version" --notes-file "$notes" \
+            "packages/StoryDirector-$version-windows.zip" "packages/StoryDirector-$version-mac.zip" manifest/release.json
       - name: Attach to release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
