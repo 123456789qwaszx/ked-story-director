@@ -81,7 +81,9 @@ jobs:
         run: gh release upload $env:TAG "artifacts\StoryDirector-$env:VERSION-windows.zip" --clobber --repo $env:GITHUB_REPOSITORY
 
   macos:
-    runs-on: macos-latest
+    # ARM 호스트 배정이 장시간 지연돼도 태그 빌드는 macOS에서 서명할 수 있다.
+    # 실행 대상은 두 경로 모두 Apple Silicon이다.
+    runs-on: ${{ github.event_name == 'push' && 'macos-15-intel' || 'macos-latest' }}
     timeout-minutes: 30
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
@@ -111,6 +113,9 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           ./publish-macos.sh arm64 "$VERSION"
+          app="artifacts/StoryDirector-osx-arm64/StoryDirector.app"
+          lipo -verify_arch arm64 "$app/Contents/MacOS/StoryDirector"
+          codesign --verify --deep --strict "$app"
           cp artifacts/StoryDirector-osx-arm64.zip "artifacts/StoryDirector-$VERSION-mac.zip"
       - name: Hash
         id: hash
