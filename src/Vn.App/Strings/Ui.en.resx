@@ -113,7 +113,16 @@
     <value>Created a new project — press [＋ Create first chapter] in the middle of the board to add the first chapter and scene with a card.</value>
   </data>
   <data name="Main_OpenProjectFolder" xml:space="preserve">
-    <value>Open project folder</value>
+    <value>Open a KED project or manuscript folder</value>
+  </data>
+  <data name="Main_PickKedStory" xml:space="preserve">
+    <value>Choose a story to edit</value>
+  </data>
+  <data name="Main_NoStoryInProject" xml:space="preserve">
+    <value>This project has no available stories. Create a story in the launcher’s project editor.</value>
+  </data>
+  <data name="Main_SaveBeforeChangingStory" xml:space="preserve">
+    <value>Save your current manuscript before switching projects.</value>
   </data>
   <data name="Main_OpenProject" xml:space="preserve">
     <value>Open project</value>

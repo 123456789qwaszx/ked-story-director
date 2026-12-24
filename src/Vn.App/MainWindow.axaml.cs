@@ -407,6 +407,11 @@ public partial class MainWindow : Window
             {
                 CreateLauncherStory(path);
             }
+            else if (_savePort == null && File.Exists(path) &&
+                Path.GetFileName(path).Equals(KedProject.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                OpenFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            }
             else if (File.Exists(path))
             {
                 if (_savePort == null) _session.Open(Path.GetFullPath(path));
@@ -415,6 +420,7 @@ public partial class MainWindow : Window
                     var full = Path.GetFullPath(path);
                     _session.OpenInStudio(full);
                     _workspacePath = full;
+                    RefreshShell();
                     _session.SetStatus("작업 공간 · Ctrl+S로 저장·합성 · F6로 미리보기");
                 }
             }
@@ -682,9 +688,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>창 머리와 하이어아키 맨 위 줄이 같은 이름을 쓴다.</summary>
-    private string ProjectDisplayTitle() => _session.ProjectPath is null
-        ? _session.Project.Title
-        : ProjectDisplayName(_session.ProjectPath);
+    private string? _displayPath;
+    private string? _displayStory;
+    private string ProjectDisplayTitle()
+    {
+        // Studio는 저장 경로를 직접 쓰지 않으므로 표시용 경로만 공유한다.
+        if ((_workspacePath ?? _session.ProjectPath) is not { } path) return _session.Project.Title;
+        if (_displayPath != path)
+        {
+            _displayStory = KedProject.StoryOf(path) is { } story
+                ? $"{Path.GetFileName(story.Project)}  /  {story.Story}" : ProjectDisplayName(path);
+            _displayPath = path;
+        }
+        return _displayStory!;
+    }
 
     /// <summary>
     /// 지우거나 이름을 바꾼 챕터의 옛 진행 JSON이 어떻게 됐는지 한 마디 — 바로 앞의 다시 읽기가 내보내며 걷는다
@@ -809,6 +826,11 @@ public partial class MainWindow : Window
 
     private void OpenFolder(string folder)
     {
+        if (File.Exists(Path.Combine(folder, KedProject.FileName)))
+        {
+            OpenKedStory(folder);
+            return;
+        }
         ProjectFolder.Found found = ProjectFolder.Find(folder);
 
         if (!found.IsFound)
@@ -1058,7 +1080,7 @@ public partial class MainWindow : Window
         string name = ProjectDisplayTitle();
 
         ProjectNameText.Text = name;
-        ProjectPathText.Text = _session.ProjectPath ?? Ui.Main_NotSaved;
+        ProjectPathText.Text = _workspacePath ?? _session.ProjectPath ?? Ui.Main_NotSaved;
         ToolTip.SetTip(ProjectNameText, ProjectPathText.Text);   // 경로를 감추는 테마(「맑은 하늘」)에서는 이름의 풍선으로 본다
         ChapterGraph.ChapterSummaryText.Text = _session.ActiveFile is { } activeFile
             ? string.Format(Ui.Main_Current, activeFile.Name)

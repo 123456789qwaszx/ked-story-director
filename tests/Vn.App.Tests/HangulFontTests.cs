@@ -16,6 +16,15 @@ namespace Vn.App.Tests;
 /// </summary>
 public sealed class HangulFontTests
 {
+    // Windows의 설치 목록은 ‘맑은 고딕’, 렌더러는 ‘Malgun Gothic’으로 보고할 수 있다.
+    // 선택한 한글 글꼴을 직접 열어서 대체 글꼴의 렌더링 이름과 비교한다.
+    private static void AssertInstalledFamily(ShapedTextRun run)
+    {
+        Assert.NotEmpty(HangulFonts.Installed);
+        var selected = new Typeface(HangulFonts.Installed[0]).GlyphTypeface;
+        Assert.Equal(selected.FamilyName, run.GlyphRun.GlyphTypeface.FamilyName);
+    }
+
     [Fact]
     public void ChapterHeaderBeforeFirstHangulFallbackUsesTheInstalledFamily() => HeadlessUi.Run(() =>
     {
@@ -24,7 +33,7 @@ public sealed class HangulFontTests
         Assert.NotEmpty(header.TextLines);
         using var note = new TextLayout("한글", new Typeface(FontFamily.Default), 20, Brushes.Black);
         var run = Assert.IsType<ShapedTextRun>(note.TextLines[0].TextRuns.First());
-        Assert.Equal(HangulFonts.Installed[0], run.GlyphRun.GlyphTypeface.FamilyName);
+        AssertInstalledFamily(run);
     });
 
     [Fact]
@@ -46,8 +55,7 @@ public sealed class HangulFontTests
         // 보통 한글은 맡긴 한글 글꼴 가운데 이 PC에 있는 것으로 그려진다.
         using var layout = new TextLayout("한글", new Typeface(FontFamily.Default), 20, Brushes.Black);
         var run = Assert.IsType<ShapedTextRun>(layout.TextLines[0].TextRuns.First());
-        Assert.NotEmpty(HangulFonts.Installed);
-        Assert.Equal(HangulFonts.Installed[0], run.GlyphRun.GlyphTypeface.FamilyName);
+        AssertInstalledFamily(run);
     });
 
     /// <summary>

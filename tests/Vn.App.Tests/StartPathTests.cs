@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Ked.Workspace;
 using Vn.App.Services;
 
 namespace Vn.App.Tests;
@@ -35,6 +36,95 @@ public class StartPathTests
         Dispatcher.UIThread.RunJobs();
         return window;
     }
+
+    [Fact]
+    public void 작품_폴더는_원고_하나를_바로_열고_여럿이면_먼저_선택한다() => HeadlessUi.Run(() =>
+    {
+        string root = TempDirectory();
+        try
+        {
+            string marker = Path.Combine(root, "ked-project.json");
+            File.WriteAllText(marker, "{}");
+            string SaveStory(string name) => SaveProject(Directory.CreateDirectory(Path.Combine(root, "stories", name)).FullName);
+            string first = SaveStory("MainStory");
+            SaveStory(".backup");
+            var window = Show(root);
+            try
+            {
+                Assert.True(window.SessionProbe.ProjectPath == first, window.SessionProbe.StatusMessage);
+                Assert.Contains(Path.GetFileName(root) + "  /  MainStory", window.Title);
+            }
+            finally { window.Close(); }
+            var second = SaveStory("SideStory");
+            window = Show(marker);
+            try
+            {
+                Assert.Null(window.SessionProbe.ProjectPath);
+                var dialog = Assert.Single(window.OwnedWindows);
+                dialog.Close(Path.GetDirectoryName(second)!);
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(second == window.SessionProbe.ProjectPath, window.SessionProbe.StatusMessage);
+            }
+            finally { window.Close(); }
+            window = Show(root);
+            try
+            {
+                Assert.Single(window.OwnedWindows).Close();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Null(window.SessionProbe.ProjectPath);
+            }
+            finally { window.Close(); }
+        }
+        finally { Directory.Delete(root, true); }
+    });
+
+    [Fact]
+    public void 런처가_연_원고는_포커스를_빼앗지_않고_현재_줄을_따라간다() => HeadlessUi.Run(() =>
+    {
+        string root = TempDirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
+            string folder = Directory.CreateDirectory(Path.Combine(root, "stories", "MainStory")).FullName;
+            string path = Path.Combine(folder, "tale.vnproject.json");
+            var session = new AuthoringSession();
+            session.NewProject();
+            session.Editor.EnsureChapter("ch01");
+            var card = session.Editor.AddDialogueNode(session.Editor.EnsureChapterBoard("ch01"), "scene01", 0, 0);
+            session.Editor.ApplyScenarioText(card.Id, "첫 줄\n둘째 줄");
+            var lines = session.Project.FindDialogue(card.Id)!.Script.ActiveLines.Select(l => l.Id).ToArray();
+            session.Save(path);
+            var window = new MainWindow(path) { ShowActivated = false };
+            string key = WorkspaceWire.NewId();
+            var wire = new WorkspaceWire(key, "writer", path);
+            window.ConnectWorkspace(key, path);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            string? Send(string command, string line)
+            {
+                var pending = wire.Send(wire.Create(command, line, 1));
+                while (!pending.IsCompleted)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(5);
+                }
+                return pending.GetAwaiter().GetResult()?.Result;
+            }
+            try
+            {
+                Assert.Contains(Path.GetFileName(root) + "  /  MainStory", window.Title);
+                Assert.Null(window.SessionProbe.ProjectPath);
+                Assert.Equal("completed", Send("follow", lines[1]));
+                Assert.Equal(lines[1], window.DialogueEditorProbe.SelectedLineId);
+                Assert.False(window.IsActive);
+                Assert.Equal("completed", Send("locate", lines[0]));
+                Assert.Equal("busy", Send("follow", lines[1]));
+                Assert.Equal(lines[0], window.DialogueEditorProbe.SelectedLineId);
+            }
+            finally { window.Close(); }
+        }
+        finally { Directory.Delete(root, true); }
+    });
 
     [Fact]
     public void 명령줄의_이름_없는_첫_인자가_열_것이다()

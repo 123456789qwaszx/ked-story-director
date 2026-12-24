@@ -145,8 +145,17 @@
     <comment>MainWindow.axaml.cs</comment>
   </data>
   <data name="Main_OpenProjectFolder" xml:space="preserve">
-    <value>프로젝트 폴더 열기</value>
+    <value>KED 작품 또는 원고 폴더 열기</value>
     <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Main_PickKedStory" xml:space="preserve">
+    <value>편집할 이야기 선택</value>
+  </data>
+  <data name="Main_NoStoryInProject" xml:space="preserve">
+    <value>작품에 열 수 있는 이야기가 없습니다. 런처의 프로젝트 편집에서 새 이야기를 만드세요.</value>
+  </data>
+  <data name="Main_SaveBeforeChangingStory" xml:space="preserve">
+    <value>작품을 바꾸기 전에 현재 원고를 저장하세요.</value>
   </data>
   <data name="Main_OpenProject" xml:space="preserve">
     <value>프로젝트 열기</value>
