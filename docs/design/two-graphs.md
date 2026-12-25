@@ -1,5 +1,7 @@
 # 두 그래프 — [대본] 탭과 [구성] 탭의 설계 · 사용자 동작 · 다시 쓸 때 지킬 것
 
+> **L08 변경 안내** 아래의 프로젝트 생성·경로·출력 설정·재생 절차는 이전 버전 기준입니다. Launcher에서 만든 작품의 `story/project.vnproject.json`을 열고 Workbench에서 미리 봅니다. [현재 저장 구조](../../README.md#저장-구조)를 따르세요.
+
 이 문서는 **지금 동작의 정본**이다. 작가 · 기획자가 화면에서 하는 손짓 하나하나는 설명서([`writer-guide.md`](../writer-guide.md) ·
 [`chapter-layer-guide.md`](../chapter-layer-guide.md))에, 코드의 짜임은 [`ARCHITECTURE.md`](../../ARCHITECTURE.md)에 있다. 여기서는 두 화면이
 **무엇을 맡고 · 무엇을 하지 않으며 · 어떤 규칙으로 움직이는지**와, 다시 쓸 때 지켜야 할 것을 적는다.

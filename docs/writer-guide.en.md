@@ -1,5 +1,7 @@
 # Story Director — Writer's Guide
 
+> **L08** uses one manuscript per Launcher project. Open `story/project.vnproject.json`. Saving writes to `game/script/`. The earlier instructions below for project setup, output folders and playback are obsolete. See [current layout](../README.md#저장-구조).
+
 A tool for writing a visual novel's dialogue, choices and branches. No programming knowledge is needed.
 This one document takes you from getting started to handing over your work.
 

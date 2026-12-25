@@ -1,0 +1,194 @@
+L08 1.0 · Windows · SHA-256
+Director Release / Tools Debug
+StoryDirector.exe 0.0.0.0 d7a183e6342536de17cda4393b2e180d2a1287b8ef591f2b5c1e71259f6f265e
+StoryDirector.dll 0.0.0.0 06cd8c849304e7633c6dc8b8a64755e6d6e2df124b664d53b34e0f2447f1e67e
+Vn.Authoring.dll 1.0.0.0 7062ef6d7d428da6211dd9f4cf78f7f17f2c29e09c528bffc298feeb7ac8a1f1
+st.exe 1.0.0.0 2aa149fb942980b5536305c51dc9518dd0a5d7523afb094b6b05d027764c74e0
+St.Authoring.dll 1.0.0.0 5e4b772d24fded68f331880918ceacbc02b3134f4d2f4d0eaa20d92865bd5958
+
+Release test
+통과!  - 실패:     0, 통과:   886, 건너뜀:     0, 전체:   886, 기간: 1 m 48 s - Vn.App.Tests.dll (net10.0)
+통과!  - 실패:     0, 통과:   952, 건너뜀:     0, 전체:   952, 기간: 2 s - Vn.Authoring.Tests.dll (net10.0)
+
+dialogue · Director · 첫 줄을 새 문장으로 변경 (classic은 Tools 합성 전)
+game/script/index.json 1a19dd65d909a6652caf90ebb9ff891028c85896d39c385330efd8481de8bbad
+game/script/letter_room.yarn b5730017fdce217e9a184e8f167b2c3a2619df397540cb77fc2d9b99844a73b7
+game/script/letter.progression.json c3173d64baff8f2de4d1c6fbc6e7e13ba74b8b180911dd12fa3afa1dc092f99e
+ked-project.json 0546ab657d1e0ed93cfa964f7d20f27a83f6e299ad7fcbf81d5b82f3dea0417a
+story/chapters/sf_00000001.vnstory.json 46d5d15ea5346ec5a681ac767c9a563e96dc2d5b46791ec3711bfe135557864a
+story/exported/.delivered.json f2e227fa083fe6d5446f8bb005c51edf0a4dd8c61a790355006d02ca21167c26
+story/exported/letter.progression.json c3173d64baff8f2de4d1c6fbc6e7e13ba74b8b180911dd12fa3afa1dc092f99e
+story/exported/yarn/letter_room.yarn b5730017fdce217e9a184e8f167b2c3a2619df397540cb77fc2d9b99844a73b7
+story/project.vnproject.json e2dd906d5b3333d39df946c25782bf34681bd9f3518f832349eac1af4ac5a608
+
+classic · Director · 첫 줄을 새 문장으로 변경 (classic은 Tools 합성 전)
+game/script/a_arrive_room.yarn 313aa3569b8f8fcdba382e7b39f27bf042936b50f5dfbf35502023f738e83e0c
+game/script/a_arrive.progression.json 1d2b741614f1a9624762fa69fd21dde9f9614a3cfde833f5575e0b9ea88a574d
+game/script/index.json 86e419d1ccff30e49f5b203b2b8c171995bb7fd1c1b38824ca219c8575b91c04
+game/script/z_depart_room.yarn ae3147a525ff6fa78aa4d9edb0928ef4df8ba6fb05022e22d4237e1b67b907e4
+game/script/z_depart.progression.json a1ea9ea23d0209d3d390f354205089b0874f7368c7f21f1ae711142b38a5ea4d
+ked-project.json 307d419e20b5ec7ef4bac5e2da1f202e58eb82c3763610a797b3e184bcef95fe
+story/chapters/sf_00000001.vnstory.json 416a3df9c86eff09fc1cf6c697b3eae0467c403907d66f43d403a9efff5f14b2
+story/chapters/sf_00000002.vnstory.json d77d8b89411906ac02ccfa396bffc0921ca7ccb2d04bcdf2094dd8b072419238
+story/exported/.delivered.json 828cf8e0b065751662d280f3b1a571734958bace5b8daaeaeb07145fd4f1bc05
+story/exported/a_arrive.progression.json 1d2b741614f1a9624762fa69fd21dde9f9614a3cfde833f5575e0b9ea88a574d
+story/exported/yarn/a_arrive_room.yarn 313aa3569b8f8fcdba382e7b39f27bf042936b50f5dfbf35502023f738e83e0c
+story/exported/yarn/z_depart_room.yarn 3f05eb1e3eaeaf78f1d4c07809bd8481d39faaca61094d1e1a8a0a12f48c0846
+story/exported/z_depart.progression.json a1ea9ea23d0209d3d390f354205089b0874f7368c7f21f1ae711142b38a5ea4d
+story/project.vnproject.json 3f5d80681bf4547a1b77fe213b95d4f373c4f4f11cee2b9b3fb6cb3e0760a00e
+story/staging/.composed.json 3dfd10fba0b796b8b671a900fba802fc033ec04b6ac2caa07f85a1bf51dd21ff
+story/staging/z_depart_room.yarn ae3147a525ff6fa78aa4d9edb0928ef4df8ba6fb05022e22d4237e1b67b907e4
+
+cycle · Director · 첫 줄을 새 문장으로 변경 (classic은 Tools 합성 전)
+game/cycle/schedule.json 5d63dd17dcad40a023733420f7a10e7ae990e8f0a0c5d1d2130b57a9d8e9832f
+game/script/ch_alone_room.yarn da38725ec9d2216e465154bb7fb9e15c30574a4257dfcf4d61edcadf43619317
+game/script/ch_alone.progression.json 109f104b95d04742c18cbf7753d0da5523c79e12a28029afb6c6a12d9d6e60d7
+game/script/ch_break_room.yarn a3c3814b0df516654ead4ae340b0cedab3eda3605f6cfe86d0197c0bb9b98cbf
+game/script/ch_break.progression.json 5fc4055713b043aaa6b4cde2d1e6378ca71e9c584a0ff52677dbcad6282d769b
+game/script/ch_letter_room.yarn c26f135e43cfa029df6f9adca5dc8ec0a1022c0b0f93e07383ec4885cf82eec7
+game/script/ch_letter.progression.json a6704f9a50cd2fd5fd843b38e13146382e31a49ae42da9cd8092765ad3bb9dd5
+game/script/ch_meet_room.yarn 9e371527e48c7775e78c7b0b5315f091300e1b85e49c4023aebb15e2ed343eb0
+game/script/ch_meet.progression.json b5158a04204a17ab8baeccd404631eb71bc2f9e8a6ee87b8063e35d75b66bb7d
+game/script/ch_open_room.yarn 46760b415ff92b4b428e122454bca77843844fea014654f8a1038607cbd34a67
+game/script/ch_open.progression.json 354e7d23fd57cb7aefebac55d67ff142eec19466e9881f3aca38bb677beb0dd9
+game/script/ch_promise_room.yarn e4a10f20ce1eb148afe41e8e881ffba85f47bedc4bf90a073db529f60bdd69bf
+game/script/ch_promise.progression.json 5c20dc98e40f0e275de20a9cc661c54b86f850309582ca696f1d0b076e4f8703
+game/script/ch_tea_room.yarn 46ad0c48b26633d2f5e72c45f8bf657db7fab7e126ec7243b0e0e5684e6125e7
+game/script/ch_tea.progression.json 98bf1ca06ddeb949d213851db129f855c7269ae2a482297aefbc144f476d037b
+game/script/ch_together_room.yarn bfa0af25813b1cfd5cb6c4a8ebf6596c72deca4161b1e634ca420e85e2b264a6
+game/script/ch_together.progression.json bccc14381534bfa8613fee81288985f0bf94c4d9eeaeff4165ec6c1db4765fe2
+game/script/index.json a416207430e6367121ab8e2db826af9199e1cafacb4baca959321a4c2517eea9
+ked-project.json 4cf379c4c427e66211a19563ccacbdf3c1893edd966152d6a836a88a952469f5
+story/chapters/sf_00000001.vnstory.json 9ac7b7a2997b0baaa0229e3be9b702c7fc3b12522c2dbdeae92abce4bfa2c79d
+story/chapters/sf_00000002.vnstory.json 3b94ce4c739330ad9b506261e54e42e1f450e442aebcf74c01c1a7a2d7286f94
+story/chapters/sf_00000003.vnstory.json e738fd0322fcfcf4af87e4c5f3193ac96e05d6724e63cbad5751b38cfa4fed2f
+story/chapters/sf_00000004.vnstory.json 986c673e7c3e12f825ffe98ba040a2a602df130aea6b38f72244ac9bf4464645
+story/chapters/sf_00000005.vnstory.json 1016491c0ce179bad1a17f345bad45bd53f23c2954f37c5c95c972e14bb3f5c0
+story/chapters/sf_00000006.vnstory.json f6a72f70e668c63a880f1a827be954b9eab191bf6839ccd0669cddbe326efba4
+story/chapters/sf_00000007.vnstory.json 26ca4f9b5dc59b95e9ced1a527a6b20c7df9bb714fb1034e36b4355833ce1f8b
+story/chapters/sf_00000008.vnstory.json 800658f45d47bf5295f0a676480139d698b6c935a363c566bea66d9d0bc170b8
+story/exported/.delivered.json c71f02e2f5a22be62c80a060de6f603e9b3198ab4e814b9ec2d03e1b5de7d3e2
+story/exported/ch_alone.progression.json 109f104b95d04742c18cbf7753d0da5523c79e12a28029afb6c6a12d9d6e60d7
+story/exported/ch_break.progression.json 5fc4055713b043aaa6b4cde2d1e6378ca71e9c584a0ff52677dbcad6282d769b
+story/exported/ch_letter.progression.json a6704f9a50cd2fd5fd843b38e13146382e31a49ae42da9cd8092765ad3bb9dd5
+story/exported/ch_meet.progression.json b5158a04204a17ab8baeccd404631eb71bc2f9e8a6ee87b8063e35d75b66bb7d
+story/exported/ch_open.progression.json 354e7d23fd57cb7aefebac55d67ff142eec19466e9881f3aca38bb677beb0dd9
+story/exported/ch_promise.progression.json 5c20dc98e40f0e275de20a9cc661c54b86f850309582ca696f1d0b076e4f8703
+story/exported/ch_tea.progression.json 98bf1ca06ddeb949d213851db129f855c7269ae2a482297aefbc144f476d037b
+story/exported/ch_together.progression.json bccc14381534bfa8613fee81288985f0bf94c4d9eeaeff4165ec6c1db4765fe2
+story/exported/yarn/ch_alone_room.yarn da38725ec9d2216e465154bb7fb9e15c30574a4257dfcf4d61edcadf43619317
+story/exported/yarn/ch_break_room.yarn a3c3814b0df516654ead4ae340b0cedab3eda3605f6cfe86d0197c0bb9b98cbf
+story/exported/yarn/ch_letter_room.yarn c26f135e43cfa029df6f9adca5dc8ec0a1022c0b0f93e07383ec4885cf82eec7
+story/exported/yarn/ch_meet_room.yarn 9e371527e48c7775e78c7b0b5315f091300e1b85e49c4023aebb15e2ed343eb0
+story/exported/yarn/ch_open_room.yarn 46760b415ff92b4b428e122454bca77843844fea014654f8a1038607cbd34a67
+story/exported/yarn/ch_promise_room.yarn e4a10f20ce1eb148afe41e8e881ffba85f47bedc4bf90a073db529f60bdd69bf
+story/exported/yarn/ch_tea_room.yarn 46ad0c48b26633d2f5e72c45f8bf657db7fab7e126ec7243b0e0e5684e6125e7
+story/exported/yarn/ch_together_room.yarn bfa0af25813b1cfd5cb6c4a8ebf6596c72deca4161b1e634ca420e85e2b264a6
+story/project.vnproject.json a40f363868b17d820d5feb7d0753b4e952a75d1c186c11a5d718d1b86b409b7f
+
+classic · Director + Tools · 합성 후
+ked-project.json 307d419e20b5ec7ef4bac5e2da1f202e58eb82c3763610a797b3e184bcef95fe
+game/script/a_arrive_room.yarn 313aa3569b8f8fcdba382e7b39f27bf042936b50f5dfbf35502023f738e83e0c
+game/script/a_arrive.progression.json 1d2b741614f1a9624762fa69fd21dde9f9614a3cfde833f5575e0b9ea88a574d
+game/script/index.json 86e419d1ccff30e49f5b203b2b8c171995bb7fd1c1b38824ca219c8575b91c04
+game/script/z_depart_room.yarn 37d93085f0a3c96873688e632fd0220cd71ed64eba36a7ec5c1e487abae9bcac
+game/script/z_depart.progression.json a1ea9ea23d0209d3d390f354205089b0874f7368c7f21f1ae711142b38a5ea4d
+story/project.vnproject.json 3f5d80681bf4547a1b77fe213b95d4f373c4f4f11cee2b9b3fb6cb3e0760a00e
+story/chapters/sf_00000001.vnstory.json 416a3df9c86eff09fc1cf6c697b3eae0467c403907d66f43d403a9efff5f14b2
+story/chapters/sf_00000002.vnstory.json d77d8b89411906ac02ccfa396bffc0921ca7ccb2d04bcdf2094dd8b072419238
+story/exported/.delivered.json 828cf8e0b065751662d280f3b1a571734958bace5b8daaeaeb07145fd4f1bc05
+story/exported/a_arrive.progression.json 1d2b741614f1a9624762fa69fd21dde9f9614a3cfde833f5575e0b9ea88a574d
+story/exported/z_depart.progression.json a1ea9ea23d0209d3d390f354205089b0874f7368c7f21f1ae711142b38a5ea4d
+story/exported/yarn/a_arrive_room.yarn 313aa3569b8f8fcdba382e7b39f27bf042936b50f5dfbf35502023f738e83e0c
+story/exported/yarn/z_depart_room.yarn 3f05eb1e3eaeaf78f1d4c07809bd8481d39faaca61094d1e1a8a0a12f48c0846
+story/staging/.composed.json 4b1b08826ac0a59f766aa3b25af2660510ac33de0c1ee8d08ee7c17af3d59b43
+story/staging/z_depart_room.yarn ae3147a525ff6fa78aa4d9edb0928ef4df8ba6fb05022e22d4237e1b67b907e4
+
+dev · 0ded51e5d9935446553be9fca4cf416b4650063a · git status --short -uall
+ M README.md
+ M docs/chapter-layer-guide.en.md
+ M docs/chapter-layer-guide.md
+ M docs/design/two-graphs.md
+ M docs/handover.md
+ M docs/runtime-contract.md
+ M docs/writer-guide.en.md
+ M docs/writer-guide.md
+ D samples/RuntimeSamples/PresentationDemo/exported/presentation_demo.progression.json
+ D samples/RuntimeSamples/PresentationDemo/presentation_demo.vnproject.json
+ D samples/RuntimeSamples/PresentationDemo/runtime.target.json
+ D samples/RuntimeSamples/PresentationDemo/story/sf_jqi49p9s.vnstory.json
+ M samples/RuntimeSamples/README.md
+ M src/Vn.App/App.axaml.cs
+ M src/Vn.App/MainWindow.Hierarchy.cs
+ M src/Vn.App/MainWindow.KedStory.cs
+ M src/Vn.App/MainWindow.Play.cs
+ M src/Vn.App/MainWindow.axaml.cs
+ M src/Vn.App/Services/AuthoringSession.cs
+ M src/Vn.App/Strings/Ui.en.resx
+ M src/Vn.App/Strings/Ui.resx
+ M src/Vn.App/StudioModule.cs
+ M src/Vn.App/Views/ChapterGraphView.axaml.cs
+ M src/Vn.App/Views/GraphEditorView.axaml.cs
+ M src/Vn.App/Views/SettingsWindow.cs
+ M src/Vn.App/WorkspaceSave.cs
+ M src/Vn.App/WorkspaceWire.cs
+ M src/Vn.Authoring/Chapters/ChapterDocument.cs
+ M src/Vn.Authoring/Chapters/ChapterExportService.cs
+ M src/Vn.Authoring/Chapters/ChapterGraphModel.cs
+ M src/Vn.Authoring/Chapters/ChapterSceneEntryCheck.cs
+ M src/Vn.Authoring/Chapters/ChapterYarnExporter.cs
+ M src/Vn.Authoring/Chapters/ExportDelivery.cs
+ M src/Vn.Authoring/Model/StoryFile.cs
+ D src/Vn.Authoring/Playing/PlayerLink.cs
+ D src/Vn.Authoring/Playing/PlayerOutside.cs
+ M src/Vn.Authoring/Serialization/ExportDestinations.cs
+ M src/Vn.Authoring/Serialization/JsonSupport.cs
+ M src/Vn.Authoring/Serialization/KedProject.cs
+ M src/Vn.Authoring/Serialization/ProjectDiskStamp.cs
+ M src/Vn.Authoring/Serialization/ProjectFolder.cs
+ M src/Vn.Authoring/Serialization/ProjectManifestJson.cs
+ M src/Vn.Authoring/Serialization/ProjectStore.cs
+ M src/Vn.Authoring/Strings/Msg.en.resx
+ M src/Vn.Authoring/Strings/Msg.resx
+ M tests/Vn.App.Tests/AuthoringSessionTests.cs
+ M tests/Vn.App.Tests/BoardRefreshTests.cs
+ M tests/Vn.App.Tests/ChapterAddTests.cs
+ M tests/Vn.App.Tests/ChapterGraphSyncViewTests.cs
+ M tests/Vn.App.Tests/FirstChapterTests.cs
+ M tests/Vn.App.Tests/MainChromeTests.cs
+ M tests/Vn.App.Tests/NewProjectNoiseViewTests.cs
+ M tests/Vn.App.Tests/OutsideChangeTests.cs
+ D tests/Vn.App.Tests/PlayTests.cs
+ M tests/Vn.App.Tests/SettingsWindowTests.cs
+ M tests/Vn.App.Tests/StartPathTests.cs
+ M tests/Vn.App.Tests/StarterProjectTests.cs
+ M tests/Vn.Authoring.Tests/BoardItemTests.cs
+ M tests/Vn.Authoring.Tests/CardWritingTests.cs
+ M tests/Vn.Authoring.Tests/Chapters/ChapterYarnExportServiceTests.cs
+ M tests/Vn.Authoring.Tests/Chapters/ChapterYarnExportTests.cs
+ D tests/Vn.Authoring.Tests/Chapters/ExportDeliveryInKedProjectTests.cs
+ D tests/Vn.Authoring.Tests/Chapters/ExportDeliveryTests.cs
+ M tests/Vn.Authoring.Tests/Chapters/RuntimeSampleTests.cs
+ M tests/Vn.Authoring.Tests/Composing/StComposerTests.cs
+ M tests/Vn.Authoring.Tests/DialogueNodeCreationTests.cs
+ M tests/Vn.Authoring.Tests/GraphProjectionTests.cs
+ M tests/Vn.Authoring.Tests/KedProjectTests.cs
+ M tests/Vn.Authoring.Tests/LineIdRoundTripTests.cs
+ D tests/Vn.Authoring.Tests/Playing/PlayerLinkTests.cs
+ M tests/Vn.Authoring.Tests/ProjectDiskStampTests.cs
+ M tests/Vn.Authoring.Tests/ProjectFolderTests.cs
+ M tests/Vn.Authoring.Tests/RenameCarriesReferencesTests.cs
+ M tests/Vn.Authoring.Tests/ScenarioLineIdentityTests.cs
+ M tests/Vn.Authoring.Tests/ScenarioPasteTests.cs
+ M tests/Vn.Authoring.Tests/SerializationTests.cs
+ M tests/Vn.Authoring.Tests/StaleStoryFilesTests.cs
+ M tests/fixtures/festival-eve/festival_eve.vnproject.json
+ D tests/fixtures/festival-eve/story/sf_tw95x0hn.vnstory.json
+?? docs/L08-REPORT.ko.md
+?? samples/RuntimeSamples/PresentationDemo/story/chapters/sf_jqi49p9s.vnstory.json
+?? samples/RuntimeSamples/PresentationDemo/story/exported/presentation_demo.progression.json
+?? samples/RuntimeSamples/PresentationDemo/story/project.vnproject.json
+?? src/Vn.Authoring/Serialization/DirectorSave.cs
+?? tests/fixtures/festival-eve/chapters/sf_tw95x0hn.vnstory.json
+?? tools/Test-L08Compose.ps1
+?? docs/L08-evidence.txt

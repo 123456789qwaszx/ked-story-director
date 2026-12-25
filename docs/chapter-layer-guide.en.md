@@ -1,5 +1,7 @@
 # Chapter layer guide
 
+> **L08** uses one manuscript per Launcher project. Open `story/project.vnproject.json`. Saving writes to `game/script/`. The earlier instructions below for project setup, output folders and playback are obsolete. See [current layout](../README.md#저장-구조).
+
 How to use the layer where chapters (episode structure · branches · conditions · stats) are built. It's a different layer from the
 [Writer's guide](writer-guide.en.md), where you write dialogue line by line — **the Writer's guide covers the [Script] tab (dialogue · choices · branches);
 this document covers the [Structure] tab (episode structure · conditions · stats)**. The exact rules of the screens and data are in

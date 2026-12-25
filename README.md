@@ -3,9 +3,7 @@
 **이야기의 뼈대와 대사를 쓰는 툴.** 비주얼 노벨 저작 도구 — C#/.NET 10 + Avalonia, 한국어 코드베이스. 화면은 한국어 · 영어 두 벌이다.
 작가에게 보이는 이름은 **「스토리 디렉터」**(실행 파일 `StoryDirector`)이고, 솔루션 · 프로젝트 · 네임스페이스(`VnTool.sln` · `Vn.App`)는 안의 이름이다.
 
-만들어 내는 것은 **원고(프로젝트 폴더)** 와 유니티 런타임(별도 저장소 `ked-presentation-runtime`)이 먹는 **`exported/{챕터}.progression.json`**,
-그리고 작가가 대사만으로 굴러가는지 보는 **대사만 있는 Yarn**(`exported/yarn/` — 장면마다 한 파일, 메모는 주석)이다.
-**연출(표정 · 이동 · 카메라 같은 줄 단위 명령 · 연출이 든 게임용 Yarn)은 이 툴에 없다.**
+원고와 진행 그래프를 편집하고 재생 목차, 진행 JSON, 장면별 대사 Yarn을 출력합니다. 연출 명령은 Story Tools가 편집하고 합성합니다.
 
 ## 두 그래프
 
@@ -30,7 +28,7 @@
   문구를 적어 다른 카드로 끌면 선택지, 맨 위 「자동」 칸을 끌면 자동 길입니다. [구성]에서는 그 ID와 간선의 조건 · 스탯변화를 고칩니다.
   **창구가 둘이지 값이 사는 곳은 하나**입니다.
 - 챕터 조건은 그 챕터의 대사 카드 조건 목록에 바로 뜹니다(카드는 조건 이름을 들고, 식은 [구성]에서 고친 그대로 따라갑니다).
-- **진행 JSON**은 검증을 통과하면 저절로 나갑니다. 저장은 프로젝트를 씁니다.
+- **진행 JSON**은 저장할 때 검증을 통과한 뒤 작성합니다.
 - 툴이 만들지 않는 모양의 프로젝트(카드 없는 에피소드 · 장면 없는 에피소드 등)는 **열지 않습니다** — 고쳐 받지 않고 까닭을 알립니다.
 
 **각 값의 주인은 한 곳뿐**이라는 것이 설계 전체를 관통하는 규칙입니다. 같은 사실이 두 곳에
@@ -44,26 +42,25 @@
 
 ## 저장 구조
 
+Launcher가 만든 작품 폴더를 선택하거나 `story/project.vnproject.json`의 절대 경로를 전달합니다. 최초 생성 시에만 `StoryDirector.exe --create-manuscript "<원고 목차 절대 경로>"`를 사용합니다.
+
 ```text
-MyStory/
-├─ project.vnproject.json      매니페스트(형식 5) — 목차 · 챕터 · 화자 · 파일을 넘나드는 관계. 폴더에 하나뿐이어야 한다
-├─ story/sf_xxxxxxxx.vnstory.json  판(챕터마다 하나)과 그 위의 카드·노드 — 카드는 제 대본(줄 신원 + 본문)을 든다
-├─ runtime.target.json         (있으면) 복제할 폴더 — gameFolder(진행 JSON) · dialogueYarnFolder(대사 Yarn). 저장할 때 exported/를 거기로 복제한다([⚙ 설정]의 「내보내기」가 적는다)
-└─ exported/                   툴의 작업 사본 — 고칠 때마다 저절로 나간다
-   ├─ ch01.progression.json    런타임 수입물 — 검증을 통과하면 나간다
-   └─ yarn/ch01_scene01.yarn   대사만 있는 Yarn — 장면마다 하나, 게임 폴더로는 보내지 않는다
+작품/
+├─ ked-project.json
+├─ story/
+│  ├─ project.vnproject.json
+│  ├─ chapters/<fileId>.vnstory.json
+│  ├─ exported/
+│  │  ├─ .delivered.json
+│  │  ├─ <ChapterId>.progression.json
+│  │  └─ yarn/<장면 파일>.yarn
+│  └─ staging/                         연출 원본과 Tools의 .composed.json
+└─ game/script/                        index.json, 진행 JSON과 최종 Yarn
 ```
 
-**보낼 곳에는 저장(Ctrl+S)할 때만 보냅니다** — 진행 JSON의 보낼 곳이 게임 폴더(게임이 진행 JSON을 읽는 폴더)이고, 대사 Yarn도 따로
-정할 수 있습니다. 이 툴이 보낸 그대로인 지난 파일만 걷습니다.
+열기와 편집 중에는 출력을 바꾸지 않습니다. Ctrl+S로 저장할 때 연출 원본이 있으면 Tools가 모든 최종 Yarn을 작성합니다. 연출이 없으면 Director가 대사 Yarn을 확정합니다. 외부 변경이나 합성 실패가 감지되면 직전 재생본을 보존합니다.
 
-**ked 프로젝트 안의 이야기는 보낼 곳을 적지 않아도 됩니다**(2026-12-10) — 뿌리에 `ked-project.json`이 있는 폴더(ked 프로젝트)의
-`stories/<이야기>/`에 든 프로젝트는 저장할 때 `game/story/<이야기>/`로 갑니다(플레이어 `KedPlayer`가 읽는 곳 — 폴더는 저절로 만듭니다).
-진행 JSON은 늘, 대사 Yarn은 **연출 층(`stories/<이야기>/staging` 폴더)이 없을 때만** 갑니다 — 연출 층이 있으면 게임 Yarn은 합치기
-(ked-story-tools)가 씁니다 — 그런 이야기는 **저장할 때마다 이 툴이 합치기를 부릅니다**(`st compose` — Story Tools를 켜 두지 않아도 고친
-대사가 플레이어에 나옵니다. Story Tools가 그 PC에 없으면 합치지 못했다고 알립니다). 위 띠의 **「▶ 재생」(F6)** 은 저장하고, 고른 줄을 플레이어에서 틉니다(ked 프로젝트 안에서만 켜집니다).
-
-프로젝트는 형식 5만 엽니다 — 그 앞의 형식 1~4(대본이 따로 서거나 연출을 담은 옛 프로젝트 · 0.3.x까지의 프로젝트)는 열지 않고 알립니다.
+Workbench 안에서는 Ctrl+S로 저장과 합성을 요청하고 F6으로 선택한 줄을 미리 봅니다. [L08 검증 및 인계](docs/L08-REPORT.ko.md)에 저장 요청과 사본 위치를 정리했습니다.
 
 ## 실행
 
@@ -74,7 +71,7 @@ dotnet run --project .\src\Vn.App\Vn.App.csproj
 ## 검증
 
 ```powershell
-dotnet test .\VnTool.sln
+dotnet test .\VnTool.sln -c Release
 ```
 
 테스트 프로젝트는 둘(`Vn.Authoring.Tests` · `Vn.App.Tests` — Avalonia 헤드리스)입니다. 요약 줄이 둘인지 세어 보세요 —

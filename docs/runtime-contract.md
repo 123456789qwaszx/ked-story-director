@@ -1,5 +1,7 @@
 # 런타임 계약서
 
+> **L08 변경 안내** 아래의 프로젝트 생성·경로·출력 설정·재생 절차는 이전 버전 기준입니다. Launcher에서 만든 작품의 `story/project.vnproject.json`을 열고 Workbench에서 미리 봅니다. [현재 저장 구조](../README.md#저장-구조)를 따르세요.
+
 ked-story-director가 게임(유니티 런타임 `ked-presentation-runtime`)에 건네는 것과 그 규칙이다. 이 툴이 내는 것은 둘뿐이다:
 
 | 산출물 | 어디 | 누가 읽나 |
