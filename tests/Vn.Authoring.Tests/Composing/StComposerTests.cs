@@ -23,7 +23,7 @@ public sealed class StComposerTests : IDisposable
         }
     }
 
-    private KedStory Story => new(Path.Combine(_root, "work"), "tale");
+    private KedStory Story => new(Path.Combine(_root, "work"));
 
     private sealed class FakeOutside : IStOutside
     {
@@ -51,7 +51,7 @@ public sealed class StComposerTests : IDisposable
     /// <summary><c>st compose --json</c>의 출력을 본뜬 것 — 이 툴이 읽는 칸과 읽지 않는 칸을 함께.</summary>
     private static string Json(string files = "", string errors = "") => $$"""
         {
-          "staging": "C:\\work\\stories\\tale\\staging",
+          "staging": "C:\\work\\story\\staging",
           "scenes": 2,
           "lines": 10,
           "dryRun": false,

@@ -164,7 +164,7 @@ public sealed class ChapterExportService
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        string fingerprint = Fingerprint(entry.Model, BoardNames(project, entry.ChapterId)) + SpeakerKeys(project, entry.Model) +
+        string fingerprint = entry.Model.StartEpisode?.EpisodeId + "|" + Fingerprint(entry.Model, BoardNames(project, entry.ChapterId)) + SpeakerKeys(project, entry.Model) +
                              ForbiddenText(project, entry.Model);
 
         if (_cache.TryGetValue(entry.ChapterId, out var cached) &&

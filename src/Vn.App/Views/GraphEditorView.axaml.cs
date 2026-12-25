@@ -233,7 +233,7 @@ public partial class GraphEditorView : UserControl
     /// </summary>
     internal void RefreshEmptyBoard()
     {
-        bool saved = _session?.ProjectPath is not null;
+        bool saved = _session?.HasManuscript == true;
 
         EmptyBoardPanel.IsVisible = _chapters.Count == 0;
         EmptyBoardText.Text = saved

@@ -14,8 +14,8 @@ namespace Vn.Authoring.Tests.Chapters;
 /// </summary>
 public sealed class RuntimeSampleTests
 {
-    private static string ManifestOf(string folder, string chapterId) =>
-        Path.GetFullPath($"../../../../../samples/RuntimeSamples/{folder}/{chapterId}.vnproject.json");
+    private static string ManifestOf(string folder) =>
+        Path.GetFullPath($"../../../../../samples/RuntimeSamples/{folder}/story/project.vnproject.json");
 
     private static string Lf(string text) => text.Replace("\r\n", "\n");
 
@@ -23,7 +23,7 @@ public sealed class RuntimeSampleTests
     [InlineData("PresentationDemo", "presentation_demo")]
     public void 원고는_검증_오류_없이_읽힌다(string folder, string chapterId)
     {
-        StoryProject project = ProjectStore.Load(ManifestOf(folder, chapterId)).Project;
+        StoryProject project = ProjectStore.Load(ManifestOf(folder)).Project;
         ChapterDocument chapter = Assert.Single(project.Chapters);
         Assert.Equal(chapterId, chapter.ChapterId);
 
@@ -45,7 +45,7 @@ public sealed class RuntimeSampleTests
     [InlineData("PresentationDemo", "presentation_demo")]
     public void 다시_내보낸_진행_JSON이_실린_것과_같다(string folder, string chapterId)
     {
-        string manifest = ManifestOf(folder, chapterId);
+        string manifest = ManifestOf(folder);
         StoryProject project = ProjectStore.Load(manifest).Project;
         ChapterGraphModel model = Assert.Single(project.Chapters).ToGraphModel(chapterId);
 

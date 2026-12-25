@@ -19,10 +19,13 @@ internal sealed class WorkspaceWire(string session, string role, string target)
     {
         var key = Environment.GetEnvironmentVariable(Variable);
         Environment.SetEnvironmentVariable(Variable, null);
-        return Guid.TryParseExact(key, "N", out _) ? key : null;
+        return key == null || ValidId(key) ? key : throw new InvalidDataException(Variable);
     }
 
-    // 경로 자체는 전송하지 않는다. writer는 원고, stager는 이야기, assets는 작품이 기준이다.
+    private static bool ValidId(string? value) =>
+        Guid.TryParseExact(value, "N", out var id) && id != Guid.Empty && id.ToString("N") == value;
+
+    // 경로 자체는 전송하지 않는다. writer는 원고, stager는 staging 폴더, assets는 작품이 기준이다.
     private static string Identity(string path)
     {
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -72,7 +75,7 @@ internal sealed class WorkspaceWire(string session, string role, string target)
             await pipe.ConnectAsync(limit.Token);
             await Write(pipe, call, limit.Token);
             var reply = await Read<WorkspaceReply>(pipe, limit.Token);
-            if (reply.Call != call || Now >= call.Deadline || !Guid.TryParseExact(reply.Instance, "N", out _) ||
+            if (reply.Call != call || Now >= call.Deadline || !ValidId(reply.Instance) ||
                 reply.Features == null || (_peer != null && _peer != reply.Instance)) return null;
             _peer = reply.Instance;
             return reply;
@@ -97,7 +100,7 @@ internal sealed class WorkspaceWire(string session, string role, string target)
                 limit.CancelAfter(role == "save" ? 55000 : 10000);
                 var call = await Read<WorkspaceCall>(pipe, limit.Token).ConfigureAwait(false);
                 if (call.Version != 1 || call.Session != session || call.Role != role || call.Target != Identity(target)
-                    || !Guid.TryParseExact(call.Request, "N", out _) || call.Deadline <= Now || call.Deadline > Now + (role == "save" ? 55000 : 10000)
+                    || !ValidId(call.Request) || call.Deadline <= Now || call.Deadline > Now + (role == "save" ? 55000 : 10000)
                     || call.Value?.Length > 256 || call.Revision < 0) continue;
                 string result;
                 if (!_seen.Add(call.Request)) result = "duplicate";

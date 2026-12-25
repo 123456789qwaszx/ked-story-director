@@ -148,8 +148,8 @@ public class SerializationTests
         try
         {
             var project = new StoryProject { Title = "여러 파일" };
-            var first = new StoryFile("sf_a", "A", "story/a.vnstory.json");
-            var second = new StoryFile("sf_b", "B", "story/b.vnstory.json");
+            var first = new StoryFile("sf_a", "A", "chapters/sf_a.vnstory.json");
+            var second = new StoryFile("sf_b", "B", "chapters/sf_b.vnstory.json");
             project.Files.Add(first);
             project.Files.Add(second);
             project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "A" });
@@ -161,17 +161,17 @@ public class SerializationTests
             ProjectStore.Save(manifestPath, project);
 
             Assert.True(File.Exists(manifestPath));
-            Assert.True(File.Exists(Path.Combine(directory, "story", "a.vnstory.json")));
-            Assert.True(File.Exists(Path.Combine(directory, "story", "b.vnstory.json")));
+            Assert.True(File.Exists(Path.Combine(directory, "chapters", "sf_a.vnstory.json")));
+            Assert.True(File.Exists(Path.Combine(directory, "chapters", "sf_b.vnstory.json")));
             string manifest = File.ReadAllText(manifestPath);
-            string firstStory = File.ReadAllText(Path.Combine(directory, "story", "a.vnstory.json"));
+            string firstStory = File.ReadAllText(Path.Combine(directory, "chapters", "sf_a.vnstory.json"));
             Assert.DoesNotContain("\"nodes\"", manifest);
             Assert.Contains("\"nodes\"", firstStory, StringComparison.Ordinal);
 
             ProjectLoadResult loaded = ProjectStore.Load(manifestPath);
             Assert.Equal(new[] { "sf_a", "sf_b" }, loaded.Project.Files.Select(file => file.Id));
             Assert.Equal(new[] { "nd_a", "nd_b" }, loaded.Project.EnumerateNodes().Select(node => node.Id));
-            Assert.Equal("story/b.vnstory.json", loaded.Project.Files[1].RelativePath);
+            Assert.Equal("chapters/sf_b.vnstory.json", loaded.Project.Files[1].RelativePath);
         }
         finally
         {
@@ -214,8 +214,8 @@ public class SerializationTests
         secondScript.Lines.Add(new ScriptLine("ln_b"));
         secondScript.RequireLocale(secondScript.PrimaryLocale).Entries["ln_b"] = new LocalizedLine("", "고정");
 
-        var first = new StoryFile("sf_a", "A", "story/a.vnstory.json");
-        var second = new StoryFile("sf_b", "B", "story/b.vnstory.json");
+        var first = new StoryFile("sf_a", "A", "chapters/sf_a.vnstory.json");
+        var second = new StoryFile("sf_b", "B", "chapters/sf_b.vnstory.json");
         first.Nodes.Add(new DialogueNode("nd_a", "A") { Script = firstScript, IsBranchCard = true });
         second.Nodes.Add(new DialogueNode("nd_b", "B") { Script = secondScript, IsBranchCard = true });
         project.Files.Add(first);
@@ -228,8 +228,8 @@ public class SerializationTests
             ProjectStore.Save(manifestPath, project);
             string manifestBefore = File.ReadAllText(manifestPath);
             // 형식 4 — 대본은 카드와 함께 판 파일에 든다. 줄 하나를 고치면 그 카드의 판만 바뀐다.
-            string firstPath = Path.Combine(directory, "story", "a.vnstory.json");
-            string secondPath = Path.Combine(directory, "story", "b.vnstory.json");
+            string firstPath = Path.Combine(directory, "chapters", "sf_a.vnstory.json");
+            string secondPath = Path.Combine(directory, "chapters", "sf_b.vnstory.json");
             string firstBefore = File.ReadAllText(firstPath);
             string secondBefore = File.ReadAllText(secondPath);
 
@@ -318,14 +318,14 @@ public class SerializationTests
     public void manifest의_파일_Id와_실제_StoryFile_Id가_다르면_열지_않는다()
     {
         string directory = TempDirectory();
-        Directory.CreateDirectory(Path.Combine(directory, "story"));
+        Directory.CreateDirectory(Path.Combine(directory, "chapters"));
         string manifestPath = Path.Combine(directory, "project.vnproject.json");
         File.WriteAllText(manifestPath, """
             { "formatVersion": 5, "title": "다른 Id", "files": [
-              { "id": "sf_manifest", "name": "A", "path": "story/a.vnstory.json" }
+              { "id": "sf_manifest", "name": "A", "path": "chapters/sf_manifest.vnstory.json" }
             ] }
             """);
-        File.WriteAllText(Path.Combine(directory, "story", "a.vnstory.json"), """
+        File.WriteAllText(Path.Combine(directory, "chapters", "sf_manifest.vnstory.json"), """
             { "formatVersion": 3, "fileId": "sf_actual", "name": "A", "nodes": [] }
             """);
 
@@ -342,7 +342,7 @@ public class SerializationTests
 
     [Theory]
     [InlineData("../outside.vnstory.json")]
-    [InlineData("story/../outside.vnstory.json")]
+    [InlineData("chapters/../outside.vnstory.json")]
     [InlineData("/root/outside.vnstory.json")]
     public void StoryFile_경로는_프로젝트_밖을_가리킬_수_없다(string relativePath)
     {
@@ -358,13 +358,13 @@ public class SerializationTests
     public void 챕터가_아닌_판은_저장하지_않는다()
     {
         var project = new StoryProject();
-        project.Files.Add(new StoryFile("sf_a", "A", "story/a.vnstory.json"));
+        project.Files.Add(new StoryFile("sf_a", "A", "chapters/sf_a.vnstory.json"));
         Assert.Throws<InvalidDataException>(() => ProjectManifestJson.Write(project));
 
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "A" });
         ProjectManifestJson.Write(project);
 
-        project.Files.Add(new StoryFile("sf_a2", "A", "story/a2.vnstory.json"));
+        project.Files.Add(new StoryFile("sf_a2", "A", "chapters/sf_a2.vnstory.json"));
         Assert.Throws<InvalidDataException>(() => ProjectManifestJson.Write(project));
     }
 

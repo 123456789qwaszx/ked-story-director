@@ -104,25 +104,23 @@
     <value>Deleted chapter “{0}” (and {1:card|cards} in the [Script] tab). Undo (Ctrl+Z) brings it back.</value>
   </data>
   <data name="Main_FolderForNewProject" xml:space="preserve">
-    <value>Folder for the new project</value>
+    <value>Empty project folder created by Launcher</value>
   </data>
   <data name="Main_NewProject" xml:space="preserve">
-    <value>New project</value>
+    <value>Create manuscript</value>
   </data>
   <data name="Main_CreatedNewProjectPressCreate" xml:space="preserve">
-    <value>Created a new project — press [＋ Create first chapter] in the middle of the board to add the first chapter and scene with a card.</value>
+    <value>Manuscript created. Press [＋ Create first chapter] to begin.</value>
   </data>
   <data name="Main_OpenProjectFolder" xml:space="preserve">
     <value>Open a KED project or manuscript folder</value>
   </data>
-  <data name="Main_PickKedStory" xml:space="preserve">
-    <value>Choose a story to edit</value>
-  </data>
+
   <data name="Main_NoStoryInProject" xml:space="preserve">
-    <value>This project has no available stories. Create a story in the launcher’s project editor.</value>
+    <value>No manuscript. Create one in an empty project or restore it if playback files exist.</value>
   </data>
   <data name="Main_SaveBeforeChangingStory" xml:space="preserve">
-    <value>Save your current manuscript before switching projects.</value>
+    <value>Save the manuscript before changing projects.</value>
   </data>
   <data name="Main_OpenProject" xml:space="preserve">
     <value>Open project</value>
@@ -131,7 +129,7 @@
     <value>The folder picker can't be opened in this environment.</value>
   </data>
   <data name="Main_ThereIsNoProjectFolder" xml:space="preserve">
-    <value>There is no project folder — choose a folder with [New project…] in the File menu.</value>
+    <value>Open a project or create its first manuscript.</value>
   </data>
   <data name="Main_Save" xml:space="preserve">
     <value>Save</value>
@@ -182,10 +180,10 @@
     <value>Couldn't complete “{0}”. {1}</value>
   </data>
   <data name="Main_NewProject2" xml:space="preserve">
-    <value>New project…</value>
+    <value>Create manuscript…</value>
   </data>
   <data name="Main_ChooseFolderToCreateProject" xml:space="preserve">
-    <value>Choose a folder to create the project in (project.vnproject.json · story/).</value>
+    <value>Create a manuscript in an empty Launcher project.</value>
   </data>
   <data name="Main_Open" xml:space="preserve">
     <value>Open…</value>
@@ -203,7 +201,7 @@
     <value>📂 Work folder</value>
   </data>
   <data name="Main_OpensWorkFolderExportedIn" xml:space="preserve">
-    <value>Opens the work folder (exported/ in the project folder) — the per-chapter progression JSON and Yarn dialogue (yarn/) that the tool writes automatically are here.</value>
+    <value>Open story/exported to see saved progression and dialogue files.</value>
   </data>
   <data name="Main_Settings2" xml:space="preserve">
     <value>⚙ Settings</value>
@@ -214,11 +212,9 @@
   <data name="Main_PlayAction" xml:space="preserve">
     <value>Play</value>
   </data>
-  <data name="Main_PlayTip" xml:space="preserve">
-    <value>Saves, then plays the selected line in the player (F6) — the dialogue line picked in the inspector, otherwise the first line of the selected card, otherwise the story from the start.</value>
-  </data>
+
   <data name="Main_PlayOutsideTip" xml:space="preserve">
-    <value>Playing works only for a project inside stories/&lt;story&gt; of a ked project (a folder with ked-project.json).</value>
+    <value>Open this manuscript in Workbench to preview it.</value>
   </data>
   <data name="Main_PlayOldGameNote" xml:space="preserve">
     <value> · Something wasn't exported — the player shows the old version (see the validation report in the [Structure] tab).</value>
@@ -227,7 +223,7 @@
     <value>Save and play the selected line in the player (“▶ Play” in the top bar — only inside a ked project)</value>
   </data>
   <data name="Main_SettingsScriptBoardSizeMirror" xml:space="preserve">
-    <value>Settings — [Script] board size · mirror folders (game folder etc.) · shortcuts · minimap · fewer hints</value>
+    <value>Settings · Board size · Exported files · Shortcuts · Minimap · Guides</value>
   </data>
   <data name="Main_ThisProjectSFilesWere" xml:space="preserve">
     <value>⚠ This project's files were changed elsewhere (e.g. a pull in GitHub Desktop). Saving has stopped because this window has unsaved changes — choose which to keep.</value>
@@ -356,7 +352,7 @@ The two climb the hill without a word.</value>
     <value>Cancel</value>
   </data>
   <data name="Settings_AlwaysWrittenToWorkFolder" xml:space="preserve">
-    <value>Always written to the work folder (exported/), and copied to the chosen folders when you save (Ctrl+S).</value>
+    <value>Saving writes dialogue and progression to story/exported and playback files to game/script.</value>
   </data>
   <data name="Settings_ForbiddenText" xml:space="preserve">
     <value>Characters dialogue can't use</value>
@@ -385,48 +381,28 @@ The two climb the hill without a word.</value>
   <data name="Settings_CouldnTReadPath" xml:space="preserve">
     <value>Couldn't read the path — {0}</value>
   </data>
-  <data name="Settings_SaveProjectFirstToChoose" xml:space="preserve">
-    <value>Save the project first to choose a mirror folder.</value>
-  </data>
-  <data name="Settings_YarnDialogueIsnTCopied" xml:space="preserve">
-    <value>Yarn dialogue isn't copied to the same place as the game folder (the progression JSON mirror folder) — the game's Yarn project would read node names twice alongside the staged Yarn and fail to compile.</value>
-  </data>
-  <data name="Settings_TurnedOffAllMirrorFolders" xml:space="preserve">
-    <value>Turned off all mirror folders — output goes to exported/ only.</value>
-  </data>
-  <data name="Settings_ChangedMirrorFoldersCopiesGo" xml:space="preserve">
-    <value>Changed the mirror folders — copies go there from the next save (Ctrl+S).</value>
-  </data>
+
   <data name="Settings_NoHasBeenWrittenTo" xml:space="preserve">
     <value>No {0} has been written to the work folder yet — it's written automatically once a chapter passes validation.</value>
   </data>
   <data name="Settings_OnePerChapterGameProgression" xml:space="preserve">
-    <value>One per chapter — the game progression file with episodes · choices · conditions ({{chapter}}{0}). The game (runtime) loads it. Its mirror folder is the folder the game reads progression JSON from (game/story/&lt;story&gt; inside a ked project). Click to show the current chapter's file in the work folder.</value>
+    <value>Show the progression file ({{chapter}}{0}) in the work folder.</value>
   </data>
   <data name="Settings_OnePerSceneYarnWith" xml:space="preserve">
-    <value>One per scene — Yarn with only dialogue · conditions · branches, no staging ({0}/{{chapter}}_{{scene}}.yarn). Use it to check that the dialogue runs on its own. Click to open the {0}/ folder in the work folder.</value>
+    <value>Show scene dialogue in the work folder ({0}).</value>
   </data>
-  <data name="Settings_SaveProjectFirstToChoose2" xml:space="preserve">
-    <value>Save the project first to choose a mirror folder (paths are written relative to the project folder).</value>
-  </data>
+
   <data name="Settings_ShowInWorkFolder" xml:space="preserve">
     <value>Show in work folder</value>
   </data>
   <data name="Settings_NotCopiedBrowseToGame" xml:space="preserve">
     <value>Not copied — pick the folder the game reads progression JSON from</value>
   </data>
-  <data name="Settings_NotCopiedBrowseToMirror" xml:space="preserve">
-    <value>Not copied — browse to a folder or paste a path</value>
-  </data>
+
   <data name="Settings_Browse" xml:space="preserve">
     <value>Browse…</value>
   </data>
-  <data name="Settings_MirrorFolder" xml:space="preserve">
-    <value>Mirror folder — {0}</value>
-  </data>
-  <data name="Settings_MirrorFolderForProgressionJSON" xml:space="preserve">
-    <value>The mirror folder for progression JSON is the folder the game reads progression JSON from (the game folder). Yarn dialogue isn't copied to the same place as the game folder (its node names would clash with the staged Yarn). Folders that don't exist aren't created.</value>
-  </data>
+
   <data name="Settings_ThisFolderDoesnTExist" xml:space="preserve">
     <value>⚠ This folder doesn't exist — it won't be created. Create the folder, then browse again.</value>
   </data>
@@ -436,9 +412,7 @@ The two climb the hill without a word.</value>
   <data name="Settings_EmptyHeldForStaging" xml:space="preserve">
     <value>Empty — not copied: this story has a staging layer, so composing writes the game Yarn</value>
   </data>
-  <data name="Settings_InKedProjectNote" xml:space="preserve">
-    <value>This project is a story inside a ked project (a folder with ked-project.json) — even with the fields empty, saving copies to {0} (the folder is created for you). Yarn dialogue goes there only while the story has no staging layer (a staging folder). To send elsewhere, fill in a field.</value>
-  </data>
+
   <data name="Settings_Width" xml:space="preserve">
     <value>Width</value>
   </data>
@@ -788,20 +762,20 @@ The two climb the hill without a word.</value>
     <value>dev build</value>
   </data>
   <data name="Settings_ExportTitle" xml:space="preserve">
-    <value>Export (choose mirror folders)</value>
+    <value>Exported files</value>
   </data>
   <data name="Settings_DefaultFont" xml:space="preserve">
     <value>Default</value>
   </data>
   <data name="Session_NoProjectYet" xml:space="preserve">
-    <value>No project yet — press [Open…] in the middle of the board for a project you received, or [New project…] to start fresh.</value>
+    <value>Use [Open…] to open a project or [Create manuscript…] for an empty project.</value>
   </data>
   <data name="Board_NoChaptersYet" xml:space="preserve">
     <value>No chapters yet.</value>
   </data>
   <data name="Board_NoProjectYetIfYou" xml:space="preserve">
     <value>No project yet.
-If you received a project, choose its folder with [Open…]; to start fresh, choose an empty folder with [New project…].</value>
+Use [Open…] or [Create manuscript…] with an empty project from Launcher.</value>
   </data>
   <data name="Board_ChooseChapter" xml:space="preserve">
     <value>Choose chapter</value>
@@ -1422,7 +1396,7 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
     <value>Opens a project you received — choose the folder containing project.vnproject.json. Same as File → [Open…].</value>
   </data>
   <data name="Board_StartsFreshChooseEmptyFolder" xml:space="preserve">
-    <value>Starts fresh — choose an empty folder to put the project in. Same as File → [New project…].</value>
+    <value>Select an empty project from Launcher.</value>
   </data>
   <data name="Board_FitAll" xml:space="preserve">
     <value>Fit all</value>
@@ -2103,7 +2077,7 @@ If you received a project, choose its folder with [Open…]; to start fresh, cho
     <value>Open or create a project and its chapters appear here.</value>
   </data>
   <data name="Hierarchy_OpenOrCreateProjectAnd2" xml:space="preserve">
-    <value>Open or create a project and its chapters appear here — [Open…] · [New project…] in the middle of the board.</value>
+    <value>Open the manuscript to see its chapters here.</value>
   </data>
   <data name="Hierarchy_NoChaptersCreateOneIn" xml:space="preserve">
     <value>No chapters. Create one in the [Script] tab.</value>
@@ -2850,7 +2824,7 @@ Stats on arrival —
     <value>Goes to the [Script] tab and creates “New chapter” with scene “New scene” and one episode — same as right-click “Add chapter” in the [Script] Hierarchy.</value>
   </data>
   <data name="Structure_CreatesAndSavesNewProject" xml:space="preserve">
-    <value>Creates and saves a new project — once saved, the folder where chapters live is set.</value>
+    <value>Create a manuscript in an empty project.</value>
   </data>
   <data name="Structure_ClickNodeSelectClickLine" xml:space="preserve">
     <value>Click a node = select
@@ -3213,21 +3187,14 @@ Changing it leaves existing cards as they are (cards with fitting on refit right
     <value>When off, chapter and scene labels on the [Script] board show only the name (the chapter's fold mark stays).</value>
   </data>
   <data name="Main_StoryConflict" xml:space="preserve">
-    <value>Invalid story location or existing files. Refresh the launcher and choose another name.</value>
+    <value>Check the existing manuscript and unsaved changes.</value>
     <comment>MainWindow.axaml.cs</comment>
   </data>
   <data name="Main_StoryReady" xml:space="preserve">
-    <value>Your first dialogue card is ready. Type your dialogue in the card.</value>
+    <value>First chapter saved.</value>
     <comment>MainWindow.axaml.cs</comment>
   </data>
-  <data name="Main_StandaloneManuscript" xml:space="preserve">
-    <value>New standalone manuscript…</value>
-    <comment>MainWindow.axaml.cs</comment>
-  </data>
-  <data name="Main_StandaloneHint" xml:space="preserve">
-    <value>To add a story to this project, choose [+ New story] in the launcher.</value>
-    <comment>MainWindow.axaml.cs</comment>
-  </data>
+
   <data name="Author_Tools" xml:space="preserve">
     <value>Author tools</value>
   </data>

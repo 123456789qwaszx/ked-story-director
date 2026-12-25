@@ -17,7 +17,7 @@ using Vn.Authoring.Strings;
 
 namespace Vn.App;
 
-internal enum StoryStart { Open, Create, InitializeEmpty }
+internal enum StoryStart { Open, Create }
 
 /// <summary>
 /// 앱 셸. 세션을 하나 만들고 그래프 화면과 노드 화면에 같은 것을 물려준다.
@@ -365,11 +365,6 @@ public partial class MainWindow : Window
         {
             _restoredRecent = true;
             OpenStartPath(start);
-            if (_session.ProjectPath is { } opened && KedProject.StoryOf(opened) is not null)
-            {
-                NewMenuItem.Header = Ui.Main_StandaloneManuscript;
-                ToolTip.SetTip(NewMenuItem, Ui.Main_StandaloneHint);
-            }
             return;
         }
 
@@ -384,7 +379,7 @@ public partial class MainWindow : Window
         {
             if (AppSettingsService.LoadRecentProject() is { } recent)
             {
-                _session.Open(recent);
+                _session.OpenKed(recent);
             }
         }
         catch (Exception exception)
@@ -414,11 +409,11 @@ public partial class MainWindow : Window
             }
             else if (File.Exists(path))
             {
-                if (_savePort == null) _session.Open(Path.GetFullPath(path));
+                if (_savePort == null) _session.OpenKed(Path.GetFullPath(path));
                 else
                 {
                     var full = Path.GetFullPath(path);
-                    _session.OpenInStudio(full);
+                    _session.OpenKed(full, hosted: true);
                     _workspacePath = full;
                     RefreshShell();
                     _session.SetStatus("작업 공간 · Ctrl+S로 저장·합성 · F6로 미리보기");
@@ -433,52 +428,6 @@ public partial class MainWindow : Window
         {
             StartupLog.TryWrite(Ui.App_LogOpenStartPath, exception);
             _session.SetStatus(string.Format(Ui.Main_CouldnTOpenGivenPath, exception.Message));
-        }
-    }
-
-    // 쓰기 명령의 대상은 작품 바로 아래의 stories/<이름> 한 곳뿐이다. 일반 열기는 폴더를 만들지 않는다.
-    private void CreateLauncherStory(string path)
-    {
-        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        string manifest = ProjectFolder.NewManifestPathIn(folder);
-        if (!Path.IsPathFullyQualified(path) || KedProject.StoryOf(manifest) is not { } story ||
-            story.Story.Length == 0 || !story.Story.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ||
-            story.Story.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" or
-                ['C', 'O', 'M', >= '1' and <= '9'] or ['L', 'P', 'T', >= '1' and <= '9'] ||
-            Path.Exists(story.GameFolder) || Directory.Exists(folder) != (_storyStart == StoryStart.InitializeEmpty))
-        {
-            _session.SetStatus(Ui.Main_StoryConflict);
-            return;
-        }
-
-        DirectoryInfo parent = Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
-        if (parent.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
-            Directory.CreateDirectory(folder).Attributes.HasFlag(FileAttributes.ReparsePoint))
-        {
-            _session.SetStatus(Ui.Main_StoryConflict);
-            return;
-        }
-
-        // 동시에 두 번 실행해도 한 창만 초기화한다. 남아 있는 작업 파일을 새 원고로 덮지 않는다.
-        string marker = Path.Combine(folder, ".creating");
-        using FileStream claim = new(marker, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
-        if (Directory.EnumerateFileSystemEntries(folder).Any(entry => entry != marker))
-        {
-            _session.SetStatus(Ui.Main_StoryConflict);
-            return;
-        }
-
-        // 수동 생성은 이미 있는 원고를 열기도 한다. 런처에서는 그 원고에 첫 챕터를 덧붙이면 안 된다.
-        if (!CreateProjectIn(folder, openExisting: false))
-        {
-            return;
-        }
-
-        CreateChapterNow(null);
-        if (_session.Project.Chapters.Count > 0)
-        {
-            _session.Save();
-            _session.SetStatus(Ui.Main_StoryReady);
         }
     }
 
@@ -696,8 +645,7 @@ public partial class MainWindow : Window
         if ((_workspacePath ?? _session.ProjectPath) is not { } path) return _session.Project.Title;
         if (_displayPath != path)
         {
-            _displayStory = KedProject.StoryOf(path) is { } story
-                ? $"{Path.GetFileName(story.Project)}  /  {story.Story}" : ProjectDisplayName(path);
+            _displayStory = _session.ProjectHash != null ? Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(path))) : ProjectDisplayName(path);
             _displayPath = path;
         }
         return _displayStory!;
@@ -736,7 +684,7 @@ public partial class MainWindow : Window
             Ui.Board_Delete,
             () =>
             {
-                ChapterDeleter.Result result = ChapterDeleter.Delete(_session.Editor, _session.ProjectPath, chapterId);
+                ChapterDeleter.Result result = ChapterDeleter.Delete(_session.Editor, null, chapterId);
 
                 if (!result.Deleted)
                 {
@@ -761,10 +709,7 @@ public partial class MainWindow : Window
     /// </summary>
     internal Button? RemoveConfirmButton { get; private set; }
 
-    /// <summary>
-    /// 새 프로젝트 = <b>폴더 하나</b>.고른 폴더에 고정 이름(<see cref="ProjectFolder.DefaultManifestName"/>)으로
-    /// 깐다. 이미 프로젝트가 있는 폴더면 덮지 않고 연다.
-    /// </summary>
+    /// <summary>Launcher가 만든 빈 작품에 최초 원고를 저장한다.</summary>
     private async void OnNewClick(object? sender, RoutedEventArgs e)
     {
         try
@@ -774,7 +719,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            CreateProjectIn(folder);
+            CreateProjectIn(new KedStory(folder).Manifest);
         }
         catch (Exception exception)
         {
@@ -782,33 +727,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// 그 폴더에 새 프로젝트를 깐다 — 이미 프로젝트가 있는 폴더면 그것을 연다. 새 프로젝트는 [대본] 탭에서 시작한다: 탭 순서가
-    /// 작업 순서라(대본 → 구성) 화를 만들고 쓰는 자리가 첫걸음이다(usability UX23 · ⛔ [구성]에서 시작했다 — 빈 [구성] 판의 첫 챕터 단추는
-    /// 어차피 [대본]으로 데려갔다).
-    /// </summary>
-    internal bool CreateProjectIn(string folder, bool openExisting = true)
-    {
-        if (ProjectFolder.WhyCannotCreateIn(folder) is { } reason)
-        {
-            _session.SetStatus(reason);
-            if (openExisting)
-            {
-                OpenFolder(folder);
-            }
-            return false;
-        }
-
-        _session.NewProject();
-        _session.Save(ProjectFolder.NewManifestPathIn(folder));
-        _session.SetStatus(Ui.Main_CreatedNewProjectPressCreate);
-        RefreshShell();
-        RebuildFileList();   // 하이어아키의 빈 목록 안내도 「저장된 프로젝트」의 것으로
-        MainTabs.SelectedItem = GraphTabItem;
-        return true;
-    }
-
-    /// <summary>열기 = 폴더 고르기.폴더 안의 유일한 manifest를 찾는다 — 없거나 둘이면 사유를 말한다.</summary>
+    /// <summary>작품 루트에서 원고를 연다.</summary>
     private async void OnOpenClick(object? sender, RoutedEventArgs e)
     {
         try
@@ -824,23 +743,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenFolder(string folder)
-    {
-        if (File.Exists(Path.Combine(folder, KedProject.FileName)))
-        {
-            OpenKedStory(folder);
-            return;
-        }
-        ProjectFolder.Found found = ProjectFolder.Find(folder);
-
-        if (!found.IsFound)
-        {
-            _session.SetStatus(found.Problem!);
-            return;
-        }
-
-        _session.Open(found.ManifestPath!);
-    }
 
     private async Task<string?> PickFolderAsync(string title)
     {
@@ -867,7 +769,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>저장한다(Ctrl+S의 일 그대로) — 저장했으면 참. 못 했으면 상태줄 · 위 띠가 까닭을 말한다. 「재생」도 이것을 지난다.</summary>
-    private bool SaveNow()
+    private bool SaveNow(bool confirmRemoval = false)
     {
         try
         {
@@ -884,7 +786,7 @@ public partial class MainWindow : Window
                 return false;
             }
 
-            _session.Save();
+            _session.Save(confirmRemoval: confirmRemoval);
             RefreshShell();
 
             // 넣지 못해 저장에 빠진 글이 있으면 그 칸을 보이고 알린다 — 「저장했습니다」만 보면 빠진 줄 모른다(2026-12-04 소유자).
@@ -898,6 +800,13 @@ public partial class MainWindow : Window
             }
 
             return true;
+        }
+        catch (StagingRemovalException)
+        {
+            var original = _session.ProjectPath;
+            ConfirmFlyout.Show(PlayButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
+                () => { if (_session.ProjectPath == original) SaveNow(confirmRemoval: true); });
+            return false;
         }
         catch (ProjectChangedOutsideException refused)
         {
@@ -952,7 +861,7 @@ public partial class MainWindow : Window
     private void ReopenFromDisk()
     {
         OutsideChangeBar.IsVisible = false;
-        _session.Open(_session.ProjectPath!);
+        _session.OpenKed(_session.ProjectPath!);
     }
 
     private void OnOutsideReloadClick(object? sender, RoutedEventArgs e) => UiGuard.Run(_session, Ui.Main_Reload, () =>

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Ked.Workspace;
 using Vn.App.Services;
 using Vn.Authoring.Chapters;
-using Vn.Authoring.Model;
+using Vn.App.Views;
 using Vn.Authoring.Serialization;
 
 namespace Vn.App;
@@ -14,6 +14,9 @@ public partial class MainWindow
     private string? _workspacePath;
     private long _saveRevision;
     private string? _saving;
+    private bool _exported;
+    private bool _confirmRemoval;
+    private long _saveDeadline;
     private bool _discardConfirmed;
     private bool PendingWorkspace => _session.IsDirty || InComposition ||
         DialogueEditor.HasPendingText || Graph.HasPendingWriting;
@@ -21,7 +24,7 @@ public partial class MainWindow
     private void PrepareSave(string key, string path)
     {
         _savePort = new WorkspaceWire(key + "-save", "save", path);
-        StudioSave = SaveWorkspace;
+        StudioSave = preview => SaveWorkspace(preview);
         MainMenu.IsVisible = WorkFolderButton.IsVisible = false;
         Graph.ProjectNewCenterButton.IsEnabled = Graph.ProjectOpenCenterButton.IsEnabled = false;
         ChapterGraph.ProjectNewCenterButton.IsEnabled = false;
@@ -54,7 +57,7 @@ public partial class MainWindow
         if (await dialog.ShowDialog<bool>(this)) { _discardConfirmed = true; Close(); }
     }
 
-    private async void SaveWorkspace(bool preview)
+    private async void SaveWorkspace(bool preview, bool confirmRemoval = false)
     {
         if (_saving != null || _savePort == null || _workspacePath == null) return;
         if (InComposition) { _session.SetStatus("입력을 확정한 뒤 저장하세요."); return; }
@@ -66,14 +69,33 @@ public partial class MainWindow
         if (refused != null || Graph.ShowUnsavedWriting() > 0 || DialogueEditor.HasPendingText || Graph.HasPendingWriting)
         { _session.SetStatus(refused ?? "입력을 확인하세요."); return; }
         if (WorkspaceLine is not { } line) { _session.SetStatus("저장할 대사를 선택하세요."); return; }
+        try
+        {
+            var story = KedProject.Require(_workspacePath);
+            if (story.ProjectHash != _session.ProjectHash) throw new InvalidDataException(KedProject.FileName);
+            KedProject.CheckPath(story.StagingFolder);
+            if (!confirmRemoval && File.Exists(Path.Combine(story.StagingFolder, ".composed.json")) &&
+                !Directory.EnumerateFiles(story.StagingFolder, "*.yarn").Any())
+            {
+                ConfirmFlyout.Show(PlayButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
+                    () => SaveWorkspace(preview, confirmRemoval: true));
+                return;
+            }
+        }
+        catch (Exception e) { _session.SetStatus(e.Message); return; }
+        _confirmRemoval = confirmRemoval;
+        _exported = false;
         _saving = ProjectSnapshotCodec.Encode(_session.Project);
         _session.SetStatus("저장 요청 중");
         try
         {
-            var reply = await _savePort.Send(_savePort.Create(preview ? "preview" : "save",line,++_saveRevision,50000));
+            var request = _savePort.Create(preview ? "preview" : "save", line, ++_saveRevision, 50000);
+            _saveDeadline = request.Deadline;
+            var reply = await _savePort.Send(request);
             string result = reply?.Result ?? "unknown";
             if (result is "saved" or "sent" or "shown" or "review" or "previewFailed")
             {
+                if (!_exported) { _session.SetStatus("내보내기 결과 미확인"); return; }
                 if (_saving != ProjectSnapshotCodec.Encode(_session.Project))
                 { _session.SetStatus("요청한 내용 저장 완료 · 이어서 편집한 내용은 미저장"); return; }
                 _session.AcceptStudioSave();
@@ -98,29 +120,19 @@ public partial class MainWindow
     // 임의 경로를 받지 않는다. 현재 저장 요청에 한해 같은 작품의 기존 임시 사본에 쓴다.
     internal bool ExportWorkspace(WorkspaceCall call)
     {
-        if (_workspacePath == null || _saving == null || call.Revision != _saveRevision ||
+        if (_exported || _workspacePath == null || _saving == null || call.Revision != _saveRevision || call.Deadline > _saveDeadline ||
             !Guid.TryParseExact(call.Value,"N",out var id) || Environment.TickCount64 >= call.Deadline) return false;
         try
         {
-            var story = new FileInfo(_workspacePath).Directory!;
-            var root = story.Parent!.Parent!;
-            if (story.Parent.Name != "stories") return false;
-            var dir = root;
-            foreach (string name in new[] { $".ked-cast-{id:N}", "copy", "stories", story.Name })
-            {
-                dir = new DirectoryInfo(Path.Combine(dir.FullName,name));
-                if (!dir.Exists || dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
-            }
-            string file = Path.Combine(dir.FullName,Path.GetFileName(_workspacePath));
-            if (!File.Exists(file) || File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) return false;
-            var project = ProjectSnapshotCodec.Decode(_saving);
+            if (_session.ProjectHash is not { } hash || id == Guid.Empty || call.Value != id.ToString("N")) return false;
+            var story = KedProject.Require(_workspacePath);
+            if (story.ProjectHash != hash) return false;
+            var copy = new KedStory(Path.Combine(story.Project, ".ked", id.ToString("N"), "copy"));
             _session.SetStatus("임시 사본에 내보내기 · 합성 중");
-            ProjectStore.Save(file,project);
-            var chapters = project.Chapters.Select(c => new ChapterEntry(c.ChapterId,c.ToGraphModel(c.ChapterId))).ToArray();
-            var result = new ChapterExportService().ExportAll(chapters,file,project);
-            return result.AllExported && result.RemoveFailed is not { Count: > 0 } &&
-                result.YarnProblems is not { Count: > 0 } && result.YarnWritten is { Count: > 0 };
+            DirectorSave.ExportCopy(copy.Manifest, ProjectSnapshotCodec.Decode(_saving), hash, _confirmRemoval);
+            _exported = Environment.TickCount64 < call.Deadline;
+            return _exported;
         }
-        catch (Exception) { return false; }
+        catch (Exception e) { _session.SetStatus(e.Message); return false; }
     }
 }

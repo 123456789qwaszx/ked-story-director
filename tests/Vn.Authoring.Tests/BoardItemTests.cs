@@ -35,7 +35,7 @@ public sealed class BoardItemTests
 
     [Theory]
     [InlineData(Festival)]
-    [InlineData("samples/RuntimeSamples/PresentationDemo/presentation_demo.vnproject.json")]
+    [InlineData("samples/RuntimeSamples/PresentationDemo/story/project.vnproject.json")]
     public void NarrativeAndDeliveryStayIntactAcrossDiskAndUndoSnapshots(string path)
     {
         StoryProject project = Load(path);

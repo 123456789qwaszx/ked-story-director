@@ -1,4 +1,7 @@
 using Avalonia.Threading;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Vn.Authoring.Serialization;
 using Ked.Workspace;
 using Vn.App.Services;
 
@@ -17,6 +20,14 @@ public class StartPathTests
     }
 
     /// <summary>카드 하나가 든 프로젝트를 그 폴더에 저장해 둔다 — 프로젝트 파일의 경로를 돌려준다.</summary>
+    internal static string CreateRoot(string root)
+    {
+        File.WriteAllText(Path.Combine(root, "ked-project.json"), """
+            {"format":"ked-project/2","projectId":"11111111111111111111111111111111","name":"작품","template":{"id":"ked-template-classic","version":"1.0.0","fingerprint":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","contentVersion":1,"saveVersion":1}}
+            """);
+        return Path.Combine(root, "story", "project.vnproject.json");
+    }
+
     private static string SaveProject(string folder)
     {
         var session = new AuthoringSession();
@@ -24,7 +35,7 @@ public class StartPathTests
         session.Editor.EnsureChapter("ch01");
         session.Editor.AddDialogueNode(session.Editor.EnsureChapterBoard("ch01"), "scene01", 0, 0);
 
-        string path = Path.Combine(folder, "tale.vnproject.json");
+        string path = CreateRoot(folder);
         session.Save(path);
         return path;
     }
@@ -37,46 +48,6 @@ public class StartPathTests
         return window;
     }
 
-    [Fact]
-    public void 작품_폴더는_원고_하나를_바로_열고_여럿이면_먼저_선택한다() => HeadlessUi.Run(() =>
-    {
-        string root = TempDirectory();
-        try
-        {
-            string marker = Path.Combine(root, "ked-project.json");
-            File.WriteAllText(marker, "{}");
-            string SaveStory(string name) => SaveProject(Directory.CreateDirectory(Path.Combine(root, "stories", name)).FullName);
-            string first = SaveStory("MainStory");
-            SaveStory(".backup");
-            var window = Show(root);
-            try
-            {
-                Assert.True(window.SessionProbe.ProjectPath == first, window.SessionProbe.StatusMessage);
-                Assert.Contains(Path.GetFileName(root) + "  /  MainStory", window.Title);
-            }
-            finally { window.Close(); }
-            var second = SaveStory("SideStory");
-            window = Show(marker);
-            try
-            {
-                Assert.Null(window.SessionProbe.ProjectPath);
-                var dialog = Assert.Single(window.OwnedWindows);
-                dialog.Close(Path.GetDirectoryName(second)!);
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(second == window.SessionProbe.ProjectPath, window.SessionProbe.StatusMessage);
-            }
-            finally { window.Close(); }
-            window = Show(root);
-            try
-            {
-                Assert.Single(window.OwnedWindows).Close();
-                Dispatcher.UIThread.RunJobs();
-                Assert.Null(window.SessionProbe.ProjectPath);
-            }
-            finally { window.Close(); }
-        }
-        finally { Directory.Delete(root, true); }
-    });
 
     [Fact]
     public void 런처가_연_원고는_포커스를_빼앗지_않고_현재_줄을_따라간다() => HeadlessUi.Run(() =>
@@ -84,9 +55,9 @@ public class StartPathTests
         string root = TempDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
-            string folder = Directory.CreateDirectory(Path.Combine(root, "stories", "MainStory")).FullName;
-            string path = Path.Combine(folder, "tale.vnproject.json");
+            CreateRoot(root);
+            string folder = Directory.CreateDirectory(Path.Combine(root, "story")).FullName;
+            string path = Path.Combine(folder, "project.vnproject.json");
             var session = new AuthoringSession();
             session.NewProject();
             session.Editor.EnsureChapter("ch01");
@@ -112,7 +83,7 @@ public class StartPathTests
             }
             try
             {
-                Assert.Contains(Path.GetFileName(root) + "  /  MainStory", window.Title);
+                Assert.Contains(Path.GetFileName(root), window.Title);
                 Assert.Null(window.SessionProbe.ProjectPath);
                 Assert.Equal("completed", Send("follow", lines[1]));
                 Assert.Equal(lines[1], window.DialogueEditorProbe.SelectedLineId);
@@ -127,13 +98,75 @@ public class StartPathTests
     });
 
     [Fact]
+    public void WorkbenchExportWritesOnlyTheBoundCopy() => HeadlessUi.Run(() =>
+    {
+        string root = TempDirectory();
+        string path = CreateRoot(root);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var initial = Show(path, StoryStart.Create);
+        var project = initial.SessionProbe.Project;
+        string node = project.StartNodeId!;
+        initial.SessionProbe.Editor.ApplyScenarioText(node, "원문");
+        initial.SessionProbe.Save();
+        string line = project.FindDialogue(node)!.Script.ActiveLines.Single().Id;
+        initial.Close();
+        string key = WorkspaceWire.NewId();
+        var writer = new WorkspaceWire(key, "writer", path);
+        var save = new WorkspaceWire(key + "-save", "save", path);
+        var window = new MainWindow(path);
+        window.ConnectWorkspace(key, path);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        string id = WorkspaceWire.NewId();
+        string copy = Path.Combine(root, ".ked", id, "copy");
+        string draft = Path.Combine(copy, "story", "project.vnproject.json");
+        foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(copy, Path.GetRelativePath(root, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+        var server = save.Serve(["save"], async call =>
+        {
+            if (call.Value != line) return "failed";
+            var wrong = await writer.Send(writer.Create("export", id, call.Revision + 1));
+            var valid = await writer.Send(writer.Create("export", id, call.Revision));
+            var repeat = await writer.Send(writer.Create("export", id, call.Revision));
+            return wrong?.Result == "rejected" && valid?.Result == "completed" && repeat?.Result == "rejected"
+                ? "saved" : "failed";
+        }, stop.Token);
+        try
+        {
+            Assert.True(window.LocateWorkspaceLine(line));
+            window.SessionProbe.Editor.ApplyScenarioText(node, "변경");
+            Dispatcher.UIThread.RunJobs();
+            window.FindControl<MenuItem>("SaveMenuItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            while (window.SessionProbe.IsDirty && !stop.IsCancellationRequested)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(5);
+            }
+            Assert.False(window.SessionProbe.IsDirty, window.SessionProbe.StatusMessage);
+            Assert.Equal("원문", ProjectStore.Load(path).Project.FindDialogue(node)!.Script.Text(line).Text);
+            Assert.Equal("변경", ProjectStore.Load(draft).Project.FindDialogue(node)!.Script.Text(line).Text);
+        }
+        finally
+        {
+            stop.Cancel();
+            server.GetAwaiter().GetResult();
+            window.Close();
+            Directory.Delete(root, true);
+        }
+    });
+
+    [Fact]
     public void 명령줄의_이름_없는_첫_인자가_열_것이다()
     {
         Assert.Null(App.StartPath(null));
         Assert.Null(App.StartPath([]));
         Assert.Null(App.StartPath(["", "  "]));
-        Assert.Equal(@"C:\작품\stories\tale\tale.vnproject.json", App.StartPath([@"C:\작품\stories\tale\tale.vnproject.json"]));
-        Assert.Equal("이야기", App.StartPath(["--어떤-옵션", "이야기", "둘째"]));
+        Assert.Equal(@"C:\작품\story\project.vnproject.json", App.StartPath([@"C:\작품\story\project.vnproject.json"]));
+        Assert.Null(App.StartPath(["--어떤-옵션", "이야기", "둘째"]));
     }
 
     [Fact]
@@ -193,14 +226,14 @@ public class StartPathTests
         string root = TempDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
-            string folder = Path.Combine(root, "stories", "MainStory");
+            CreateRoot(root);
+            string folder = Path.Combine(root, "story");
             if (empty)
             {
                 Directory.CreateDirectory(folder);
             }
-            StoryStart mode = empty ? StoryStart.InitializeEmpty : StoryStart.Create;
-            MainWindow created = Show(folder, mode);
+            StoryStart mode = StoryStart.Create;
+            MainWindow created = Show(Path.Combine(folder, "project.vnproject.json"), mode);
             string path = Path.Combine(folder, "project.vnproject.json");
             Assert.True(created.SessionProbe.ProjectPath == path, created.SessionProbe.StatusMessage);
             Assert.Single(Assert.Single(created.SessionProbe.Project.Chapters).Episodes);
@@ -209,7 +242,7 @@ public class StartPathTests
             created.Close();
 
             string before = File.ReadAllText(path);
-            MainWindow duplicate = Show(folder, mode);
+            MainWindow duplicate = Show(Path.Combine(folder, "project.vnproject.json"), mode);
             Assert.Null(duplicate.SessionProbe.ProjectPath);
             duplicate.Close();
             Assert.Equal(before, File.ReadAllText(path));
@@ -230,14 +263,14 @@ public class StartPathTests
         string root = TempDirectory();
         try
         {
-            string folder = Path.Combine(root, "stories", "test");
-            MainWindow outside = Show(folder, StoryStart.Create);
+            string folder = Path.Combine(root, "story");
+            MainWindow outside = Show(Path.Combine(folder, "project.vnproject.json"), StoryStart.Create);
             Assert.False(Directory.Exists(folder));
             outside.Close();
-            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
+            CreateRoot(root);
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "notes.txt"), "notes");
-            MainWindow occupied = Show(folder, StoryStart.InitializeEmpty);
+            MainWindow occupied = Show(Path.Combine(folder, "project.vnproject.json"), StoryStart.Create);
             Assert.Null(occupied.SessionProbe.ProjectPath);
             Assert.Single(Directory.GetFiles(folder));
             occupied.Close();
@@ -257,7 +290,7 @@ public class StartPathTests
             string path = SaveProject(folder);
             string before = File.ReadAllText(path);
             MainWindow window = Show(Path.Combine(folder, "missing"));
-            Assert.False(window.CreateProjectIn(folder, openExisting: false));
+            Assert.False(window.CreateProjectIn(path));
             Assert.Null(window.SessionProbe.ProjectPath);
             Assert.Equal(before, File.ReadAllText(path));
             window.Close();
@@ -274,21 +307,21 @@ public class StartPathTests
         string root = TempDirectory();
         try
         {
-            File.WriteAllText(Path.Combine(root, "ked-project.json"), "{}");
-            string game = Directory.CreateDirectory(Path.Combine(root, "game", "story", "MainStory")).FullName;
+            CreateRoot(root);
+            string game = Directory.CreateDirectory(Path.Combine(root, "game", "script")).FullName;
             string script = Path.Combine(game, "chapter.yarn");
             File.WriteAllText(script, "original");
-            string folder = Path.Combine(root, "stories", "MainStory");
-            MainWindow occupied = Show(folder, StoryStart.Create);
+            string folder = Path.Combine(root, "story");
+            MainWindow occupied = Show(Path.Combine(folder, "project.vnproject.json"), StoryStart.Create);
             Assert.Null(occupied.SessionProbe.ProjectPath);
             Assert.False(Directory.Exists(folder));
             Assert.Equal("original", File.ReadAllText(script));
             occupied.Close();
 
-            string busy = Directory.CreateDirectory(Path.Combine(root, "stories", "Side")).FullName;
+            string busy = Directory.CreateDirectory(Path.Combine(root, "story")).FullName;
             string marker = Path.Combine(busy, ".creating");
             File.WriteAllText(marker, "other");
-            MainWindow concurrent = Show(busy, StoryStart.InitializeEmpty);
+            MainWindow concurrent = Show(Path.Combine(busy, "project.vnproject.json"), StoryStart.Create);
             Assert.Null(concurrent.SessionProbe.ProjectPath);
             Assert.Equal("other", File.ReadAllText(marker));
             Assert.Single(Directory.GetFiles(busy));

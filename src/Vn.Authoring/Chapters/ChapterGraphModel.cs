@@ -287,7 +287,7 @@ public sealed class ChapterGraphModel
     /// 믿을지 묻지 않는다.
     /// </summary>
     public bool IsSceneRoot(ChapterEpisode episode) =>
-        ChapterSceneEntryCheck.IsEntry(Episodes, Edges, episode);
+        ChapterSceneEntryCheck.IsEntry(Episodes, Edges, episode, StartEpisode);
 
     public IReadOnlyList<ChapterEdge> Edges { get; }
 
@@ -311,12 +311,9 @@ public sealed class ChapterGraphModel
     public IEnumerable<ChapterDiagnostic> Errors =>
         Diagnostics.Where(item => item.Severity == ChapterDiagnosticSeverity.Error);
 
-    /// <summary>
-    /// 시작 에피소드 = `에피소드` 시트의 첫 행. 규격에 시작 열이 없어 <b>읽는 순서가 곧 정의</b>다.
-    /// 도달성 증명과 내보내기의 `StartEpisodeId`가 같은 이 규칙 하나를 쓴다 —
-    /// 런타임은 이 값이 비면 도달 제한을 아예 걸지 않으므로, 두 곳이 갈리면 안 된다.
-    /// </summary>
-    public ChapterEpisode? StartEpisode => Episodes.Count > 0 ? Episodes[0] : null;
+    /// <summary>원고 시작 노드가 이 챕터에 속하면 그 에피소드로 진입한다.</summary>
+    internal ChapterEpisode? Entry { get; init; }
+    public ChapterEpisode? StartEpisode => Entry ?? Episodes.FirstOrDefault();
 
     public ChapterEpisode? FindEpisode(string episodeId) =>
         Episodes.FirstOrDefault(item => string.Equals(item.EpisodeId, episodeId, StringComparison.Ordinal));

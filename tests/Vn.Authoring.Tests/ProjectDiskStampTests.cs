@@ -5,7 +5,7 @@ using Vn.Authoring.Serialization;
 namespace Vn.Authoring.Tests;
 
 /// <summary>
-/// <b>프로젝트 파일의 디스크 지문</b> (2026-11-19 · writer-release WR1) — 목차와 <c>story/</c>의 판 파일을 내용으로 견준다. 작가와 프로젝트를
+/// <b>프로젝트 파일의 디스크 지문</b> (2026-11-19 · writer-release WR1) — 목차와 <c>chapters/</c>의 판 파일을 내용으로 견준다. 작가와 프로젝트를
 /// Git으로 주고받으니, 열어 둔 사이 받은(Pull) 파일을 저장이 말없이 덮지 않게 하는 재료다.
 /// </summary>
 public sealed class ProjectDiskStampTests : IDisposable
@@ -29,7 +29,7 @@ public sealed class ProjectDiskStampTests : IDisposable
         Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
 
         // 같은 내용으로 다시 쓰면(날짜만 바뀐다) 같은 것이다.
-        string story = Directory.GetFiles(Path.Combine(_directory, "story")).Single();
+        string story = Directory.GetFiles(Path.Combine(_directory, "chapters")).Single();
         File.WriteAllBytes(story, File.ReadAllBytes(story));
         Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
 
@@ -41,13 +41,13 @@ public sealed class ProjectDiskStampTests : IDisposable
 
         // 판 파일이 늘었다(다른 곳이 챕터를 더했다) · 줄었다 — 달라진 것은 그 파일이다.
         ProjectDiskStamp now = ProjectDiskStamp.Read(manifest);
-        string extra = Path.Combine(_directory, "story", "sf_zzzzzzzz.vnstory.json");
+        string extra = Path.Combine(_directory, "chapters", "sf_zzzzzzzz.vnstory.json");
         File.WriteAllText(extra, "{}");
-        Assert.Equal(new[] { Path.Combine("story", "sf_zzzzzzzz.vnstory.json") }, ProjectDiskStamp.Read(manifest).ChangedFrom(now));
+        Assert.Equal(new[] { Path.Combine("chapters", "sf_zzzzzzzz.vnstory.json") }, ProjectDiskStamp.Read(manifest).ChangedFrom(now));
         File.Delete(extra);
         Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(now));
         File.Delete(story);
-        Assert.Equal(new[] { Path.Combine("story", Path.GetFileName(story)) }, ProjectDiskStamp.Read(manifest).ChangedFrom(now));
+        Assert.Equal(new[] { Path.Combine("chapters", Path.GetFileName(story)) }, ProjectDiskStamp.Read(manifest).ChangedFrom(now));
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class ProjectDiskStampTests : IDisposable
 
         Directory.CreateDirectory(Path.Combine(_directory, "exported"));
         File.WriteAllText(Path.Combine(_directory, "exported", "ch01.progression.json"), "{}");
-        File.WriteAllText(Path.Combine(_directory, ExportDestinations.FileName), "{}");
+        File.WriteAllText(Path.Combine(_directory, "casting.json"), "{}");
 
         Assert.Empty(ProjectDiskStamp.Read(manifest).ChangedFrom(opened));
     }
@@ -67,7 +67,7 @@ public sealed class ProjectDiskStampTests : IDisposable
     public void 찍은_파일의_수와_읽은_바이트를_센다()
     {
         string manifest = SaveProject();
-        string story = Directory.GetFiles(Path.Combine(_directory, "story")).Single();
+        string story = Directory.GetFiles(Path.Combine(_directory, "chapters")).Single();
 
         ProjectDiskStamp stamp = ProjectDiskStamp.Read(manifest);
 

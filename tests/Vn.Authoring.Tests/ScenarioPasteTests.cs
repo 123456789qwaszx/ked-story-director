@@ -16,7 +16,7 @@ public class ScenarioPasteTests
     private static (ProjectEditor Editor, DialogueNode Node) BuildEditor()
     {
         var project = new StoryProject { Speakers = [.. Speakers] };
-        var file = new StoryFile("sf_paste", "테스트", "story/paste.vnstory.json");
+        var file = new StoryFile("sf_paste", "테스트", "chapters/sf_paste.vnstory.json");
         project.Files.Add(file);
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "테스트" });   // 카드는 챕터 판에만 선다
         int next = 0;

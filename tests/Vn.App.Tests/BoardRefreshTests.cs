@@ -13,7 +13,7 @@ public sealed class BoardRefreshTests : IDisposable
     public void Dispose() => _temp.Delete(recursive: true);
 
     [Fact]
-    public void 표시만_바꾸면_구성을_다시_읽지_않고_글과_저장은_내보낸다() => HeadlessUi.Run(() =>
+    public void 표시만_바꾸면_구성을_다시_읽지_않고_저장_전에는_내보내지_않는다() => HeadlessUi.Run(() =>
     {
         var (window, session) = HierarchyFixture.Open(_temp.FullName, MainTab.Script);
         try
@@ -44,12 +44,12 @@ public sealed class BoardRefreshTests : IDisposable
             Display(() => editor.RemoveBoardItem(file, frame.Id));
             Assert.True(session.IsDirty);
 
-            // 이미 요청된 본문 내보내기를 이어진 표시 변경이 취소해서는 안 된다.
+            // 편집 중에는 마지막 출력 파일을 건드리지 않는다.
             editor.EditSceneMemo("ch01", target, "새 장면 메모");
             editor.SetNotePin(file, pin with { OffsetX = 230 });
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(++reloads, structure.ReloadCount);
-            Assert.Contains("새 장면 메모", File.ReadAllText(yarn));
+            Assert.False(File.Exists(yarn));
 
             editor.Batch(() =>
             {
@@ -58,7 +58,7 @@ public sealed class BoardRefreshTests : IDisposable
             });
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(++reloads, structure.ReloadCount);
-            Assert.Contains("에피소드 지시", File.ReadAllText(yarn));
+            Assert.False(File.Exists(yarn));
 
             session.Save();
             Dispatcher.UIThread.RunJobs();

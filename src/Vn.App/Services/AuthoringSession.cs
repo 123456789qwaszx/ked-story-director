@@ -172,38 +172,31 @@ internal sealed class AuthoringSession
 
     // 상태를 모두 맞춘 뒤에 알린다. 알린 다음에 상태를 바꾸면
     // 화면은 방금 지나간 값을 그린 채로 남는다.
-    /// <summary>
-    /// 보낼 곳 — 프로젝트 폴더의 <c>runtime.target.json</c>(<see cref="ExportDestinations"/>). 형식마다 <c>exported/</c> 밖에 한 벌 더 낼
-    /// 폴더이고, <b>저장할 때만</b> 거기로 보낸다(<see cref="TakeDeliveryRequest"/> — 2026-11-17 · ⛔ 그 전에는 게임 폴더 하나였고 바뀔 때마다 썼다).
-    /// </summary>
-    public ExportDestinations Destinations { get; private set; } = ExportDestinations.None;
+    internal ChapterExportRun LastExport { get; private set; } = ChapterExportRun.Empty;
+    internal bool HasManuscript => ProjectPath != null || ProjectHash != null;
+    internal string? ProjectHash { get; private set; }
 
-    public void ReloadDestinations() =>
-        Destinations = ProjectPath is { } path ? ExportDestinations.LoadBeside(path) : ExportDestinations.None;
-
-    /// <summary>
-    /// 저장할 때 형식마다 갈 곳 — 적힌 것이 먼저고, ked 프로젝트 안의 이야기는 적지 않아도 게임 폴더로 간다(<see cref="ExportDestinations.PlaceOf"/>).
-    /// 저장한 적 없는 프로젝트는 갈 곳이 없다.
-    /// </summary>
-    public IReadOnlyList<ExportPlace> Places => ProjectPath is { } path ? Destinations.PlacesOf(path) : [];
-
-    private bool _deliveryRequested;
-
-    /// <summary>
-    /// 저장이 보내기를 부탁했는가 — 묻는 순간 부탁을 내린다. [구성]의 다시 읽기가 <c>exported/</c>를 새로 쓴 <b>뒤에</b> 묻고 보낸다 — 저장
-    /// 직후의 다시 읽기라 보낼 곳이 저장된 판과 같다(저장에서 곧바로 보내면 처음 저장한 프로젝트는 아직 <c>exported/</c>가 없다).
-    /// </summary>
-    public bool TakeDeliveryRequest()
+    internal void OpenKed(string path, bool hosted = false)
     {
-        bool requested = _deliveryRequested;
-        _deliveryRequested = false;
-        return requested;
+        var story = KedProject.Require(path);
+        var hash = story.ProjectHash;
+        OpenProject(story.Manifest, hosted, hash);
     }
 
-    /// <summary>상태줄의 한 마디 — 복제할 폴더가 있으면 어느 형식인지. 없으면 말하지 않는다(설정은 [⚙ 설정]에 있다).</summary>
-    private string DestinationsNote() => Places.Where(place => place.Folder is not null).ToList() is { Count: > 0 } sent
-        ? Ui.Session_CopiedOnSaveTo + string.Join(" · ", sent.Select(place => ExportDestinations.LabelOf(place.Format)))
-        : string.Empty;
+    internal void Initialize(KedStory story, Action? initialize = null)
+    {
+        ProjectHash = story.ProjectHash;
+        try
+        {
+            initialize?.Invoke();
+            Save(story.Manifest);
+        }
+        catch
+        {
+            NewProject();
+            throw;
+        }
+    }
 
     public void NewProject()
     {
@@ -211,9 +204,9 @@ internal sealed class AuthoringSession
         WriterBaseFill.Fill(project, Views.ScriptFont.CardBase);
 
         ProjectPath = null;
+        ProjectHash = null;
+        LastExport = ChapterExportRun.Empty;
         _diskStamp = null;
-        Destinations = ExportDestinations.None;
-        _deliveryRequested = false;
         _savedSnapshot = ProjectSnapshotCodec.Encode(project);
         StatusMessage = NoProjectStatus;
 
@@ -241,7 +234,7 @@ internal sealed class AuthoringSession
         _savedSnapshot = ProjectSnapshotCodec.Encode(Project);
     }
 
-    private void OpenProject(string path, bool hosted)
+    private void OpenProject(string path, bool hosted, string? hash = null)
     {
         ProjectLoadResult loaded = ProjectStore.Load(path);
         StoryProject project = loaded.Project;
@@ -250,14 +243,13 @@ internal sealed class AuthoringSession
         // 「저장 안 한 변경」이 되지 않는다. 다음 저장에 파일로 간다(writer-formatting WF-D13).
         WriterBaseFill.Fill(project, Views.ScriptFont.CardBase);
 
+        LastExport = ChapterExportRun.Empty;
+        ProjectHash = hash;
         ProjectPath = hosted ? null : loaded.ManifestPath;
         _diskStamp = hosted ? null : ProjectDiskStamp.Read(loaded.ManifestPath);
-        ReloadDestinations();
-        _deliveryRequested = false;
         _savedSnapshot = ProjectSnapshotCodec.Encode(project);
         StatusMessage =
-            Plural.Format(Ui.Session_Nodes, Path.GetFileName(Path.GetDirectoryName(loaded.ManifestPath)), project.EnumerateNodes().Count()) +
-            DestinationsNote();
+            Plural.Format(Ui.Session_Nodes, Path.GetFileName(Path.GetDirectoryName(loaded.ManifestPath)), project.EnumerateNodes().Count());
 
         if (!hosted) AppSettingsService.SaveRecentProject(loaded.ManifestPath);
         ShowLoadedProject(project);
@@ -283,7 +275,7 @@ internal sealed class AuthoringSession
     /// writer-release WR1) — Git으로 받은 것 · 다른 PC의 동기화를 말없이 덮지 않는다. 덮어쓰기로 정했으면
     /// <paramref name="overwriteOutsideChanges"/>로 부른다. 다른 폴더에 처음 쓰는 저장(새 프로젝트)은 견주지 않는다.
     /// </summary>
-    public void Save(string? path = null, bool overwriteOutsideChanges = false)
+    public void Save(string? path = null, bool overwriteOutsideChanges = false, bool confirmRemoval = false)
     {
         string target = path ?? ProjectPath
             ?? throw new InvalidOperationException(Ui.Session_ThereSNoPathTo);
@@ -296,25 +288,16 @@ internal sealed class AuthoringSession
             throw new ProjectChangedOutsideException();
         }
 
-        ProjectStore.Save(target, Project);
+        if (ProjectHash is { } hash)
+            LastExport = DirectorSave.Save(target, Project, hash, create: ProjectPath == null, confirmRemoval: confirmRemoval);
+        else
+            ProjectStore.Save(target, Project);
 
         ProjectPath = Path.GetFullPath(target);
         _diskStamp = ProjectDiskStamp.Read(ProjectPath);
-        _savedSnapshot = ProjectSnapshotCodec.Encode(Project);
-        ReloadDestinations();
-
-        // 보낼 것이 있거나, 연출 층이 있어 보내지 않는다고 알릴 것이 있으면 보내기를 부탁한다.
-        IReadOnlyList<ExportPlace> places = Places;
-        bool sends = places.Any(place => place.Folder is not null);
-        _deliveryRequested = sends || places.Any(place => place.HeldForStaging);
         AppSettingsService.SaveRecentProject(ProjectPath);
-
-        // 저장은 프로젝트에 쓰는 일 하나다. "다른 이름으로 저장"은 없다 — 프로젝트는 폴더이고,
-        // 복제는 탐색기 · 버전은 git이 한다(ProjectFolder).
-        StatusMessage = string.Format(Ui.Session_SavedTo, Path.GetFileName(Path.GetDirectoryName(ProjectPath))) +
-            (places.FirstOrDefault(place => place.FromProject) is { } inProject
-                ? string.Format(Ui.Session_AlsoCopyingToGameFolder, inProject.Label)
-                : sends ? Ui.Session_AlsoCopyingToChosenFolders : string.Empty);
+        StatusMessage = string.Format(Ui.Session_SavedTo, Path.GetFileName(Path.GetDirectoryName(ProjectPath)));
+        _savedSnapshot = ProjectSnapshotCodec.Encode(Project);
         Changed?.Invoke(this, new ProjectChangedEventArgs(ProjectChangeKind.Content));
     }
 
@@ -508,7 +491,7 @@ internal sealed class AuthoringSession
             return Ui.Session_TypeChapterID;
         }
 
-        if (ProjectPath is null)
+        if (!HasManuscript)
         {
             return Ui.Session_SaveProjectFirstPlaceWhere;
         }

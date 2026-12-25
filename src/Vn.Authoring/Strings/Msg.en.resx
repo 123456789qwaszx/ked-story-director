@@ -1035,7 +1035,7 @@
     <value>Couldn't write to or clean the mirror folder: {0} — check whether another program has the files open.</value>
   </data>
   <data name="Play_NotInProject" xml:space="preserve">
-    <value>Playing works only for a project inside stories/&lt;story&gt; of a ked project (a folder with ked-project.json).</value>
+    <value>Open in Workbench to preview.</value>
   </data>
   <data name="Play_CouldNotSend" xml:space="preserve">
     <value>Couldn't send to the player — {0}</value>
@@ -1373,9 +1373,7 @@
   <data name="Export_NoteKey" xml:space="preserve">
     <value>_note</value>
   </data>
-  <data name="Export_TargetNote" xml:space="preserve">
-    <value>Mirror folders — relative to the project folder, or absolute. When saving, director copies the progression JSON to gameFolder and the Yarn dialogue to dialogueYarnFolder.</value>
-  </data>
+
   <data name="Export_RecordNote" xml:space="preserve">
     <value>Files this tool copied when saving — a file not copied this time is removed only when its bytes match this fingerprint.</value>
   </data>

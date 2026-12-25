@@ -39,8 +39,8 @@ public sealed class NewProjectNoiseViewTests
             .Where(text => text.Length > 0)
             .ToArray();
 
-        // 진행 JSON이 나갔다 — 막혔으면 이 줄 대신 그 결론이 맨 위에 선다.
-        Assert.Contains(shown, text => text.StartsWith("진행 JSON SHA-256", StringComparison.Ordinal));
+        // 저장 전에는 출력 지문이 없다.
+        Assert.DoesNotContain(shown, text => text.StartsWith("진행 JSON SHA-256", StringComparison.Ordinal));
 
         // 보고의 어느 줄도 방금 만든 에피소드를 탓하지 않는다.
         Assert.DoesNotContain(shown, text => text.Contains(episodeId, StringComparison.Ordinal));

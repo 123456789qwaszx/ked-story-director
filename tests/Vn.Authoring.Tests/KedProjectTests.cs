@@ -1,85 +1,170 @@
+using Vn.Authoring.Composing;
+using Vn.Authoring.Editing;
 using Vn.Authoring.Serialization;
 
 namespace Vn.Authoring.Tests;
 
-/// <summary>
-/// <b>ked 프로젝트</b>(2026-12-10 · 런타임 docs/PLAN_player.md §6) — 뿌리에 <c>ked-project.json</c>이 있는 폴더. 그 안의
-/// <c>stories/&lt;이야기&gt;</c>에 든 프로젝트만 ked 프로젝트의 이야기다 — 게임 폴더와 연출 층의 자리가 정해져 있다.
-/// </summary>
 public sealed class KedProjectTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "vn-work", Guid.NewGuid().ToString("N"));
-
-    public KedProjectTests() => Directory.CreateDirectory(_root);
-
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"L08 한글 {Guid.NewGuid():N}");
     public void Dispose()
     {
-        if (Directory.Exists(_root))
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
+
+    private static readonly string Fixtures = Environment.GetEnvironmentVariable("L08_FIXTURES") ??
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../ked-launcher/docs/L08/fixtures"));
+
+    private sealed class FixtureFactAttribute : FactAttribute
+    {
+        public FixtureFactAttribute(bool windowsOnly = false)
         {
-            Directory.Delete(_root, recursive: true);
+            if (!Directory.Exists(Fixtures)) Skip = "Set L08_FIXTURES to the L08 fixtures directory.";
+            if (windowsOnly && !OperatingSystem.IsWindows()) Skip = "Windows FileShare semantics";
         }
     }
 
-    private string Root()
+    private sealed class FixtureTheoryAttribute : TheoryAttribute
     {
-        string work = Path.Combine(_root, "work");
-        Directory.CreateDirectory(work);
-        File.WriteAllText(Path.Combine(work, KedProject.FileName), """{ "format": "ked-project/1", "name": "지어낸 프로젝트" }""");
-        return work;
+        public FixtureTheoryAttribute() { if (!Directory.Exists(Fixtures)) Skip = "Set L08_FIXTURES to the L08 fixtures directory."; }
     }
 
-    private static string Manifest(string folder)
+    private KedStory Copy(string name)
     {
-        Directory.CreateDirectory(folder);
-        return Path.Combine(folder, ProjectFolder.DefaultManifestName);
+        string input = Path.Combine(Fixtures, name);
+        foreach (string path in Directory.GetFiles(input, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(_root, Path.GetRelativePath(input, path));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(path, target);
+        }
+        return KedProject.Require(new KedStory(_root).Manifest);
     }
 
-    [Fact]
-    public void 프로젝트_파일을_위로_올라가며_찾는다()
-    {
-        string work = Root();
-        string deep = Path.Combine(work, "stories", "tale", "story");
-        Directory.CreateDirectory(deep);
+    private string[] Snapshot() => Directory.GetFiles(_root, "*", SearchOption.AllDirectories)
+        .Order().Select(f => Path.GetRelativePath(_root, f) + " " + KedProject.Hash(f)).ToArray();
 
-        Assert.Equal(work, KedProject.Find(deep));
-        Assert.Equal(work, KedProject.Find(work + Path.DirectorySeparatorChar));
-        Assert.Null(KedProject.Find(_root));   // ked 프로젝트 밖
+    [FixtureTheory]
+    [InlineData("dialogue", "letter", 1)]
+    [InlineData("classic", "z_depart", 2)]
+    [InlineData("cycle", "ch_open", 8)]
+    public void SaveAndReopen(string name, string start, int count)
+    {
+        var story = Copy(name);
+        var project = ProjectStore.Load(story.Manifest).Project;
+        var editor = new ProjectEditor(project);
+        editor.ApplyScenarioText(project.StartNodeId!, "새 문장");
+        string[] final = Directory.GetFiles(story.GameFolder, "*.yarn").Select(KedProject.Hash).ToArray();
+        if (name == "classic")
+        {
+            DirectorSave.ExportCopy(story.Manifest, project, story.ProjectHash);
+            Assert.Equal(final, Directory.GetFiles(story.GameFolder, "*.yarn").Select(KedProject.Hash));
+        }
+        else
+        {
+            Directory.CreateDirectory(story.StagingFolder);
+            DirectorSave.Save(story.Manifest, project, story.ProjectHash);
+            Assert.Contains(Directory.GetFiles(story.GameFolder, "*.yarn"), f => File.ReadAllText(f).Contains("새 문장"));
+        }
+        var index = KedProject.Read(Path.Combine(story.GameFolder, "index.json"));
+        Assert.Equal(start, index.GetProperty("startChapterId").GetString());
+        Assert.Equal(count, index.GetProperty("chapters").GetArrayLength());
+        Assert.Equal(project.Chapters.Select(c => c.ChapterId + ".progression.json"),
+            index.GetProperty("chapters").EnumerateArray().Select(e => e.GetString()));
+        var loaded = ProjectStore.Load(story.Manifest).Project;
+        Assert.Equal("새 문장", loaded.FindDialogue(loaded.StartNodeId)!.Script.Text("demo_001").Text);
+        var record = KedProject.Read(Path.Combine(_root, "story/exported/.delivered.json"));
+        foreach (var item in record.GetProperty("files").EnumerateArray())
+        {
+            Assert.Equal("../../game/script", item.GetProperty("folder").GetString());
+            Assert.Equal(KedProject.Hash(Path.Combine(story.GameFolder, item.GetProperty("name").GetString()!)),
+                item.GetProperty("sha256").GetString());
+        }
+        if (Environment.GetEnvironmentVariable("L08_EVIDENCE") is { } folder)
+            File.WriteAllLines(Path.Combine(folder, name + ".txt"), Snapshot());
     }
 
-    [Fact]
-    public void stories_아래의_것이_ked_프로젝트의_이야기다()
+    [FixtureTheory]
+    [InlineData("external")]
+    [InlineData("record")]
+    [InlineData("staging")]
+    [InlineData("compose")]
+    [InlineData("missing")]
+    public void FailurePreservesFiles(string problem)
     {
-        string work = Root();
-
-        KedStory? story = KedProject.StoryOf(Manifest(Path.Combine(work, "stories", "tale")));
-
-        Assert.NotNull(story);
-        Assert.Equal(work, story.Project);
-        Assert.Equal("tale", story.Story);
-        Assert.Equal(Path.Combine(work, "game", "story", "tale"), story.GameFolder);
-        Assert.Equal("game/story/tale", story.GameLabel);
-        Assert.Equal(Path.Combine(work, "stories", "tale", "staging"), story.StagingFolder);
+        var story = Copy("classic");
+        string path = Path.Combine(story.GameFolder, "a_arrive_room.yarn");
+        var project = ProjectStore.Load(story.Manifest).Project;
+        project.Title += "!";
+        if (problem == "external") File.AppendAllText(path, "!");
+        if (problem == "missing") File.Delete(path);
+        if (problem == "record") File.WriteAllText(Path.Combine(_root, "story/exported/.delivered.json"), """{"files":[],"files":[]}""");
+        if (problem == "staging") File.Delete(Directory.GetFiles(story.StagingFolder, "*.yarn").Single());
+        string[] before = Snapshot();
+        Assert.ThrowsAny<Exception>(() => DirectorSave.Save(story.Manifest, project, story.ProjectHash,
+            composer: new StComposer(new StOutside(_root))));
+        Assert.Equal(before, Snapshot());
     }
 
-    [Fact]
-    public void 그_꼴이_아닌_자리의_것은_ked_프로젝트의_이야기가_아니다()
+    [FixtureFact]
+    public void ConfirmLastRemoval()
     {
-        string work = Root();
-
-        Assert.Null(KedProject.StoryOf(Manifest(work)));                                               // ked 프로젝트의 뿌리
-        Assert.Null(KedProject.StoryOf(Manifest(Path.Combine(work, "drafts", "tale"))));               // stories 밖
-        Assert.Null(KedProject.StoryOf(Manifest(Path.Combine(work, "stories", "tale", "old"))));       // 이야기 폴더보다 깊다
-        Assert.Null(KedProject.StoryOf(Manifest(Path.Combine(_root, "stories", "tale"))));             // ked 프로젝트 밖
+        var story = Copy("classic");
+        File.Delete(Directory.GetFiles(story.StagingFolder, "*.yarn").Single());
+        DirectorSave.Save(story.Manifest, ProjectStore.Load(story.Manifest).Project, story.ProjectHash, confirmRemoval: true);
+        Assert.False(File.Exists(Path.Combine(story.StagingFolder, ".composed.json")));
+        Assert.DoesNotContain("shot_zoom", File.ReadAllText(Path.Combine(story.GameFolder, "z_depart_room.yarn")));
     }
 
-    [Fact]
-    public void 연출_층은_폴더가_있으면_있다()
+    [FixtureFact(true)]
+    public void LockedIndexRollsBack()
     {
-        KedStory story = KedProject.StoryOf(Manifest(Path.Combine(Root(), "stories", "tale")))!;
-        Assert.False(story.HasStaging);
+        var story = Copy("dialogue");
+        var project = ProjectStore.Load(story.Manifest).Project;
+        project.Title += "!";
+        new ProjectEditor(project).ApplyScenarioText(project.StartNodeId!, "수정");
+        var before = Snapshot();
+        using var locked = File.Open(Path.Combine(story.GameFolder, "index.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.Contains("index.json", Assert.Throws<IOException>(() =>
+            DirectorSave.Save(story.Manifest, project, story.ProjectHash)).Message);
 
-        Directory.CreateDirectory(story.StagingFolder);   // compose.json은 없어도 된다
+        Assert.Equal(before, Snapshot());
+    }
 
-        Assert.True(story.HasStaging);
+    [FixtureFact]
+    public void StartDoesNotReorderChapters()
+    {
+        var story = Copy("classic");
+        var project = ProjectStore.Load(story.Manifest).Project;
+        project.StartNodeId = project.Files[1].Nodes.Single().Id;
+        DirectorSave.ExportCopy(story.Manifest, project, story.ProjectHash);
+        var index = KedProject.Read(Path.Combine(story.GameFolder, "index.json"));
+        Assert.Equal("a_arrive", index.GetProperty("startChapterId").GetString());
+        Assert.Equal("z_depart.progression.json", index.GetProperty("chapters")[0].GetString());
+    }
+
+    [FixtureFact]
+    public void DraftRejectsChangedManifestAndEscapingChapter()
+    {
+        var story = Copy("dialogue");
+        var project = ProjectStore.Load(story.Manifest).Project;
+        var hash = story.ProjectHash;
+        File.AppendAllText(Path.Combine(_root, KedProject.FileName), " ");
+        Assert.Throws<InvalidDataException>(() => DirectorSave.ExportCopy(story.Manifest, project, hash));
+        File.WriteAllText(story.Manifest, File.ReadAllText(story.Manifest).Replace("chapters/", "../"));
+        var before = Snapshot();
+        Assert.Throws<InvalidDataException>(() => DirectorSave.ExportCopy(story.Manifest, project, story.ProjectHash));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [FixtureFact]
+    public void EmptyReadAndUnsafePaths()
+    {
+        var story = Copy("empty");
+        Assert.Single(Directory.GetFileSystemEntries(_root));
+        Assert.Throws<InvalidDataException>(() => KedProject.Require(Path.Combine(_root, "other", "project.vnproject.json")));
+        foreach (string name in new[] { "story/a.vnstory.json", "chapters/../a.vnstory.json", "chapters/CON.vnstory.json" })
+            Assert.Throws<InvalidDataException>(() => ProjectStore.NormalizeRelativeStoryPath(name));
+        Assert.Single(Directory.GetFileSystemEntries(_root));
     }
 }

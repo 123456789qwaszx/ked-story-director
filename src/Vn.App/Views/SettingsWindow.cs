@@ -19,16 +19,7 @@ namespace Vn.App.Views;
 /// <summary>
 /// <b>[⚙ 설정] 창</b> (2026-11-17 · settings C3) — 앞으로 필요할 설정을 한 창에 모은다.
 ///
-/// 묶음은 넷이다 — ⛔ 묶음마다 어디에 저장되는가를 머리에 적던 것(C3)은 2026-11-18에 걷었다(소유자 — 「이런 설명은 필요없어」 ·
-/// settings-wording Z2). [이 프로젝트](「[대본] 판 크기」 — 프로젝트 파일)와
-/// 「내보내기 (복제할 폴더 선택)」(형식마다 보낼 곳 — 프로젝트 폴더의 <c>runtime.target.json</c>, 2026-11-17 · export-destinations
-/// G2 · ⛔ 위 띠의 [🎮 게임 폴더…]를 여기로 옮겼다), [단축키](읽기만 — <see cref="Shortcuts"/> · K2), [대본 글 칸](이 PC의 앱 설정 — 새 카드 글 칸의 글꼴 ·
-/// 글자 크기 · 줄 간격 · 굵기 · 글자색, <see cref="ScriptFont"/> · writer-comfort WC5 · writer-formatting WF-D13 · WF-D16 · WF-D19), [기타](이 PC의 앱 설정 — [대본] 미니맵 감추기 · 2026-11-18 소유자 ·
-/// side-fold-settings K3, 설명 간소화 · 같은 날 brief-guides G1, 휠로 판 옮기기 · 2026-11-19 writer-app WA3).
-///
-/// [확인]이 반영하고(<see cref="Confirm"/> — 판 크기는 <see cref="Vn.Authoring.Editing.ProjectEditor.SetBoardSize"/> 한 번, 되돌리기 한
-/// 칸 · 보낼 곳은 그 파일에 바로), [취소] · Esc는 버린다. 「대본 글 칸」과 「기타」는 [확인]을 기다리지 않고 고치는 즉시 앱 설정에 반영한다 — [취소]로
-/// 돌아가지 않는다(2026-11-18 소유자 · inspector-boxes-pan J3). 줄여서 카드가 움직이면 [확인] 전에 미리 말한다(<see cref="BoardResize.Plan"/> — 바꾸기와 같은 계산).
+/// 출력 형식별로 작업 폴더를 열 수 있다.
 /// </summary>
 internal sealed class SettingsWindow : Window
 {
@@ -37,7 +28,6 @@ internal sealed class SettingsWindow : Window
     public SettingsWindow(AuthoringSession session)
     {
         _session = session;
-        _destinations = session.Destinations;
 
         Title = Ui.Main_Settings;
         Width = Math.Round(560 * Skin.FontScale);   // 틀의 글자가 커지는 테마에서는 창도 그만큼 넓다(긴 안내 글이 잘리지 않게 · themes)
@@ -355,7 +345,6 @@ internal sealed class SettingsWindow : Window
                 {
                     new TextBlock
                     {
-                        // 무엇이 「복제」인지만 말한다 — 저장 위치(runtime.target.json)는 걷었다(Z2).
                         Text = Ui.Settings_AlwaysWrittenToWorkFolder,
                         FontSize = Skin.Font(11),
                         Opacity = Skin.Dim(0.6),
@@ -643,47 +632,6 @@ internal sealed class SettingsWindow : Window
 
     internal Button CancelButton { get; }
 
-    /// <summary>형식마다 보낼 곳의 경로 칸 — 절대 경로가 보인다. 비면 보내지 않는다.</summary>
-    internal TextBox DestinationBox(ExportFormat format) => _destinationBoxes[format];
-
-    /// <summary>형식마다 경로 칸 아래의 알림 — 없는 폴더일 때만 보인다.</summary>
-    internal TextBlock MissingNote(ExportFormat format) => _missingNotes[format];
-
-    /// <summary>
-    /// 경로 칸의 글을 보낼 곳으로 — Enter · 초점 이탈 · [확인]. 비우면 보내지 않는다. 상대 경로를 적으면 프로젝트 폴더 기준이다. 지금과 같으면 아무것도 하지
-    /// 않는다. 받지 않으면 그 까닭을 내고 칸은 지금 값으로 돌아간다.
-    /// </summary>
-    internal string? ApplyBox(ExportFormat format)
-    {
-        if (_session.ProjectPath is not { } projectPath)
-        {
-            return null;
-        }
-
-        string typed = (_destinationBoxes[format].Text ?? string.Empty).Trim().Trim('"');
-        string? current = _destinations.FolderOf(format) is { } written ? ExportDestinations.ResolveFolder(projectPath, written) : null;
-        string? wanted;
-
-        try
-        {
-            wanted = typed.Length == 0 ? null : ExportDestinations.ResolveFolder(projectPath, typed);
-        }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            RefreshDestinations();
-            return ShowRefusal(string.Format(Ui.Settings_CouldnTReadPath, typed));
-        }
-
-        if (string.Equals(wanted, current, StringComparison.OrdinalIgnoreCase))
-        {
-            RefreshDestinations();   // 같은 곳을 다르게 적었다(상대 경로 · 따옴표) — 칸을 절대 경로로 맞춘다
-            return null;
-        }
-
-        return SetDestination(format, wanted);
-    }
-
-    /// <summary>보낼 곳을 받지 않은 까닭 — 받지 않았을 때만 보인다.</summary>
     internal TextBlock ExportNote { get; } = new()
     {
         FontSize = Skin.Font(11),
@@ -691,80 +639,17 @@ internal sealed class SettingsWindow : Window
         IsVisible = false,
         Foreground = Skin.Warning.Brush()
     };
-
-    /// <summary>
-    /// 그 형식의 보낼 곳을 정한다(폴더 고르기 창이 고른 절대 경로 · 비우면 끈다) — [확인] 전까지는 창 안에서만. 받지 않으면 그 까닭을 내고
-    /// <see cref="ExportNote"/>에 보인다: <b>대사 Yarn은 게임 폴더(진행 JSON의 보낼 곳)와 같은 곳으로 보내지 않는다</b> — 게임의 Yarn 프로젝트가
-    /// 연출 든 Yarn과 같은 노드 이름을 둘 읽어 컴파일이 깨진다.
-    /// </summary>
-    internal string? SetDestination(ExportFormat format, string? absoluteFolder)
-    {
-        if (_session.ProjectPath is not { } projectPath)
-        {
-            return Ui.Settings_SaveProjectFirstToChoose;
-        }
-
-        ExportDestinations wanted = _destinations.With(
-            format, absoluteFolder is null ? null : ExportDestinations.Relativize(projectPath, absoluteFolder));
-
-        string? refusal = SameFolder(wanted, projectPath)
-            ? Ui.Settings_YarnDialogueIsnTCopied
-            : null;
-
-        if (refusal is null)
-        {
-            _destinations = wanted;
-        }
-
-        RefreshDestinations();   // 받지 않았으면 칸이 지금 값으로 돌아간다
-        return ShowRefusal(refusal);
-    }
-
-    /// <summary>받지 않은 까닭을 보인다(없으면 걷는다) — 그 까닭을 돌려준다.</summary>
-    private string? ShowRefusal(string? refusal)
-    {
-        ExportNote.Text = refusal ?? string.Empty;
-        ExportNote.IsVisible = refusal is not null;
-        return refusal;
-    }
-
-    /// <summary>[확인] — 판 크기를 바꾸고(같으면 아무것도 적지 않는다), 보낼 곳이 바뀌었으면 그 파일에 적고 창을 닫는다. 「기타」는 누를 때 이미 반영했다.</summary>
     internal void Confirm()
     {
-        // 경로 칸에 적다 만 글도 반영한다 — 받지 않은 것이 있으면 창을 닫지 않고 까닭을 보인다.
-        foreach (ExportFormat format in ExportDestinations.Formats)
-        {
-            if (ApplyBox(format) is not null)
-            {
-                ExportGroup.IsExpanded = true;
-                return;
-            }
-        }
-
         (double width, double height) = WantedBoard();
         UiGuard.Run(_session, Ui.Main_Settings, () =>
         {
             _session.Editor.SetBoardSize(width, height);
-
-            if (_session.ProjectPath is { } projectPath && _destinations != _session.Destinations)
-            {
-                ExportDestinations.SaveBeside(projectPath, _destinations);
-                _session.ReloadDestinations();
-                _session.SetStatus(_session.Places.Any(place => place.Folder is not null)
-                    ? Ui.Settings_ChangedMirrorFoldersCopiesGo
-                    : Ui.Settings_TurnedOffAllMirrorFolders);
-            }
         });
         Close(true);
     }
 
     // ── 「내보내기」 ───────────────────────────────────────────────────────────
-
-    private ExportDestinations _destinations;
-
-    private readonly Dictionary<ExportFormat, TextBox> _destinationBoxes = [];
-
-    private readonly Dictionary<ExportFormat, TextBlock> _missingNotes = [];
 
     private readonly Dictionary<ExportFormat, HyperlinkButton> _formatLinks = [];
 
@@ -810,30 +695,8 @@ internal sealed class SettingsWindow : Window
     private Control ExportSection()
     {
         var panel = new StackPanel { Spacing = 6 };
-
-        if (_session.ProjectPath is null)
-        {
-            panel.Children.Add(new TextBlock
-            {
-                Text = Ui.Settings_SaveProjectFirstToChoose2,
-                FontSize = Skin.Font(11),
-                TextWrapping = TextWrapping.Wrap
-            });
-        }
-
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-            ColumnSpacing = 8,
-            RowSpacing = 4,
-            IsEnabled = _session.ProjectPath is not null
-        };
-
-        int row = 0;
-
         foreach (ExportFormat format in ExportDestinations.Formats)
         {
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
             // 형식 이름은 고리다 — 누르면 작업 폴더에서 그 형식의 파일을 보인다(2026-11-18 소유자 — 「뭐가 뭔지 모르겠으니 … 클릭하면 작업 폴더가
             // 열리면서 해당하는 파일이 선택되거나 열리도록」). 무엇인지는 툴팁이 말한다.
@@ -849,149 +712,10 @@ internal sealed class SettingsWindow : Window
             label.Click += (_, _) => UiGuard.Run(_session, Ui.Settings_ShowInWorkFolder, () => ShowInWorkFolder(format));
             _formatLinks[format] = label;
 
-            // 보낼 곳은 탐색기의 주소 칸처럼 — 경로가 보이고, 적거나 붙여 넣고, [찾아보기…]로 고른다(2026-11-18 소유자 — 「(보내지 않음)으로는 뭐가뭔지
-            // 잘 이해가 안 가니, 다른 윈도우 탐색기처럼 경로를 연결하는 형식을」). 비우면 보내지 않는다 — 자리표시가 그렇게 말하고, 칸 안의 ✕가 비운다.
-            // ⛔ 그 전에는 상대 경로 글(비면 「(보내지 않음)」) · [고르기…] · [✕]였다.
-            var box = new TextBox
-            {
-                FontSize = Skin.Font(11),
-                VerticalAlignment = VerticalAlignment.Center,
-                PlaceholderText = EmptyMeans(format),
-                Tag = $"export-path:{format}"
-            };
-            box.Classes.Add("clearButton");
-            box.LostFocus += (_, _) => ApplyBox(format);
-            box.KeyDown += (_, args) =>
-            {
-                if (args.Key == Avalonia.Input.Key.Enter)
-                {
-                    args.Handled = true;
-                    ApplyBox(format);
-                }
-            };
-
-            var browse = new Button { Content = Ui.Settings_Browse, FontSize = Skin.Font(11), Tag = $"export-browse:{format}" };
-            browse.Click += async (_, _) =>
-            {
-                if (await PickFolderAsync(string.Format(Ui.Settings_MirrorFolder, ExportDestinations.LabelOf(format)), format) is { } folder)
-                {
-                    SetDestination(format, folder);
-                }
-            };
-
-            // 없는 폴더는 칸 아래에 알린다(만들지 않는다).
-            var missing = new TextBlock
-            {
-                FontSize = Skin.Font(11),
-                TextWrapping = TextWrapping.Wrap,
-                IsVisible = false,
-                Foreground = Skin.Warning.Brush()
-            };
-
-            _destinationBoxes[format] = box;
-            _missingNotes[format] = missing;
-            Place(grid, label, row, 0);
-            Place(grid, box, row, 1);
-            Place(grid, browse, row, 2);
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            Place(grid, missing, row + 1, 1);
-            Grid.SetColumnSpan(missing, 2);
-            row += 2;
+            panel.Children.Add(label);
         }
-
-        panel.Children.Add(grid);
-
-        // ked 프로젝트 안의 이야기 — 칸을 비워 두어도 게임 폴더로 간다고 먼저 말한다(2026-12-10 · KedProject).
-        if (_session.ProjectPath is { } inProject && KedProject.StoryOf(inProject) is { } story)
-        {
-            panel.Children.Add(new TextBlock
-            {
-                Text = string.Format(Ui.Settings_InKedProjectNote, story.GameLabel),
-                FontSize = Skin.Font(11),
-                TextWrapping = TextWrapping.Wrap,
-                Tag = "export-in-ked-project"
-            });
-        }
-
-        panel.Children.Add(new TextBlock
-        {
-            Text = Ui.Settings_MirrorFolderForProgressionJSON,
-            FontSize = Skin.Font(11),
-            Opacity = Skin.Dim(0.7),
-            TextWrapping = TextWrapping.Wrap
-        });
         panel.Children.Add(ExportNote);
-
-        RefreshDestinations();
         return panel;
-    }
-
-    private void RefreshDestinations()
-    {
-        foreach ((ExportFormat format, TextBox box) in _destinationBoxes)
-        {
-            string? written = _destinations.FolderOf(format);
-            string? full = written is not null && _session.ProjectPath is { } project ? ExportDestinations.ResolveFolder(project, written) : null;
-            bool missing = full is not null && !Directory.Exists(full);
-
-            box.Text = full ?? string.Empty;
-            ToolTip.SetTip(box, full);   // 긴 경로는 칸에서 잘린다 — 다 보이게
-            _missingNotes[format].Text = missing ? Ui.Settings_ThisFolderDoesnTExist : string.Empty;
-            _missingNotes[format].IsVisible = missing;
-        }
-    }
-
-    /// <summary>
-    /// 빈 경로 칸의 흐린 글 — 비워 두면 어떻게 되는가. 보통은 「복제하지 않음」이고, ked 프로젝트 안의 이야기는 정해진 게임 폴더로 간다
-    /// (대사 Yarn은 연출 층이 없을 때만 — <see cref="ExportDestinations.PlaceOf"/>).
-    /// </summary>
-    private string EmptyMeans(ExportFormat format)
-    {
-        if (_session.ProjectPath is { } projectPath &&
-            ExportDestinations.None.PlaceOf(projectPath, format) is { Story: not null } place)
-        {
-            return place.HeldForStaging
-                ? Ui.Settings_EmptyHeldForStaging
-                : string.Format(Ui.Settings_EmptyGoesToGameFolder, place.Label);
-        }
-
-        return format == ExportFormat.Progression
-            ? Ui.Settings_NotCopiedBrowseToGame
-            : Ui.Settings_NotCopiedBrowseToMirror;
-    }
-
-    /// <summary>
-    /// 대사 Yarn의 보낼 곳을 게임 폴더(진행 JSON이 가는 곳 — 적힌 것, 없으면 ked 프로젝트의 자리)와 같게 적었는가. 적지 않은 대사 Yarn은
-    /// 묻지 않는다.
-    /// </summary>
-    private static bool SameFolder(ExportDestinations destinations, string projectPath) =>
-        destinations.PlaceOf(projectPath, ExportFormat.Progression).Folder is { } game &&
-        destinations.Resolve(projectPath, ExportFormat.DialogueYarn) is { } yarn &&
-        string.Equals(
-            game.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            yarn.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            StringComparison.OrdinalIgnoreCase);
-
-    private async Task<string?> PickFolderAsync(string title, ExportFormat format)
-    {
-        if (!StorageProvider.CanPickFolder)
-        {
-            ExportNote.Text = Ui.Main_FolderPickerCanTBe;
-            ExportNote.IsVisible = true;
-            return null;
-        }
-
-        // 지금 보낼 곳(있으면)에서 연다 — 탐색기처럼 지금 자리에서 시작한다.
-        string? current = _destinationBoxes[format].Text is { Length: > 0 } typed && Directory.Exists(typed) ? typed : null;
-        IReadOnlyList<IStorageFolder> folders = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions
-            {
-                Title = title,
-                AllowMultiple = false,
-                SuggestedStartLocation = current is null ? null : await StorageProvider.TryGetFolderFromPathAsync(current)
-            });
-
-        return folders.Count == 0 ? null : folders[0].Path.LocalPath;
     }
 
     private static void Place(Grid grid, Control control, int row, int column)
@@ -1000,8 +724,6 @@ internal sealed class SettingsWindow : Window
         Grid.SetColumn(control, column);
         grid.Children.Add(control);
     }
-
-    // ── 「[대본] 판 크기」 ─────────────────────────────────────────────────────
 
     private Control BoardSection()
     {

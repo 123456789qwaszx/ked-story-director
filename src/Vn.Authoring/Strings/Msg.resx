@@ -1374,7 +1374,7 @@
     <comment>ExportDelivery.cs</comment>
   </data>
   <data name="Play_NotInProject" xml:space="preserve">
-    <value>ked 프로젝트(ked-project.json이 있는 폴더)의 stories/&lt;이야기&gt; 안에 있는 프로젝트에서만 재생합니다.</value>
+    <value>Workbench에서 미리보기를 실행하세요.</value>
     <comment>PlayerLink.cs</comment>
   </data>
   <data name="Play_CouldNotSend" xml:space="preserve">
@@ -1825,10 +1825,7 @@
     <value>_안내</value>
     <comment>ExportDestinations.cs · ExportDelivery.cs — 툴이 쓰는 JSON 파일의 안내 칸 이름(읽을 때는 보지 않는다 · 두 언어의 칸을 함께 걷는다)</comment>
   </data>
-  <data name="Export_TargetNote" xml:space="preserve">
-    <value>복제할 폴더 — 프로젝트 폴더 기준 상대 경로 또는 절대 경로. director는 저장할 때 진행 JSON을 gameFolder로, 대사 Yarn을 dialogueYarnFolder로 복제한다.</value>
-    <comment>ExportDestinations.cs — runtime.target.json의 안내</comment>
-  </data>
+
   <data name="Export_RecordNote" xml:space="preserve">
     <value>이 툴이 저장할 때 복제한 파일 — 이번에 복제하지 않은 파일은 바이트가 이 지문과 같을 때만 걷는다.</value>
     <comment>ExportDelivery.cs — 복제 기록 파일의 안내</comment>

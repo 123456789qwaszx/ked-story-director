@@ -124,7 +124,7 @@ public sealed class FirstChapterTests : IDisposable
         Assert.True(graph.ProjectOpenCenterButton.IsEffectivelyVisible);
         Assert.True(graph.ProjectNewCenterButton.IsEffectivelyVisible);
         Assert.Equal(AuthoringSession.NoProjectStatus, session.StatusMessage);
-        Assert.Contains(HierarchyTexts(graph), text => text.StartsWith("프로젝트를 열거나 만들면", StringComparison.Ordinal));
+        Assert.Contains(HierarchyTexts(graph), text => text.StartsWith("작품의 원고를 열면", StringComparison.Ordinal));
 
         // 두 단추는 File 메뉴와 같은 길이다 — 시험 자리에는 폴더 고르는 창이 없어 그 까닭을 말한다(곧 단추가 그 길에 걸려 있다).
         Click(graph.ProjectOpenCenterButton);
@@ -146,7 +146,7 @@ public sealed class FirstChapterTests : IDisposable
         GraphEditorView graph = window.FindControl<GraphEditorView>("Graph")!;
         Directory.CreateDirectory(_directory);
 
-        window.CreateProjectIn(_directory);
+        window.CreateProjectIn(StartPathTests.CreateRoot(_directory));
         Dispatcher.UIThread.RunJobs();
 
         Assert.NotNull(session.ProjectPath);

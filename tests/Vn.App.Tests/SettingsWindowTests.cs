@@ -155,87 +155,14 @@ public sealed class SettingsWindowTests : IDisposable
 
     /// <summary>챕터 하나 — 카드 셋을 가로 0 · 5000 · 10000에.</summary>
     [Fact]
-    public void 내보내기_묶음은_형식마다_보낼_곳을_정하고_확인하면_runtime_target_json에_남는다() => HeadlessUi.Run(() =>
-    {
-        // 2026-11-17 소유자 — 위 띠의 [🎮 게임 폴더…]를 설정 창의 형식별 보낼 곳으로(export-destinations G2). 되돌리기 밖이고 저장할 때 보낸다.
-        (MainWindow window, AuthoringSession session) = Open();
-        string game = Path.Combine(_directory, "game");
-        string yarn = Path.Combine(_directory, "dialogue-yarn");
-        Directory.CreateDirectory(game);
-        Directory.CreateDirectory(yarn);
-        SettingsWindow settings = window.OpenSettings();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Null(window.FindControl<Button>("GameFolderButton"));
-        Assert.All(ExportDestinations.Formats, format => Assert.Equal(string.Empty, settings.DestinationBox(format).Text));   // 비면 보내지 않는다
-
-        Assert.Null(settings.SetDestination(ExportFormat.Progression, game));
-        Assert.Equal(game, settings.DestinationBox(ExportFormat.Progression).Text);   // 탐색기처럼 절대 경로가 보인다
-
-        // 대사 Yarn은 게임 폴더와 같은 곳으로 받지 않는다 — 까닭을 보인다.
-        Assert.NotNull(settings.SetDestination(ExportFormat.DialogueYarn, game));
-        Assert.True(settings.ExportNote.IsVisible);
-        Assert.Equal(string.Empty, settings.DestinationBox(ExportFormat.DialogueYarn).Text);
-        Assert.Null(settings.SetDestination(ExportFormat.DialogueYarn, yarn));
-        Assert.False(settings.ExportNote.IsVisible);
-
-        // 없는 폴더는 표시한다(만들지 않는다).
-        Assert.Null(settings.SetDestination(ExportFormat.DialogueYarn, Path.Combine(_directory, "nowhere")));
-        Assert.True(settings.MissingNote(ExportFormat.DialogueYarn).IsVisible);
-        Assert.StartsWith("⚠ 없는 폴더", settings.MissingNote(ExportFormat.DialogueYarn).Text);
-        Assert.False(Directory.Exists(Path.Combine(_directory, "nowhere")));
-
-        // [확인] 전에는 파일에 안 남는다.
-        Assert.True(session.Destinations.IsEmpty);
-        long before = session.Editor.Revision;
-        settings.Confirm();
-        Dispatcher.UIThread.RunJobs();
-
-        ExportDestinations saved = ExportDestinations.LoadBeside(session.ProjectPath!);
-        Assert.Equal(("game", "nowhere"), (saved.Progression, saved.DialogueYarn));
-        Assert.Equal(saved, session.Destinations);
-        Assert.Equal(before, session.Editor.Revision);   // 되돌리기 밖이다
-        Assert.Contains("다음 저장(Ctrl+S)부터", session.StatusMessage);
-
-        window.Close();
-    });
-
-    [Fact]
-    public void 내보내기_묶음은_처음에_접혀_있고_머리는_복제할_폴더_선택이다() => HeadlessUi.Run(() =>
-    {
-        // 2026-11-18 소유자 — 「설정창 속에서 내보내기의 내용은 접을 수 있도록 해주십시오.」 같은 날 — 「내보내기(복제할 폴더 선택)이 조금 더
-        // 직관적」(Z2 · ⛔ 그 전에는 머리가 지금 보내는 형식을 말했다). 머리는 폴더를 골라도 그대로다.
-        (MainWindow window, AuthoringSession session) = Open();
-        string game = Path.Combine(_directory, "game");
-        Directory.CreateDirectory(game);
-        SettingsWindow settings = window.OpenSettings();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.False(settings.ExportGroup.IsExpanded);
-        Assert.Equal("내보내기 (복제할 폴더 선택)", settings.ExportHeader.Text);
-
-        settings.SetDestination(ExportFormat.Progression, game);
-        Assert.Equal("내보내기 (복제할 폴더 선택)", settings.ExportHeader.Text);
-
-        // 묶음마다 「어디에 저장되는가」 줄은 없다(Z2 — 「이런 설명은 필요없어」).
-        List<string> texts = settings.GetLogicalDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
-        Assert.DoesNotContain(texts, text => text.Contains("에 저장됩니다", StringComparison.Ordinal));
-        Assert.DoesNotContain(texts, text => text.Contains("앱 설정", StringComparison.Ordinal));
-
-        settings.ExportGroup.IsExpanded = true;   // 머리를 눌러 편다
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(settings.ExportGroup.IsExpanded);
-
-        window.Close();
-    });
-
-    [Fact]
     public void 형식_이름을_누르면_작업_폴더에서_그_파일을_보인다() => HeadlessUi.Run(() =>
     {
         // 2026-11-18 소유자 — 「진행 JSON, 장면 파일, 대사 Yarn은 솔직히 뭐가 뭔지 모르겠으니, 저기서 각각을 클릭하면 작업 폴더가 열리면서
         // 해당하는 파일이 선택되거나 열리도록」. 탐색기는 띄우지 않고 무엇을 보였는지 잰다.
         (MainWindow window, AuthoringSession session) = Open();
         SettingsWindow settings = window.OpenSettings();
+        var chapters = session.Project.Chapters.Select(c => new ChapterEntry(c.ChapterId, c.ToGraphModel(c.ChapterId))).ToArray();
+        new ChapterExportService().ExportAll(chapters, session.ProjectPath, session.Project);
         var shown = new List<string>();
         settings.Reveal = shown.Add;
         string work = Path.Combine(_directory, ChapterExportService.ExportFolderName);
@@ -260,129 +187,6 @@ public sealed class SettingsWindowTests : IDisposable
         Assert.Equal(2, shown.Count);
         Assert.True(settings.ExportNote.IsVisible);
         Assert.Contains("아직 작업 폴더에 나간 진행 JSON", settings.ExportNote.Text, StringComparison.Ordinal);
-
-        window.Close();
-    });
-
-    [Fact]
-    public void 보낼_곳은_경로_칸에_적거나_붙여_넣고_비우면_보내지_않는다() => HeadlessUi.Run(() =>
-    {
-        // 2026-11-18 소유자 — 「(보내지 않음)으로는 뭐가뭔지 잘 이해가 안 가니, 다른 윈도우 탐색기처럼 경로를 연결하는 형식을」.
-        (MainWindow window, AuthoringSession session) = Open();
-        string game = Path.Combine(_directory, "game");
-        Directory.CreateDirectory(game);
-        SettingsWindow settings = window.OpenSettings();
-        TextBox box = settings.DestinationBox(ExportFormat.Progression);
-
-        void Enter()
-        {
-            box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        Assert.Contains("복제하지 않음", box.PlaceholderText, StringComparison.Ordinal);   // Z2 — 「보내지 않음」에서
-        Assert.Contains("clearButton", box.Classes);   // 칸 안의 ✕로 비운다
-        Assert.Equal(["export-browse:Progression"], settings.GetLogicalDescendants().OfType<Button>()
-            .Where(button => (button.Tag as string)?.EndsWith(":Progression", StringComparison.Ordinal) == true && button is not HyperlinkButton)
-            .Select(button => (string)button.Tag!));   // [찾아보기…] 하나 — ⛔ [고르기…] · [✕]는 걷혔다
-
-        // 붙여 넣은 절대 경로(따옴표째여도) — Enter.
-        box.Text = $"\"{game}\"";
-        Enter();
-        Assert.Equal("game", ExportDestinationsOf(settings).Progression);
-        Assert.Equal(game, box.Text);
-
-        // 상대 경로는 프로젝트 폴더 기준이다.
-        box.Text = "game";
-        Enter();
-        Assert.Equal(game, box.Text);
-
-        // 비우면 보내지 않는다.
-        box.Text = string.Empty;
-        Enter();
-        Assert.Null(ExportDestinationsOf(settings).Progression);
-
-        // 적다 만 글도 [확인]이 반영한다.
-        box.Text = game;
-        settings.Confirm();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal("game", ExportDestinations.LoadBeside(session.ProjectPath!).Progression);
-
-        window.Close();
-    });
-
-    [Fact]
-    public void ked_프로젝트_안의_이야기는_빈_칸이_게임_폴더로_간다고_말한다() => HeadlessUi.Run(() =>
-    {
-        // 2026-12-10 — ked 프로젝트(ked-project.json)의 stories/<이야기>는 보낼 곳을 적지 않아도 game/story/<이야기>로 간다(KedProject).
-        // 대사 Yarn은 연출 층(staging 폴더)이 없을 때만. 대사 Yarn을 그 게임 폴더로 「적는」 것은 받지 않는다.
-        Directory.CreateDirectory(_directory);
-        File.WriteAllText(Path.Combine(_directory, KedProject.FileName), "{}");
-        string story = Path.Combine(_directory, "stories", "tale");
-        string game = Path.Combine(_directory, "game", "story", "tale");
-
-        (MainWindow window, _) = Open(story);
-        SettingsWindow settings = window.OpenSettings();
-
-        Assert.Equal(string.Empty, settings.DestinationBox(ExportFormat.Progression).Text);
-        Assert.Contains("비워 두면 game/story/tale", settings.DestinationBox(ExportFormat.Progression).PlaceholderText, StringComparison.Ordinal);
-        Assert.Contains("비워 두면 game/story/tale", settings.DestinationBox(ExportFormat.DialogueYarn).PlaceholderText, StringComparison.Ordinal);
-        Assert.Contains(settings.GetLogicalDescendants().OfType<TextBlock>(),
-            note => (note.Tag as string) == "export-in-ked-project" && note.Text!.Contains("game/story/tale", StringComparison.Ordinal));
-
-        Assert.Contains("같은 곳으로 복제하지 않습니다", settings.SetDestination(ExportFormat.DialogueYarn, game));
-        settings.Close();
-
-        // 연출 층이 서면 — 대사 Yarn의 빈 칸은 「복제하지 않습니다」.
-        Directory.CreateDirectory(Path.Combine(story, "staging"));
-        settings = window.OpenSettings();
-        Assert.Contains("연출 층이 있어", settings.DestinationBox(ExportFormat.DialogueYarn).PlaceholderText, StringComparison.Ordinal);
-        Assert.Contains("비워 두면 game/story/tale", settings.DestinationBox(ExportFormat.Progression).PlaceholderText, StringComparison.Ordinal);
-        settings.Close();
-
-        window.Close();
-    });
-
-    [Fact]
-    public void ked_프로젝트_밖에서는_그_안내가_없다() => HeadlessUi.Run(() =>
-    {
-        (MainWindow window, _) = Open();
-        SettingsWindow settings = window.OpenSettings();
-
-        Assert.Contains("복제하지 않음", settings.DestinationBox(ExportFormat.DialogueYarn).PlaceholderText, StringComparison.Ordinal);
-        Assert.DoesNotContain(settings.GetLogicalDescendants().OfType<TextBlock>(), note => (note.Tag as string) == "export-in-ked-project");
-
-        settings.Close();
-        window.Close();
-    });
-
-    /// <summary>창 안에서 고친(아직 [확인] 전) 보낼 곳 — 칸의 글로 읽는다.</summary>
-    private ExportDestinations ExportDestinationsOf(SettingsWindow settings) =>
-        ExportDestinations.Formats.Aggregate(ExportDestinations.None, (all, format) =>
-            all.With(format, settings.DestinationBox(format).Text is { Length: > 0 } full
-                ? ExportDestinations.Relativize(Path.Combine(_directory, "p" + ProjectManifestJson.FileExtension), full)
-                : null));
-
-    [Fact]
-    public void 내보내기에서_취소하면_보낼_곳을_버리고_다시_열면_지금_값을_보인다() => HeadlessUi.Run(() =>
-    {
-        (MainWindow window, AuthoringSession session) = Open();
-        string game = Path.Combine(_directory, "game");
-        Directory.CreateDirectory(game);
-        ExportDestinations.SaveBeside(session.ProjectPath!, ExportDestinations.None.With(ExportFormat.Progression, "game"));
-        session.ReloadDestinations();
-
-        SettingsWindow settings = window.OpenSettings();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal(game, settings.DestinationBox(ExportFormat.Progression).Text);
-
-        settings.SetDestination(ExportFormat.Progression, null);
-        Assert.Equal(string.Empty, settings.DestinationBox(ExportFormat.Progression).Text);
-        settings.CancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal("game", ExportDestinations.LoadBeside(session.ProjectPath!).Progression);
-        Assert.Equal(game, window.OpenSettings().DestinationBox(ExportFormat.Progression).Text);
 
         window.Close();
     });

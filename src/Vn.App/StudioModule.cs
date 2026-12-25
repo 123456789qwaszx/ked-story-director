@@ -18,14 +18,15 @@ public sealed class StudioModule : IModule<Control>, IDialogueExporter
     public Tool Tool => Tool.Director;
     public IView<Control> Open(Project project, Action<Change> notify, PlayerPort player)
     {
-        var files = Directory.GetFiles(project.StoryFolder, "*.vnproject.json");
-        if (files.Length != 1) throw new InvalidDataException("원고 한 편이 있는 이야기를 선택하세요.");
-        return MainWindow.OpenStudio(this, files[0], player);
+        string file = Path.Combine(project.StoryFolder, ProjectFolder.DefaultManifestName);
+        _projectHash = KedProject.Require(file).ProjectHash;
+        return MainWindow.OpenStudio(this, file, player);
     }
 
     // 계약 4의 저장 콜백 안에서만 화면의 편집 모델을 임시 작품으로 내보낸다.
     // 원본과 합성본 교체는 호스트가 맡는다. 다른 탭의 요청이나 재진입은 받지 않는다.
     private (LineEdit Edit, StoryProject Project)? _export;
+    private string? _projectHash;
 
     internal SaveReply Save(StoryProject story, LineEdit edit, Func<LineEdit, SaveReply> save)
     {
@@ -39,20 +40,15 @@ public sealed class StudioModule : IModule<Control>, IDialogueExporter
     {
         if (_export is not { } pending || !ReferenceEquals(pending.Edit, edit))
             throw new InvalidOperationException("현재 편집 화면에서 저장하세요.");
-        string file = Directory.GetFiles(draft.StoryFolder, "*.vnproject.json").Single();
+        string file = Path.Combine(draft.StoryFolder, ProjectFolder.DefaultManifestName);
+        if (KedProject.Require(file).ProjectHash != _projectHash) throw new InvalidDataException(file);
         var original = ProjectStore.Load(file).Project.EnumerateNodes().OfType<DialogueNode>()
             .SingleOrDefault(n => n.Script.ActiveLines.Any(l => l.Id == edit.Id));
         if ((original?.Script.Text(edit.Id).Text ?? string.Empty) != edit.Previous ||
             string.IsNullOrWhiteSpace(edit.Text) || edit.Text.IndexOfAny(['\r', '\n']) >= 0)
             throw new InvalidDataException("원본과 입력한 한 줄을 확인하세요.");
 
-        var story = pending.Project;
-        ProjectStore.Save(file, story);
-        var chapters = story.Chapters.Select(c => new ChapterEntry(c.ChapterId, c.ToGraphModel(c.ChapterId))).ToArray();
-        var result = new ChapterExportService().ExportAll(chapters, file, story);
-        if (!result.AllExported || result.RemoveFailed is { Count: > 0 } || result.YarnProblems is { Count: > 0 }
-            || result.YarnWritten is not { Count: > 0 })
-            throw new InvalidDataException(result.Notice ?? "대사 층을 내보내지 못했습니다.");
+        DirectorSave.ExportCopy(file, pending.Project, _projectHash!);
     }
 }
 
@@ -97,14 +93,6 @@ public partial class MainWindow
             window.PlayButton.Content = "저장 후 이 줄 미리보기";
             window.PlayButton.IsEnabled = true;
             ToolTip.SetTip(window.PlayButton, "선택한 대사를 저장하고 미리 봅니다 (F6)");
-            var start = new Button { Content = "이야기 처음부터 재생" };
-            start.Click += (_, _) => Session.SetStatus(player.Send(new StartStory()).Message);
-            start.Loaded += (_, _) =>
-            {
-                var info = player.Inspect();
-                start.IsEnabled = info.Problem == null;
-                ToolTip.SetTip(start, info.Problem ?? $"{info.Label} · 이어하기가 바뀔 수 있습니다.");
-            };
             var save = new Button { Content = "저장·합성" };
             save.Click += (_, _) => Apply(false);
             _retry.Click += (_, _) => { if (_offer is { } retry) Apply(retry.Preview, retry.Code); };
@@ -125,7 +113,7 @@ public partial class MainWindow
             var actions = new StackPanel
             {
                 Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6,
-                Children = { save, cancel, start }
+                Children = { save, cancel }
             };
             Grid.SetColumn(actions, 4);
             window.TopBar.Children.Add(actions);
@@ -136,7 +124,7 @@ public partial class MainWindow
                 Child = new DockPanel { Background = Brushes.White, Children = { discard, _retry, editor } }
             };
             Session.Changed += (_, _) => { discard.IsVisible = false; _retry.IsVisible = false; _offer = null; };
-            Session.OpenInStudio(file);
+            Session.OpenKed(file, hosted: true);
         }
 
         private bool Composing() => TopLevel.GetTopLevel(Body)?.FocusManager?.GetFocusedElement() is TextBox box &&

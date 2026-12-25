@@ -28,7 +28,7 @@ public sealed record ChapterYarnFile(
 ///
 /// ⛔ 2026-10-29(R2 · R3)에 「게임용 Yarn은 compositor만 낸다」로 이미터를 걷었던 것을 <b>대사만 있는 Yarn</b>의 범위에서 뒤집었다.
 /// 연출 명령은 여기서 내지 않고, <b>게임 폴더로는 보내지 않는다</b> — 연출 든 Yarn이 거기 있으면 덮여서 연출이 사라지고 노드 이름이 겹친다.
-/// 따로 정한 보낼 곳(<c>dialogueYarnFolder</c>)으로는 저장할 때 간다(<see cref="ExportDelivery"/>).
+/// 최종 Yarn의 작성자는 연출 원본 유무로 결정한다.
 ///
 /// <b>지키는 것</b>
 /// <list type="bullet">

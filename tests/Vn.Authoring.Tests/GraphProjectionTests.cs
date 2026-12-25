@@ -157,8 +157,8 @@ public class GraphProjectionTests
         var project = new StoryProject { Title = "GraphProjection" };
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "A" });
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "B" });
-        var fileA = new StoryFile("sf_a", "A", "story/a.vnstory.json");
-        var fileB = new StoryFile("sf_b", "B", "story/b.vnstory.json");
+        var fileA = new StoryFile("sf_a", "A", "chapters/sf_a.vnstory.json");
+        var fileB = new StoryFile("sf_b", "B", "chapters/sf_b.vnstory.json");
         // 실행 흐름은 DialogueNode만 정한다.
         // 간선의 매개는 분기다 — 카드 간선을 만드는 출구는 분기뿐이다(기본 출구는 2026-11-17에, 갈래 출구는 2026-11-19에 걷혔다).
         var script = new ScriptDocument();

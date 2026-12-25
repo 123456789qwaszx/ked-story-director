@@ -62,20 +62,27 @@ public sealed class ChapterDocument
     /// <see cref="ChapterGraphModel"/>을 받으므로, 주인이 바뀌어도 그쪽은 그대로다.
     /// </summary>
     /// <param name="sourcePath">진단이 짚을 자리 — 보통 챕터 Id다(엑셀 시절에는 워크북 경로였다).</param>
-    public ChapterGraphModel ToGraphModel(string sourcePath) => new(
-        ChapterId,
-        sourcePath,
-        Episodes,
-        Edges,
-        Conditions.Select(Reparse).ToList(),
-        Stats,
-        Fixtures,
-        ModelDiagnostics(sourcePath),
-        ChoiceOptions)
+    public ChapterGraphModel ToGraphModel(string sourcePath) => ToGraphModel(sourcePath, null);
+
+    public ChapterGraphModel ToGraphModel(string sourcePath, string? startEpisodeId)
     {
-        DisplayName = DisplayName,
-        SceneNotes = SceneNotes,
-    };
+        var entry = Episodes.FirstOrDefault(e => e.EpisodeId == startEpisodeId);
+        return new ChapterGraphModel(
+            ChapterId,
+            sourcePath,
+            Episodes,
+            Edges,
+            Conditions.Select(Reparse).ToList(),
+            Stats,
+            Fixtures,
+            ModelDiagnostics(sourcePath, entry),
+            ChoiceOptions)
+        {
+            Entry = entry,
+            DisplayName = DisplayName,
+            SceneNotes = SceneNotes,
+        };
+    }
 
     /// <summary>
     /// 저작한 값에 대한 검사 전부 — <b>값의 흠</b>이라 어디서 왔든(툴 · 손으로 고친 파일) 봐야 하는 것들이다.
@@ -83,12 +90,12 @@ public sealed class ChapterDocument
     /// <b>새 검사를 더할 자리가 여기다.</b> 리더 안에만 두면 R-F 뒤에는 <b>툴이 소유한
     /// 챕터에서 조용히 안 돈다</b> — V1이 정확히 그 사고였다(자동 길 다섯이 그렇게 빠졌다).
     /// </summary>
-    private IReadOnlyList<ChapterDiagnostic> ModelDiagnostics(string path) =>
+    private IReadOnlyList<ChapterDiagnostic> ModelDiagnostics(string path, ChapterEpisode? start) =>
     [
         .. StatDiagnostics(path),
         .. ConditionDiagnostics(path),
         .. ChapterAutoEdgeCheck.Of(Edges, path),
-        .. ChapterSceneEntryCheck.Of(Episodes, Edges, path),
+        .. ChapterSceneEntryCheck.Of(Episodes, Edges, path, start),
         .. ChapterStructureCheck.Of(Episodes, Edges, Conditions.Select(Reparse).ToList(), Stats, path),
         .. ChapterSceneNotes.Diagnostics(Episodes, SceneNotes, path)
     ];

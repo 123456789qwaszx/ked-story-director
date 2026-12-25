@@ -116,6 +116,7 @@ public static class ProjectManifestJson
                 throw new InvalidDataException(string.Format(Msg.File_StoryFileIdIsDuplicatedIn, id));
             }
 
+            if (path != $"chapters/{id}{StoryFileJson.FileExtension}") throw new InvalidDataException(path);
             if (!allPaths.Add(path))
             {
                 throw new InvalidDataException(string.Format(Msg.File_AttachedFilePathIsDuplicated, path));

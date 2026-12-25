@@ -131,7 +131,7 @@ internal static class StarterProject
     {
         Directory.CreateDirectory(folder);
 
-        string manifest = Path.Combine(folder, "예제" + ProjectManifestJson.FileExtension);
+        string manifest = Path.Combine(folder, "story", ProjectFolder.DefaultManifestName);
 
         // ① 프로젝트 — 첫 저장이 폴더를 준비한다.
         var session = new AuthoringSession();
@@ -212,7 +212,7 @@ internal static class StarterProject
 
         [처음 할 일]
         1. 스토리 디렉터(StoryDirector.exe)를 켠다.
-        2. 이 폴더의 `예제.vnproject.json` 을 연다.
+        2. 이 폴더의 `story/project.vnproject.json` 을 연다.
         3. 챕터 그래프 탭에서 ch01 을 고른다. 네모 넷과 그것을 잇는 길이 보인다.
 
         [무엇이 들어 있나]
@@ -221,10 +221,10 @@ internal static class StarterProject
           갈라졌다 다시 만나는 최소 모양이다. 이 위에 덧그리면 된다.
 
         [무엇이 어디 있나]
-          예제.vnproject.json  프로젝트 — 이것을 연다. 챕터(스탯 · 조건 · 에피소드 · 길)와 화자(윌로 · 라루)가 여기 있다
-          story/               연출 그래프의 판과 카드(카드의 대사째) — 툴이 쓰고 읽는다
+          story/project.vnproject.json  프로젝트 — 이것을 연다. 챕터(스탯 · 조건 · 에피소드 · 길)와 화자(윌로 · 라루)가 여기 있다
+          story/chapters/               연출 그래프의 판과 카드(카드의 대사째) — 툴이 쓰고 읽는다
           assets/portraits/    표정 그림을 넣는 곳 (지금은 비어 있다)
-          exported/            툴이 내는 진행 JSON — 손으로 고치지 않는다
+          story/exported/            툴이 내는 진행 JSON — 손으로 고치지 않는다
 
         [챕터는 챕터 그래프에서 고친다]
         에피소드와 길은 판 위에서 만들고 잇는다. 길을 고르면 오른쪽 [편집] 탭에서

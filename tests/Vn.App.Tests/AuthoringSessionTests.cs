@@ -12,7 +12,7 @@ public class AuthoringSessionTests : IDisposable
     {
         // 2026-11-17 소유자 — 낙서판(「기본 파일」)을 걷었다. 판은 챕터가 세운다 — 판 한가운데의 [＋ 첫 챕터 만들기]가 챕터 · 장면과 함께 세운다
         // (2026-11-18 · first-chapter F3 — ⛔ 그 전에는 상태줄이 챕터 없이는 꺼져 있는 [＋ 에피소드]를 가리켰다). 저장 전의 새 프로젝트에서는
-        // 챕터를 만들 수 없어 상태줄은 판 한가운데의 [열기…] · [새 프로젝트…]를 가리킨다(usability UX35 — ⛔ 그 전에는 눌러도 안 되는
+        // 챕터를 만들 수 없어 상태줄은 판 한가운데의 [열기…] · [원고 최초 작성…]를 가리킨다(usability UX35 — ⛔ 그 전에는 눌러도 안 되는
         // [＋ 첫 챕터 만들기]를 가리켰다).
         var session = new AuthoringSession();
 
@@ -21,7 +21,7 @@ public class AuthoringSessionTests : IDisposable
         Assert.Null(session.ProjectPath);
         Assert.Equal(AuthoringSession.NoProjectStatus, session.StatusMessage);
         Assert.Contains("[열기…]", session.StatusMessage, StringComparison.Ordinal);
-        Assert.Contains("[새 프로젝트…]", session.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("[원고 최초 작성…]", session.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -30,8 +30,8 @@ public class AuthoringSessionTests : IDisposable
         var project = new StoryProject { Title = "테스트" };
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "A" });
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "B" });
-        var first = new StoryFile("sf_a", "A", "story/a.vnstory.json");
-        var second = new StoryFile("sf_b", "B", "story/b.vnstory.json");
+        var first = new StoryFile("sf_a", "A", "chapters/sf_a.vnstory.json");
+        var second = new StoryFile("sf_b", "B", "chapters/sf_b.vnstory.json");
         project.Files.Add(first);
         project.Files.Add(second);
         first.Nodes.Add(new DialogueNode("nd_a", "A") { IsBranchCard = true });   // 에피소드가 아닌 카드는 분기 카드뿐이다
@@ -333,90 +333,6 @@ public class AuthoringSessionTests : IDisposable
         finally
         {
             Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void ked_프로젝트_안의_이야기는_보낼_곳을_적지_않아도_저장이_보내기를_부탁한다()
-    {
-        // ked 프로젝트(ked-project.json) 안의 stories/<이야기>는 게임 폴더의 자리가 정해져 있다(2026-12-10 · KedProject). 연출 층이 있으면
-        // 대사 Yarn은 보내지 않지만, 그렇다고 알리려고 보내기를 부탁한다.
-        string work = TempDirectory();
-
-        try
-        {
-            File.WriteAllText(Path.Combine(work, KedProject.FileName), "{}");
-            string story = Path.Combine(work, "stories", "tale");
-            Directory.CreateDirectory(story);
-
-            var session = new AuthoringSession();
-            session.Save(Path.Combine(story, "project.vnproject.json"));
-
-            Assert.True(session.Destinations.IsEmpty);   // 적힌 것은 없다
-            string game = Path.Combine(work, "game", "story", "tale");
-            Assert.All(session.Places, place => Assert.Equal(game, place.Folder));   // 진행 JSON도 대사 Yarn도(연출 층이 없다)
-            Assert.Contains("게임 폴더(game/story/tale)에도 복제합니다", session.StatusMessage);
-            Assert.True(session.TakeDeliveryRequest());
-            Assert.False(File.Exists(ExportDestinations.PathFor(session.ProjectPath!)));
-
-            Directory.CreateDirectory(Path.Combine(story, "staging"));
-            session.Save();
-            Assert.Null(session.Places[1].Folder);
-            Assert.True(session.Places[1].HeldForStaging);
-            Assert.True(session.TakeDeliveryRequest());
-
-            var reopened = new AuthoringSession();
-            reopened.Open(session.ProjectPath!);
-            Assert.Contains("저장할 때 복제합니다: 진행 JSON", reopened.StatusMessage);
-            Assert.DoesNotContain("대사 Yarn", reopened.StatusMessage);
-        }
-        finally
-        {
-            Directory.Delete(work, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void 보낼_곳은_프로젝트_폴더에_살고_저장만이_보내기를_부탁한다()
-    {
-        // 프로젝트는 폴더다 — 폴더의 runtime.target.json이 형식마다 보낼 곳을 든다(2026-11-17 · export-destinations G1). 보내기는 저장할
-        // 때만이다 — 세션은 부탁만 하고 [구성]의 다시 읽기가 exported/를 새로 쓴 뒤에 보낸다.
-        string project = TempDirectory();
-        string game = TempDirectory();
-
-        try
-        {
-            var session = new AuthoringSession();
-            session.Save(Path.Combine(project, "project.vnproject.json"));
-            Assert.True(session.Destinations.IsEmpty);
-            Assert.False(session.TakeDeliveryRequest());   // 보낼 곳이 없으면 부탁하지 않는다
-            Assert.DoesNotContain("게임 폴더", session.StatusMessage);
-
-            ExportDestinations.SaveBeside(
-                session.ProjectPath!,
-                ExportDestinations.None.With(ExportFormat.Progression, ExportDestinations.Relativize(session.ProjectPath!, game)));
-            session.ReloadDestinations();
-            Assert.Equal(Path.GetFullPath(game), session.Destinations.ResolveExisting(session.ProjectPath!, ExportFormat.Progression));
-
-            // 고치기만으로는 부탁하지 않는다 — 저장이 부탁하고, 한 번 물으면 내린다.
-            session.Editor.EnsureChapter("ch01");
-            Assert.False(session.TakeDeliveryRequest());
-            session.Save();
-            Assert.Contains("고른 폴더에도 복제합니다", session.StatusMessage);
-            Assert.True(session.TakeDeliveryRequest());
-            Assert.False(session.TakeDeliveryRequest());
-
-            // 다시 열어도 설정이 따라온다 — 파일이 프로젝트 폴더에 산다. 열기는 부탁하지 않는다.
-            var reopened = new AuthoringSession();
-            reopened.Open(session.ProjectPath!);
-            Assert.Equal(Path.GetFullPath(game), reopened.Destinations.ResolveExisting(reopened.ProjectPath!, ExportFormat.Progression));
-            Assert.Contains("저장할 때 복제합니다: 진행 JSON", reopened.StatusMessage);
-            Assert.False(reopened.TakeDeliveryRequest());
-        }
-        finally
-        {
-            Directory.Delete(project, recursive: true);
-            Directory.Delete(game, recursive: true);
         }
     }
 

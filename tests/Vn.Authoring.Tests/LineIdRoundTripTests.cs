@@ -210,7 +210,7 @@ public class LineIdRoundTripTests
         params (string LineId, string Speaker, string Text)[] lines)
     {
         var project = new StoryProject { Speakers = [.. Speakers] };
-        var file = new StoryFile("sf_roundtrip", "테스트", "story/roundtrip.vnstory.json");
+        var file = new StoryFile("sf_roundtrip", "테스트", "chapters/sf_roundtrip.vnstory.json");
         project.Files.Add(file);
         project.Chapters.Add(new global::Vn.Authoring.Chapters.ChapterDocument { ChapterId = "테스트" });   // 카드는 챕터 판에만 선다
 

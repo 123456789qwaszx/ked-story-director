@@ -134,7 +134,7 @@ public sealed class MainChromeTests
             MenuItem file = window.FindControl<MenuItem>("FileMenu")!;
             Assert.Equal("File", file.Header);
             // 되돌리기 · 다시 실행도 메뉴에 있다(2026-11-18 소유자 · finishing FX7 — 단추는 걷힌 그대로다).
-            Assert.Equal(["새 프로젝트…", "열기…", "저장", "되돌리기", "다시 실행"], file.Items.OfType<MenuItem>().Select(item => item.Header as string));
+            Assert.Equal(["원고 최초 작성…", "열기…", "저장", "되돌리기", "다시 실행"], file.Items.OfType<MenuItem>().Select(item => item.Header as string));
             Assert.Equal("Ctrl+S", window.FindControl<MenuItem>("SaveMenuItem")!.InputGesture?.ToString());
 
             foreach (string gone in new[] { "NewButton", "OpenButton", "SaveButton", "UndoButton", "RedoButton" })
@@ -148,9 +148,9 @@ public sealed class MainChromeTests
                 window.FindControl<Grid>("TopBar")!.Children.OfType<Button>().Select(button => button.Name));
 
             // 메뉴의 [저장]이 저장한다.
-            window.CreateProjectIn(folder);
+            window.CreateProjectIn(StartPathTests.CreateRoot(folder));
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            window.SessionProbe.Editor.EnsureChapter("ch01");
+            window.SessionProbe.Editor.SetBoardSize(6500, 6500);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.True(window.SessionProbe.IsDirty);
 
@@ -180,7 +180,7 @@ public sealed class MainChromeTests
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             SelectTab(window, "ChapterTabItem");
 
-            window.CreateProjectIn(folder);
+            window.CreateProjectIn(StartPathTests.CreateRoot(folder));
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
             Assert.NotNull(window.SessionProbe.ProjectPath);

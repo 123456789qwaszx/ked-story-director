@@ -23,7 +23,7 @@ public sealed class ChapterYarnExportTests
     private static readonly string[] SampleManifests =
     [
         "tests/fixtures/festival-eve/festival_eve.vnproject.json",
-        "samples/RuntimeSamples/PresentationDemo/presentation_demo.vnproject.json"
+        "samples/RuntimeSamples/PresentationDemo/story/project.vnproject.json"
     ];
 
     private static string SamplePath(string relative) =>

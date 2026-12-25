@@ -978,7 +978,16 @@ public partial class ChapterGraphView : UserControl
 
         RebuildSpeakerTab();
 
-        AutoExport();        // 진행 JSON은 사람 손을 기다리지 않는다
+        // 검증 보고는 편집 중에도 갱신하지만 파일은 저장할 때만 쓴다.
+        var rejected = _entries.Where(e => e.Model.Episodes.Count > 0)
+            .Select(e => (e.ChapterId, Result: ChapterProgressionExporter.ExportValidated(
+                e.Model, _export.ValidationFor(e, _session?.Project), _session?.Project)))
+            .Where(item => item.Result.Refused).ToArray();
+        _exportRun = rejected.Length != 0
+            ? new ChapterExportRun(rejected.Select(r => r.ChapterId).ToArray(), [],
+                RefusalErrors: rejected.SelectMany(r => r.Result.Validation.All)
+                    .Where(d => d.Severity == ChapterDiagnosticSeverity.Error).ToArray())
+            : _session is { IsDirty: false } current ? current.LastExport : ChapterExportRun.Empty;
         Validate();
         DrawWhenShown();     // 못 나갔으면 그 결론이 검증 보고 맨 위에 선다
 
@@ -1027,9 +1036,8 @@ public partial class ChapterGraphView : UserControl
         return _session.Project.Chapters
             .Select(chapter => new ChapterEntry(
                 chapter.ChapterId,
-                chapter.ToGraphModel(chapter.ChapterId),
+                chapter.ToGraphModel(chapter.ChapterId, _session.Project.FindDialogue(_session.Project.StartNodeId)?.MarkedEpisodeId),
                 ChapterBranchCards.HomesOf(_session.Project, chapter.ChapterId)))
-            .OrderBy(entry => entry.ChapterId, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
@@ -1359,38 +1367,6 @@ public partial class ChapterGraphView : UserControl
         args.Pointer.Capture(null);
         args.Handled = true;
     }
-    /// <summary>
-    /// 다시 읽을 때마다 <b>모든</b> 챕터의 진행 JSON을 저절로 낸다. 규칙과 장부는
-    /// <see cref="ChapterExportService"/>가 갖고, 여기는 <b>언제 부르나</b>만 정한다.
-    ///
-    /// 결과는 상태줄이 아니라 <b>검증 보고</b>에 세운다. 다시 읽기는 저장 직후에 오고
-    /// 그 뒤로 동기화 보고까지 따라오므로, 상태줄에 얹으면 서로를 덮는다(실제로 덮였다).
-    /// 못 나간 사유는 어차피 그 보고에 이미 서 있는 오류들이다 — 결론을 그 옆에 둔다.
-    /// </summary>
-    private void AutoExport()
-    {
-        _exportRun = _export.ExportAll(_entries, _session?.ProjectPath, _session?.Project);
-
-        // 저장 직후에만 보낸다 — exported/를 방금 새로 쓴 뒤라 보낼 곳이 저장된 판과 같다(2026-11-17 · ExportDelivery).
-        if (_session is { ProjectPath: { } path } session && session.TakeDeliveryRequest())
-        {
-            _exportRun = _exportRun with
-            {
-                Delivery = ExportDelivery.Deliver(path, session.Destinations),
-
-                // 연출 층이 있는 이야기 — 게임 Yarn의 주인은 합치기다. 보낸 뒤(대사 층이 새것이다) 불러, Story Tools를 켜 두지 않아도 고친 대사가
-                // 플레이어에 나오게 한다(2026-12-10 · StComposer). 그 자리에서 기다린다 — 「재생」이 이 뒤에 플레이어에 알린다.
-                Composed = Vn.Authoring.Serialization.KedProject.StoryOf(path) is { HasStaging: true } story ? _composer.Compose(story) : null
-            };
-        }
-    }
-
-    /// <summary>저장한 뒤 합치기를 부르는 자리 — 진짜 바깥은 PC에 적힌 <c>st</c>의 자리를 읽어 돌린다.</summary>
-    private Vn.Authoring.Composing.StComposer _composer = new(new Vn.Authoring.Composing.StOutside());
-
-    /// <summary>합치기의 바깥을 갈아 끼운다 — 시험이 가짜를 준다(진짜 <c>st</c>를 켜지 않는다).</summary>
-    internal void UseSt(Vn.Authoring.Composing.IStOutside outside) => _composer = new Vn.Authoring.Composing.StComposer(outside);
-
     /// <summary>검증 보고 맨 위에 세울 내보내기 결론 — 못 나갔을 때만 있다.</summary>
     private string? ExportNotice() => _exportRun.Notice;
 
@@ -1533,7 +1509,7 @@ public partial class ChapterGraphView : UserControl
 
         if (entry is null)
         {
-            bool saved = _session?.ProjectPath is not null;
+            bool saved = _session?.HasManuscript == true;
 
             EmptyText.IsVisible = true;
             EmptyText.Text = !saved
@@ -4717,7 +4693,7 @@ public partial class ChapterGraphView : UserControl
             return;
         }
 
-        ChapterRenamer.Result result = ChapterRenamer.Rename(_session.Editor, _session.ProjectPath, oldId, newId);
+        ChapterRenamer.Result result = ChapterRenamer.Rename(_session.Editor, null, oldId, newId);
 
         if (!result.Renamed)
         {

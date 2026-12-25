@@ -65,9 +65,9 @@ public sealed class ChapterAddTests : IDisposable
             .Where(node => node.Id != card.Id).Max(node => node.Layout.X);
         Assert.True(card.Layout.X > others, $"{card.Layout.X} ≤ {others}");
 
-        // 진행 JSON이 저절로 나간다 — 「진행 JSON 미출력」이 서지 않는다.
+        // 저장 전에는 진행 JSON을 쓰지 않는다 — 「진행 JSON 미출력」이 서지 않는다.
         Assert.DoesNotContain("미출력", (string)chapterGraph.FindControl<Expander>("DiagnosticsExpander")!.Header!, StringComparison.Ordinal);
-        Assert.True(File.Exists(ChapterExportService.ExportPathFor(session.ProjectPath!, "ch03")));
+        Assert.False(File.Exists(ChapterExportService.ExportPathFor(session.ProjectPath!, "ch03")));
 
         // 되돌리기 한 번에 챕터째 사라진다.
         session.Editor.Undo();

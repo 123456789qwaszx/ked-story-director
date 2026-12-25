@@ -108,7 +108,7 @@ internal static class JsonSupport
             Directory.CreateDirectory(directory);
         }
 
-        string temporary = fullPath + ".tmp";
+        string temporary = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
         try
         {
@@ -172,6 +172,7 @@ internal static class JsonSupport
             }
 
             string relativePath = ProjectStore.NormalizeRelativeStoryPath(file.RelativePath);
+            if (relativePath != $"chapters/{file.Id}{StoryFileJson.FileExtension}") throw new InvalidDataException(relativePath);
 
             if (!paths.Add(relativePath))
             {

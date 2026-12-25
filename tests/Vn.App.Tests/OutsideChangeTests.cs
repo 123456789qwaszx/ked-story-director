@@ -18,6 +18,15 @@ public sealed class OutsideChangeTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "vn-outside-change", Guid.NewGuid().ToString("N"));
 
+    private (MainWindow, AuthoringSession) Open()
+    {
+        Directory.CreateDirectory(_directory);
+        var window = new MainWindow(StartPathTests.CreateRoot(_directory), StoryStart.Create);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, window.SessionProbe);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory))
@@ -29,7 +38,7 @@ public sealed class OutsideChangeTests : IDisposable
     [Fact]
     public void 세션은_바깥에서_바뀐_파일_위에_저장하지_않고_덮어쓰기로_정하면_쓴다() => HeadlessUi.Run(() =>
     {
-        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        (MainWindow window, AuthoringSession session) = Open();
         Assert.False(session.ChangedOutside);
 
         PullSpeaker(session.ProjectPath!, "받은화자");
@@ -50,7 +59,7 @@ public sealed class OutsideChangeTests : IDisposable
     [Fact]
     public void 고친_것이_없으면_창으로_돌아올_때_다시_읽는다() => HeadlessUi.Run(() =>
     {
-        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        (MainWindow window, AuthoringSession session) = Open();
 
         PullSpeaker(session.ProjectPath!, "받은화자");
         window.CheckOutsideChanges();
@@ -67,7 +76,7 @@ public sealed class OutsideChangeTests : IDisposable
     [Fact]
     public void 고친_것이_있으면_띠가_서고_저장을_멈추며_덮어쓰기와_다시_열기를_고른다() => HeadlessUi.Run(() =>
     {
-        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        (MainWindow window, AuthoringSession session) = Open();
 
         PullSpeaker(session.ProjectPath!, "받은화자");
         session.Editor.AddSpeaker("내화자");
@@ -109,7 +118,7 @@ public sealed class OutsideChangeTests : IDisposable
     [Fact]
     public void 바뀐_것이_없으면_아무_일도_없다() => HeadlessUi.Run(() =>
     {
-        (MainWindow window, AuthoringSession session) = HierarchyFixture.Open(_directory, tab: MainTab.Script);
+        (MainWindow window, AuthoringSession session) = Open();
         session.Editor.AddSpeaker("내화자");
         string status = session.StatusMessage;
 

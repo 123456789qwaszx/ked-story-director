@@ -101,108 +101,24 @@ public sealed class ChapterGraphSyncViewTests
         // 사유는 상태줄이 아니라 검증 보고에 선다 — 상태줄은 다음 동작의 보고가 곧 덮는다.
         // 접힌 채로도 <b>머리글이 말한다</b> — 런타임으로 나갈 것이 안 나간 상태다.
         var expander = view.FindControl<Expander>("DiagnosticsExpander")!;
-        Assert.Contains("진행 JSON 미출력", (string)expander.Header!);
-        Assert.Contains("🔴", (string)expander.Header!);   // 안 나간 것은 오류 급 = 빨강
+        Assert.Contains("🔴", (string)expander.Header!);
         Assert.False(expander.IsExpanded);
-
-        Assert.Contains(
-            view.FindControl<StackPanel>("DiagnosticsPanel")!.Children.OfType<TextBlock>(),
-            line => line.Text!.Contains("진행 JSON이 나가지 않았습니다", StringComparison.Ordinal)
-                && line.Text.Contains("ch05", StringComparison.Ordinal));
     });
 
     [Fact]
-    public void 검증을_통과하면_규약_폴더에_JSON이_저절로_나간다() => HeadlessUi.Run(() =>
+    public void 열기와_편집은_기존_출력을_보존한다() => HeadlessUi.Run(() =>
     {
-        // 견본의 의도된 오류(신뢰를 올려 주는 길이 없어 branch05.02A에 못 닿는다)를 고치면 검증을 통과한다.
-        // 단추를 누르지 않는다 — 프로젝트를 여는 그 순간 나간다.
-        using var project = new TempProject(passing: true);
-
-        (ChapterGraphView view, _) = Show(project);
-
-        string path = Path.Combine(project.ExportFolder, "ch05.progression.json");
-        Assert.True(File.Exists(path));
-
-        // 잘 나갔을 때는 아무 말도 없다 — 파일이 있다는 것이 곧 증거다.
-        Assert.DoesNotContain(
-            "진행 JSON", (string)view.FindControl<Expander>("DiagnosticsExpander")!.Header!);
-
-        string json = File.ReadAllText(path);
-        Assert.Contains("\"StartEpisodeId\": \"main05.01\"", json);
-        Assert.DoesNotContain("기본 루트", json);   // 픽스처는 섞이지 않는다
+        using var project = new TempProject(true, "ch01", "ch02");
+        Directory.CreateDirectory(project.ExportFolder);
+        string file = Path.Combine(project.ExportFolder, "ch01.progression.json");
+        File.WriteAllText(file, "기존 출력");
+        var (view, session) = Show(project);
+        session.Editor.UpdateChapterDisplayName("ch01", "수정");
+        view.Refresh();
+        Assert.Equal("기존 출력", File.ReadAllText(file));
+        Assert.Single(Directory.GetFiles(project.ExportFolder));
     });
 
-    [Fact]
-    public void 툴에서_고치면_JSON도_따라_갱신된다() => HeadlessUi.Run(() =>
-    {
-        // 툴에서 고친 것이 JSON까지 간다 — 자동 내보내기는 사람 손을 기다리지 않는다.
-        using var project = new TempProject(passing: true);
-
-        (ChapterGraphView view, AuthoringSession session) = Show(project);
-
-        string path = Path.Combine(project.ExportFolder, "ch05.progression.json");
-        Assert.DoesNotContain("새로판길", File.ReadAllText(path));
-
-        // 문구를 준다. 문구 없는 간선은 에피소드당 하나뿐인데 main05.01에
-        //    이미 있다. 둘이 되면 진행 코어가 그 챕터를 못 싣고 내보내기가 옳게 거부한다 —
-        //    이 테스트가 재려는 것은 "고치면 JSON이 따라오는가"이지 그쪽이 아니다.
-        //
-        // 새 에피소드는 카드와 첫 줄이 함께 선다 — 빈 노드 오류에 걸리지 않는다.
-        session.Editor.AddEpisode("ch05", "새로판길", title: string.Empty, 3, 1, sceneId: "새로판길");
-        session.Editor.AddEdge("ch05", "main05.01", "새로판길", optionLabel: "새로 판 길로");
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-        Assert.Contains("새로판길", File.ReadAllText(path));
-    });
-
-    [Fact]
-    public void 보낼_곳에는_고칠_때가_아니라_저장할_때_보낸다() => HeadlessUi.Run(() =>
-    {
-        // 2026-11-17 소유자 — exported/는 바뀔 때마다, 보낼 곳(게임 폴더 등)은 저장할 때만(export-destinations G1).
-        using var project = new TempProject(passing: true);
-        string game = Path.Combine(Path.GetDirectoryName(project.ManifestPath)!, "game");
-        Directory.CreateDirectory(game);
-        ExportDestinations.SaveBeside(project.ManifestPath, ExportDestinations.None.With(ExportFormat.Progression, "game"));
-
-        (ChapterGraphView view, AuthoringSession session) = Show(project);
-        string sent = Path.Combine(game, "ch05.progression.json");
-        Assert.False(File.Exists(sent));   // 열기만 해서는 보내지 않는다
-
-        session.Editor.AddEpisode("ch05", "새로판길", title: string.Empty, 3, 1, sceneId: "새로판길");
-        session.Editor.AddEdge("ch05", "main05.01", "새로판길", optionLabel: "새로 판 길로");
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Assert.Contains("새로판길", File.ReadAllText(Path.Combine(project.ExportFolder, "ch05.progression.json")));
-        Assert.False(File.Exists(sent));   // 고치기만 해서는 보내지 않는다
-
-        session.Save();
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(
-            File.ReadAllBytes(Path.Combine(project.ExportFolder, "ch05.progression.json")),
-            File.ReadAllBytes(sent));
-        Assert.Contains(
-            view.FindControl<StackPanel>("DiagnosticsPanel")!.GetLogicalDescendants().OfType<TextBlock>(),
-            line => line.Text?.Contains("복제한 곳 → 진행 JSON game", StringComparison.Ordinal) == true);
-    });
-
-    [Fact]
-    public void 고른_챕터만이_아니라_모든_챕터가_나간다() => HeadlessUi.Run(() =>
-    {
-        // 고른 챕터만 내보내면 나머지는 누른 순간의 낡은 판으로 굳는다 — 사람 손을
-        // 없앤 이유가 그것이다.
-        //
-        // 둘째 챕터도 판과 카드가 서 있다(견본을 세울 때 두 챕터 모두에 세운다).
-        using var project = new TempProject(passing: true, "ch05", "ch99");
-
-        (ChapterGraphView view, AuthoringSession session) = Show(project);
-
-        Assert.True(File.Exists(Path.Combine(project.ExportFolder, "ch05.progression.json")));
-        Assert.True(
-            File.Exists(Path.Combine(project.ExportFolder, "ch99.progression.json")),
-            Reasons(project, "ch99", session.Project));
-    });
-
-    /// <summary>안 나간 사유를 실패 메시지에 담는다 — "왜"가 없으면 이 테스트는 못 고친다.</summary>
     private static string Reasons(TempProject project, string chapterId, StoryProject board)
     {
         ChapterGraphModel model = board.Chapters

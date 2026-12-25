@@ -22,20 +22,16 @@ public static class ChapterSceneEntryCheck
     /// <summary>
     /// 밖에서 들어오는 자리인가 — <b>챕터 시작</b>이거나 <b>다른 장면에서 오는 간선의 도착</b>.
     /// </summary>
-    /// <remarks>
-    /// 챕터 시작은 <c>episodes[0]</c>이다(규격에 시작 열이 없어 읽는 순서가 곧 정의다 —
-    /// <see cref="ChapterGraphModel.StartEpisode"/>와 같은 규칙이어야 한다).
-    /// </remarks>
     public static bool IsEntry(
         IReadOnlyList<ChapterEpisode> episodes,
         IReadOnlyList<ChapterEdge> edges,
-        ChapterEpisode episode)
+        ChapterEpisode episode, ChapterEpisode? start = null)
     {
         ArgumentNullException.ThrowIfNull(episodes);
         ArgumentNullException.ThrowIfNull(edges);
         ArgumentNullException.ThrowIfNull(episode);
 
-        if (episodes.Count > 0 && ReferenceEquals(episodes[0], episode))
+        if (episodes.Count > 0 && ReferenceEquals(start ?? episodes[0], episode))
         {
             return true;
         }
@@ -57,7 +53,7 @@ public static class ChapterSceneEntryCheck
     public static IReadOnlyList<ChapterDiagnostic> Of(
         IReadOnlyList<ChapterEpisode> episodes,
         IReadOnlyList<ChapterEdge> edges,
-        string path)
+        string path, ChapterEpisode? start = null)
     {
         ArgumentNullException.ThrowIfNull(episodes);
         ArgumentNullException.ThrowIfNull(edges);
@@ -92,7 +88,7 @@ public static class ChapterSceneEntryCheck
         // 챕터 시작도 밖에서 들어오는 길이다 — 챕터가 그 장면을 여는 자리.
         if (episodes.Count > 0)
         {
-            Land(episodes[0], by: null);
+            Land(start ?? episodes[0], by: null);
         }
 
         foreach (ChapterEdge edge in edges)

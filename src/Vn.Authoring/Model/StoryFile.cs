@@ -13,7 +13,7 @@ public sealed class StoryFile
     {
         Id = id ?? Identifier.File();
         Name = name;
-        RelativePath = relativePath ?? $"story/{Id}.vnstory.json";
+        RelativePath = relativePath ?? $"chapters/{Id}.vnstory.json";
     }
 
     public string Id { get; }

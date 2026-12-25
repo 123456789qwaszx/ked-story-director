@@ -13,7 +13,7 @@ namespace Vn.Authoring.Serialization;
 /// 디스크 배치(형식 4):
 /// <code>
 /// project.vnproject.json      목차와 파일을 넘나드는 관계
-/// story/&lt;fileId&gt;.vnstory.json       판 — 카드와 그 대본(줄 정체성 + locale별 본문)
+/// chapters/&lt;fileId&gt;.vnstory.json       판 — 카드와 그 대본(줄 정체성 + locale별 본문)
 /// </code>
 ///
 /// 저장은 목차에서 빠진 판 파일(지운 챕터의 판)을 걷는다 — 툴이 지은 이름만, 모든 쓰기가 끝난 뒤에(<see cref="RemoveStaleStoryFiles"/>).
@@ -22,6 +22,7 @@ public static class ProjectStore
 {
     public static ProjectLoadResult Load(string path)
     {
+        KedProject.CheckPath(path);
         string openedPath = Path.GetFullPath(path);
         string json = File.ReadAllText(openedPath, new UTF8Encoding(false));
         JsonObject root = JsonSupport.ParseObject(json, Msg.File_Project);
@@ -45,7 +46,8 @@ public static class ProjectStore
         string fullManifestPath = Path.GetFullPath(manifestPath);
         string rootDirectory = Path.GetDirectoryName(fullManifestPath)
             ?? throw new InvalidOperationException(Msg.File_CanTFindProjectManifest);
-        Directory.CreateDirectory(rootDirectory);
+        KedProject.CheckPath(fullManifestPath);
+        KedProject.CheckPath(Path.Combine(rootDirectory, StoryFolderName));
 
         // 직렬화와 경로 검증은 디스크를 건드리기 전에 모두 끝낸다.
         // 한 파일의 데이터가 잘못됐다는 이유로 앞 파일만 새 내용으로 바뀌는 일을 줄인다.
@@ -73,14 +75,14 @@ public static class ProjectStore
         RemoveStaleStoryFiles(rootDirectory, fullManifestPath, writes.Select(write => write.Path));
     }
 
-    /// <summary>판 파일이 사는 폴더 — 새 판의 기본 자리(<see cref="StoryFile"/>의 <c>story/{Id}.vnstory.json</c>)다.</summary>
-    internal const string StoryFolderName = "story";
+    /// <summary>판 파일이 사는 폴더 — 새 판의 기본 자리(<see cref="StoryFile"/>의 <c>chapters/{Id}.vnstory.json</c>)다.</summary>
+    internal const string StoryFolderName = "chapters";
 
     /// <summary>
-    /// <b>목차에서 빠진 판 파일을 지운다</b>(2026-11-18 소유자 — 챕터를 지운 뒤 저장해도 그 판 파일이 <c>story/</c>에 남아 쌓였다 ·
-    /// stale-story-files). 지우는 것은 툴이 지은 것만이다 — <c>story/</c> 바로 안, 이름이
+    /// <b>목차에서 빠진 판 파일을 지운다</b>(2026-11-18 소유자 — 챕터를 지운 뒤 저장해도 그 판 파일이 <c>chapters/</c>에 남아 쌓였다 ·
+    /// stale-story-files). 지우는 것은 툴이 지은 것만이다 — <c>chapters/</c> 바로 안, 이름이
     /// <see cref="IsToolMadeStoryFileName"/>인 것. 사람이 복사해 둔 파일 · 다른 이름 · 하위 폴더는 건드리지 않는다. 폴더에 다른 목차가 있으면
-    /// (두 목차가 <c>story/</c>를 함께 쓰던 옛 배치) 아무것도 지우지 않는다. 지우지 못한 파일은 남긴다 — 저장은 이미 끝났고 다음 저장이 다시 본다.
+    /// (두 목차가 <c>chapters/</c>를 함께 쓰던 옛 배치) 아무것도 지우지 않는다. 지우지 못한 파일은 남긴다 — 저장은 이미 끝났고 다음 저장이 다시 본다.
     /// </summary>
     /// <returns>지운 파일 수.</returns>
     internal static int RemoveStaleStoryFiles(string rootDirectory, string manifestPath, IEnumerable<string> keptPaths)
@@ -162,7 +164,13 @@ public static class ProjectStore
             throw new InvalidDataException(Msg.File_AttachedFileSRelativePath);
         }
 
-        string normalized = relativePath.Replace('\\', '/').Trim();
+        string normalized = relativePath;
+        if (expectedExtension == StoryFileJson.FileExtension)
+        {
+            if (relativePath.Split('/') is not ["chapters", var name] || !name.EndsWith(expectedExtension, StringComparison.Ordinal))
+                throw new InvalidDataException(relativePath);
+            KedProject.CheckName(name);
+        }
 
         if (Path.IsPathRooted(normalized))
         {
@@ -260,6 +268,7 @@ public static class ProjectStore
             throw new InvalidDataException(string.Format(Msg.File_AttachedFilePathPointsOutside, relativePath));
         }
 
+        KedProject.CheckPath(combined);
         return combined;
     }
 }
