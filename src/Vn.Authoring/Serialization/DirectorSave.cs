@@ -8,6 +8,8 @@ namespace Vn.Authoring.Serialization;
 /// <summary>원고, 출력, 연출 입력만 대상으로 한다. UI, 자료, 모션은 교체하지 않는다.</summary>
 public static class DirectorSave
 {
+    private static readonly string Schedule = Path.Combine("game", "cycle", "schedule.json");
+
     private static SortedDictionary<string, string> Snapshot(KedStory story)
     {
         var files = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -19,6 +21,7 @@ public static class DirectorSave
         }
         Include(Path.Combine(story.Project, KedProject.FileName));
         Include(story.Manifest);
+        Include(Path.Combine(story.Project, Schedule));
         foreach (var (folder, pattern) in new[]
         {
             ("story/chapters", "*.vnstory.json"), ("story/release-baselines", "*.progression.json"),
@@ -31,7 +34,11 @@ public static class DirectorSave
             KedProject.CheckPath(dir);
             if (!Directory.Exists(dir)) continue;
             foreach (var item in Directory.EnumerateFileSystemEntries(dir)) KedProject.CheckPath(item);
-            foreach (var path in Directory.GetFiles(dir, pattern)) Include(path);
+            var options = new EnumerationOptions
+            {
+                MatchCasing = MatchCasing.CaseInsensitive, AttributesToSkip = 0, IgnoreInaccessible = false
+            };
+            foreach (var path in Directory.GetFiles(dir, pattern, options)) Include(path);
         }
         return files;
     }
@@ -47,7 +54,7 @@ public static class DirectorSave
     }
 
     public static ChapterExportRun Save(string manifest, StoryProject project, string projectHash,
-        bool create = false, bool confirmRemoval = false, StComposer? composer = null)
+        bool create = false, bool confirmRemoval = false, StComposer? composer = null, string? approvedRemoval = null)
     {
         var story = KedProject.Require(manifest);
         string local = Directory.CreateDirectory(Path.Combine(story.Project, ".ked")).FullName;
@@ -76,6 +83,9 @@ public static class DirectorSave
                 File.Copy(Path.Combine(story.Project, path), target);
             }
             KedProject.Require(copy.Manifest);
+            // 대화창이 열린 뒤 합성 기록이 바뀌었으면 새 사본에는 이전 승인을 쓰지 않는다.
+            if (approvedRemoval != null)
+                confirmRemoval = approvedRemoval == ExportDelivery.PendingRemoval(copy);
             var run = ExportDelivery.Prepare(copy, project, composer ?? new StComposer(new StOutside()), confirmRemoval);
             run = run with
             {
@@ -84,6 +94,14 @@ public static class DirectorSave
             };
             var after = Snapshot(copy);
             var changes = before.Keys.Union(after.Keys).Where(p => before.GetValueOrDefault(p) != after.GetValueOrDefault(p)).ToArray();
+            // Tools가 Cycle의 장 참조를 검증할 때 쓰는 일정은 읽기 전용이다.
+            if (changes.Contains(Schedule, StringComparer.OrdinalIgnoreCase))
+                throw new IOException($"합성 중 일정이 변경되었습니다 · {Schedule}");
+            // Workbench와 마찬가지로 Director 저장은 연출 저작본과 보관소를 교체하지 않는다.
+            foreach (string path in changes)
+                if (path.StartsWith(Path.Combine("story", "staging") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                    path.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException($"합성 중 연출 원본이 변경되었습니다 · {path}");
             if (changes.Length == 0)
             {
                 if (!before.SequenceEqual(Snapshot(story))) throw new IOException("저장 중 외부 변경");

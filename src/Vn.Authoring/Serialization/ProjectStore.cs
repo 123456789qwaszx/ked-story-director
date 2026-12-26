@@ -49,15 +49,22 @@ public static class ProjectStore
         KedProject.CheckPath(fullManifestPath);
         KedProject.CheckPath(Path.Combine(rootDirectory, StoryFolderName));
 
+        // 파일명만으로 소유권을 추정하면 목차에서 분리된 원고 사본까지 지울 수 있다.
+        var previous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(fullManifestPath))
+            foreach (var file in ProjectManifestJson.Read(File.ReadAllText(fullManifestPath)).Files)
+                previous.Add(Resolve(rootDirectory, file.RelativePath, StoryFileJson.FileExtension));
+
         // 직렬화와 경로 검증은 디스크를 건드리기 전에 모두 끝낸다.
         // 한 파일의 데이터가 잘못됐다는 이유로 앞 파일만 새 내용으로 바뀌는 일을 줄인다.
         var writes = new List<PendingWrite>();
 
         foreach (StoryFile file in project.Files)
         {
-            writes.Add(new PendingWrite(
-                Resolve(rootDirectory, file.RelativePath, StoryFileJson.FileExtension),
-                StoryFileJson.Write(file)));
+            string path = Resolve(rootDirectory, file.RelativePath, StoryFileJson.FileExtension);
+            if (!previous.Remove(path) && File.Exists(path))
+                throw new InvalidDataException($"목차에 없는 판 파일과 충돌합니다 · {path}");
+            writes.Add(new PendingWrite(path, StoryFileJson.Write(file)));
         }
 
         string manifestText = ProjectManifestJson.Write(project);
@@ -72,51 +79,27 @@ public static class ProjectStore
         JsonSupport.WriteAtomic(fullManifestPath, manifestText);
 
         // 목차에서 빠진 판 파일을 걷는다 — 쓰기가 모두 끝난 뒤라, 중간에 꺼져도 남는 것은 쓰지 않는 파일뿐이다.
-        RemoveStaleStoryFiles(rootDirectory, fullManifestPath, writes.Select(write => write.Path));
+        RemoveStaleStoryFiles(rootDirectory, fullManifestPath, previous);
     }
 
     /// <summary>판 파일이 사는 폴더 — 새 판의 기본 자리(<see cref="StoryFile"/>의 <c>chapters/{Id}.vnstory.json</c>)다.</summary>
     internal const string StoryFolderName = "chapters";
 
-    /// <summary>
-    /// <b>목차에서 빠진 판 파일을 지운다</b>(2026-11-18 소유자 — 챕터를 지운 뒤 저장해도 그 판 파일이 <c>chapters/</c>에 남아 쌓였다 ·
-    /// stale-story-files). 지우는 것은 툴이 지은 것만이다 — <c>chapters/</c> 바로 안, 이름이
-    /// <see cref="IsToolMadeStoryFileName"/>인 것. 사람이 복사해 둔 파일 · 다른 이름 · 하위 폴더는 건드리지 않는다. 폴더에 다른 목차가 있으면
-    /// (두 목차가 <c>chapters/</c>를 함께 쓰던 옛 배치) 아무것도 지우지 않는다. 지우지 못한 파일은 남긴다 — 저장은 이미 끝났고 다음 저장이 다시 본다.
-    /// </summary>
-    /// <returns>지운 파일 수.</returns>
-    internal static int RemoveStaleStoryFiles(string rootDirectory, string manifestPath, IEnumerable<string> keptPaths)
+    /// <summary>이전 목차에 있었고 새 목차에서 빠진 판만 정리한다.</summary>
+    private static void RemoveStaleStoryFiles(string rootDirectory, string manifestPath, HashSet<string> obsolete)
     {
-        string storyFolder = Path.Combine(rootDirectory, StoryFolderName);
-
-        if (!Directory.Exists(storyFolder))
-        {
-            return 0;
-        }
-
+        if (obsolete.Count == 0) return;
         bool otherManifest = Directory.GetFiles(rootDirectory, "*" + ProjectManifestJson.FileExtension, SearchOption.TopDirectoryOnly)
             .Any(path => !string.Equals(Path.GetFullPath(path), manifestPath, StringComparison.OrdinalIgnoreCase));
 
-        if (otherManifest)
+        if (otherManifest) return;
+
+        foreach (string file in obsolete)
         {
-            return 0;
-        }
-
-        // 이름이 대소문자만 다른 파일도 남긴다 — 윈도우에서는 같은 파일이다.
-        var kept = new HashSet<string>(keptPaths.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
-        int removed = 0;
-
-        foreach (string file in Directory.GetFiles(storyFolder, "*" + StoryFileJson.FileExtension, SearchOption.TopDirectoryOnly))
-        {
-            if (!IsToolMadeStoryFileName(Path.GetFileName(file)) || kept.Contains(Path.GetFullPath(file)))
-            {
-                continue;
-            }
-
+            if (!IsToolMadeStoryFileName(Path.GetFileName(file))) continue;
             try
             {
                 File.Delete(file);
-                removed++;
             }
             catch (IOException)
             {
@@ -127,8 +110,6 @@ public static class ProjectStore
                 // 권한이 없다 — 남긴다.
             }
         }
-
-        return removed;
     }
 
     /// <summary>

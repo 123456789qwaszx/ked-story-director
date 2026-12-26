@@ -275,7 +275,7 @@ internal sealed class AuthoringSession
     /// writer-release WR1) — Git으로 받은 것 · 다른 PC의 동기화를 말없이 덮지 않는다. 덮어쓰기로 정했으면
     /// <paramref name="overwriteOutsideChanges"/>로 부른다. 다른 폴더에 처음 쓰는 저장(새 프로젝트)은 견주지 않는다.
     /// </summary>
-    public void Save(string? path = null, bool overwriteOutsideChanges = false, bool confirmRemoval = false)
+    public void Save(string? path = null, bool overwriteOutsideChanges = false, string? approvedRemoval = null)
     {
         string target = path ?? ProjectPath
             ?? throw new InvalidOperationException(Ui.Session_ThereSNoPathTo);
@@ -289,7 +289,7 @@ internal sealed class AuthoringSession
         }
 
         if (ProjectHash is { } hash)
-            LastExport = DirectorSave.Save(target, Project, hash, create: ProjectPath == null, confirmRemoval: confirmRemoval);
+            LastExport = DirectorSave.Save(target, Project, hash, create: ProjectPath == null, approvedRemoval: approvedRemoval);
         else
             ProjectStore.Save(target, Project);
 

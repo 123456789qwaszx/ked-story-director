@@ -33,6 +33,8 @@ public sealed class StaleStoryFilesTests : IDisposable
         // 사람이 둔 것들 — 지우면 안 된다.
         string story = Path.GetDirectoryName(removed)!;
         string copy = Path.Combine(story, Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(removed)) + " - 복사본.vnstory.json");
+        string orphan = Path.Combine(story, "sf_12345678.vnstory.json");
+        File.Copy(removed, orphan);
         string otherName = Path.Combine(story, "notes.vnstory.json");
         string nested = Path.Combine(story, "old", Path.GetFileName(removed));
         string text = Path.Combine(story, "readme.txt");
@@ -47,11 +49,25 @@ public sealed class StaleStoryFilesTests : IDisposable
 
         Assert.False(File.Exists(removed));
         Assert.True(File.Exists(kept));
-        Assert.All(new[] { copy, otherName, nested, text }, path => Assert.True(File.Exists(path), path));
+        Assert.All(new[] { copy, orphan, otherName, nested, text }, path => Assert.True(File.Exists(path), path));
 
         // 다시 열어도 멀쩡하다 — 남은 판은 목차가 가리키는 그대로다.
         StoryProject reopened = ProjectStore.Load(ManifestPath).Project;
         Assert.Equal(["ch01"], reopened.Chapters.Select(chapter => chapter.ChapterId));
+    }
+
+    [Fact]
+    public void 새_판과_같은_이름의_미등록_파일은_덮어쓰지_않는다()
+    {
+        var (editor, _, removed) = SaveTwoChapters();
+        editor.RemoveChapterWithBoard("ch02");
+        ProjectStore.Save(ManifestPath, editor.Project);
+        string manifest = File.ReadAllText(ManifestPath);
+        File.WriteAllText(removed, "보관 원본");
+        editor.Undo();
+        Assert.Throws<InvalidDataException>(() => ProjectStore.Save(ManifestPath, editor.Project));
+        Assert.Equal("보관 원본", File.ReadAllText(removed));
+        Assert.Equal(manifest, File.ReadAllText(ManifestPath));
     }
 
     [Fact]

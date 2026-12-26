@@ -8,7 +8,7 @@ using Vn.App.Services;
 namespace Vn.App.Tests;
 
 /// <summary>
-/// 켤 때 받은 경로(2026-12-11 — 런처가 이야기를 골라 이 툴을 연다). 받은 프로젝트가 열린 채로 뜬다 — 프로젝트 파일이나 그것이 든 폴더.
+/// 작품 루트 또는 고정 원고 목차로 시작한다.
 /// </summary>
 public class StartPathTests
 {
@@ -180,6 +180,23 @@ public class StartPathTests
             MainWindow window = Show(path);
 
             Assert.Equal(path, window.SessionProbe.ProjectPath);
+            window.Close();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
+    public void 상위_폴더를_거친_목차_경로는_열지_않는다() => HeadlessUi.Run(() =>
+    {
+        string folder = TempDirectory();
+        try
+        {
+            string path = SaveProject(folder);
+            MainWindow window = Show(Path.Combine(Path.GetDirectoryName(path)!, "..", "story", Path.GetFileName(path)));
+            Assert.Null(window.SessionProbe.ProjectPath);
             window.Close();
         }
         finally

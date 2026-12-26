@@ -9,6 +9,22 @@ public sealed record KedStory(string Project)
     public string Manifest => Path.Combine(Project, "story", ProjectFolder.DefaultManifestName);
     public string GameFolder => Path.Combine(Project, "game", "script");
     public string StagingFolder => Path.Combine(Project, "story", "staging");
+    public string CompositionRecord => Path.Combine(StagingFolder, ".composed.json");
+
+    // 보관 파일은 사본과 지문 검사에 포함하되 합성 입력으로 읽지 않는다.
+    public string[] ActiveStaging()
+    {
+        KedProject.CheckPath(StagingFolder);
+        try
+        {
+            return Directory.EnumerateFiles(StagingFolder)
+                .Where(path => path.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) &&
+                               !path.EndsWith(".retired.yarn", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+        catch (DirectoryNotFoundException) { return []; }
+    }
+
     public string ProjectHash => KedProject.Hash(Path.Combine(Project, KedProject.FileName));
 }
 

@@ -15,7 +15,7 @@ public partial class MainWindow
     private long _saveRevision;
     private string? _saving;
     private bool _exported;
-    private bool _confirmRemoval;
+    private string? _approvedRemoval;
     private long _saveDeadline;
     private bool _discardConfirmed;
     private bool PendingWorkspace => _session.IsDirty || InComposition ||
@@ -57,7 +57,7 @@ public partial class MainWindow
         if (await dialog.ShowDialog<bool>(this)) { _discardConfirmed = true; Close(); }
     }
 
-    private async void SaveWorkspace(bool preview, bool confirmRemoval = false)
+    private async void SaveWorkspace(bool preview, string? approvedRemoval = null)
     {
         if (_saving != null || _savePort == null || _workspacePath == null) return;
         if (InComposition) { _session.SetStatus("입력을 확정한 뒤 저장하세요."); return; }
@@ -73,17 +73,15 @@ public partial class MainWindow
         {
             var story = KedProject.Require(_workspacePath);
             if (story.ProjectHash != _session.ProjectHash) throw new InvalidDataException(KedProject.FileName);
-            KedProject.CheckPath(story.StagingFolder);
-            if (!confirmRemoval && File.Exists(Path.Combine(story.StagingFolder, ".composed.json")) &&
-                !Directory.EnumerateFiles(story.StagingFolder, "*.yarn").Any())
+            if (ExportDelivery.PendingRemoval(story) is { } pending && pending != approvedRemoval)
             {
                 ConfirmFlyout.Show(PlayButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
-                    () => SaveWorkspace(preview, confirmRemoval: true));
+                    () => SaveWorkspace(preview, pending));
                 return;
             }
         }
         catch (Exception e) { _session.SetStatus(e.Message); return; }
-        _confirmRemoval = confirmRemoval;
+        _approvedRemoval = approvedRemoval;
         _exported = false;
         _saving = ProjectSnapshotCodec.Encode(_session.Project);
         _session.SetStatus("저장 요청 중");
@@ -114,7 +112,7 @@ public partial class MainWindow
                 _ => "저장 결과 미확인 · 입력을 보관하고 원본을 확인하세요."
             });
         }
-        finally { _saving = null; }
+        finally { _saving = null; _approvedRemoval = null; }
     }
 
     // 임의 경로를 받지 않는다. 현재 저장 요청에 한해 같은 작품의 기존 임시 사본에 쓴다.
@@ -129,7 +127,8 @@ public partial class MainWindow
             if (story.ProjectHash != hash) return false;
             var copy = new KedStory(Path.Combine(story.Project, ".ked", id.ToString("N"), "copy"));
             _session.SetStatus("임시 사본에 내보내기 · 합성 중");
-            DirectorSave.ExportCopy(copy.Manifest, ProjectSnapshotCodec.Decode(_saving), hash, _confirmRemoval);
+            bool confirmed = _approvedRemoval != null && _approvedRemoval == ExportDelivery.PendingRemoval(copy);
+            DirectorSave.ExportCopy(copy.Manifest, ProjectSnapshotCodec.Decode(_saving), hash, confirmed);
             _exported = Environment.TickCount64 < call.Deadline;
             return _exported;
         }

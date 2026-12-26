@@ -1,3 +1,4 @@
+using Vn.Authoring.Chapters;
 using Vn.Authoring.Composing;
 using Vn.Authoring.Editing;
 using Vn.Authoring.Serialization;
@@ -103,6 +104,117 @@ public sealed class KedProjectTests : IDisposable
         string[] before = Snapshot();
         Assert.ThrowsAny<Exception>(() => DirectorSave.Save(story.Manifest, project, story.ProjectHash,
             composer: new StComposer(new StOutside(_root))));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [FixtureTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RetiredOnlyRequiresVerifiedRemoval(bool workbench)
+    {
+        var story = Copy("classic");
+        string archive = Path.Combine(story.StagingFolder, "scene.RETIRED.YARN");
+        File.Move(Assert.Single(story.ActiveStaging()), archive);
+        string original = KedProject.Hash(archive);
+        Assert.Empty(story.ActiveStaging());
+        var project = ProjectStore.Load(story.Manifest).Project;
+        project.Title += "!";
+        void Save(bool approved)
+        {
+            if (workbench) DirectorSave.ExportCopy(story.Manifest, project, story.ProjectHash, approved);
+            else DirectorSave.Save(story.Manifest, project, story.ProjectHash, confirmRemoval: approved);
+        }
+        var before = Snapshot();
+        string fingerprint = KedProject.Hash(story.CompositionRecord);
+        Assert.Equal(fingerprint, ExportDelivery.PendingRemoval(story));
+        Assert.Equal(fingerprint, Assert.Throws<StagingRemovalException>(() => Save(false)).Fingerprint);
+        Assert.Equal(before, Snapshot());
+
+        string output = Path.Combine(story.GameFolder, "z_depart_room.yarn");
+        byte[] bytes = File.ReadAllBytes(output);
+        File.AppendAllText(output, "!");
+        before = Snapshot();
+        Assert.Throws<InvalidDataException>(() => Save(true));
+        Assert.Equal(before, Snapshot());
+        File.WriteAllBytes(output, bytes);
+        Save(true);
+        Assert.False(File.Exists(story.CompositionRecord));
+        Assert.Equal(original, KedProject.Hash(archive));
+        var record = KedProject.Read(Path.Combine(_root, "story/exported/.delivered.json"));
+        var yarn = record.GetProperty("files").EnumerateArray()
+            .Where(e => e.GetProperty("format").GetString() == "DialogueYarn").ToArray();
+        Assert.Equal(2, yarn.Length);
+        foreach (var entry in yarn)
+        {
+            string name = entry.GetProperty("name").GetString()!;
+            string hash = KedProject.Hash(Path.Combine(story.GameFolder, name));
+            Assert.Equal(hash, entry.GetProperty("sha256").GetString());
+            Assert.Equal(hash, KedProject.Hash(Path.Combine(_root, "story/exported/yarn", name)));
+        }
+    }
+
+    [FixtureFact]
+    public void EmptyLedgerAndInvalidArchiveNeedNoComposerOrApproval()
+    {
+        var story = Copy("dialogue");
+        Directory.CreateDirectory(story.StagingFolder);
+        string archive = Path.Combine(story.StagingFolder, "old.retired.yarn");
+        File.WriteAllText(archive, "보관 메모");
+        File.WriteAllText(story.CompositionRecord, """{"files":{}}""");
+        Assert.Null(ExportDelivery.PendingRemoval(story));
+        var run = DirectorSave.Save(story.Manifest, ProjectStore.Load(story.Manifest).Project, story.ProjectHash);
+        Assert.Null(run.Composed);
+        Assert.False(File.Exists(story.CompositionRecord));
+        Assert.Equal("보관 메모", File.ReadAllText(archive));
+    }
+
+    [FixtureFact]
+    public void SplitYarnOwnershipBlocksRemoval()
+    {
+        var story = Copy("classic");
+        File.Delete(Assert.Single(story.ActiveStaging()));
+        string path = Path.Combine(_root, "story/exported/.delivered.json");
+        var original = KedProject.Read(path).GetProperty("files").EnumerateArray().Cast<object>();
+        string name = "a_arrive_room.yarn";
+        string sha256 = KedProject.Hash(Path.Combine(story.GameFolder, name));
+        var files = original.Append(new { format = "DialogueYarn", folder = "../../game/script", name, sha256 });
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { files }));
+        var remaining = new Dictionary<string, string> { ["z_depart_room.yarn"] =
+            KedProject.Hash(Path.Combine(story.GameFolder, "z_depart_room.yarn")) };
+        File.WriteAllText(story.CompositionRecord, System.Text.Json.JsonSerializer.Serialize(new { files = remaining }));
+        var before = Snapshot();
+        Assert.Throws<InvalidDataException>(() => ExportDelivery.PendingRemoval(story));
+        Assert.Throws<InvalidDataException>(() => DirectorSave.Save(story.Manifest,
+            ProjectStore.Load(story.Manifest).Project, story.ProjectHash, confirmRemoval: true));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [FixtureFact]
+    public void ApprovalDoesNotApplyToAnotherLedger()
+    {
+        var story = Copy("classic");
+        File.Delete(Assert.Single(story.ActiveStaging()));
+        var project = ProjectStore.Load(story.Manifest).Project;
+        var approved = ExportDelivery.PendingRemoval(story);
+        File.AppendAllText(story.CompositionRecord, " ");
+        var before = Snapshot();
+        var error = Assert.Throws<StagingRemovalException>(() =>
+            DirectorSave.Save(story.Manifest, project, story.ProjectHash, approvedRemoval: approved));
+        Assert.NotEqual(approved, error.Fingerprint);
+        Assert.Equal(before, Snapshot());
+    }
+
+    [FixtureFact(true)]
+    public void LockedLedgerRollsBackApprovedRemoval()
+    {
+        var story = Copy("classic");
+        File.Delete(Assert.Single(story.ActiveStaging()));
+        var project = ProjectStore.Load(story.Manifest).Project;
+        project.Title += "!";
+        var before = Snapshot();
+        using var locked = File.Open(story.CompositionRecord, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var error = Record.Exception(() => DirectorSave.Save(story.Manifest, project, story.ProjectHash, confirmRemoval: true));
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
         Assert.Equal(before, Snapshot());
     }
 

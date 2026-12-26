@@ -91,7 +91,7 @@ public partial class MainWindow : Window
     {
     }
 
-    /// <param name="startPath">켤 때 받은 열 것 — 프로젝트 파일(<c>.vnproject.json</c>)이나 그것이 든 폴더. 런처가 이야기를 골라 열 때 준다.</param>
+    /// <param name="startPath">켤 때 받은 열 것 — 작품 루트 또는 고정 원고 목차의 절대 경로.</param>
     /// <param name="storyStart">런처가 명시적으로 요청한 경우에만 새 원고를 만든다.</param>
     internal MainWindow(string? startPath, StoryStart storyStart = StoryStart.Open) : this(startPath, storyStart, false)
     {
@@ -391,7 +391,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 켤 때 받은 경로를 연다 — 프로젝트 파일이면 그것을, 폴더면 「열기…」처럼 그 안의 프로젝트를(없거나 둘이면 까닭을 말한다).
+    /// 작품 루트와 ked-project.json은 고정 원고 목차로 연결한다. Workbench는 목차 경로만 받는다.
     /// 못 열어도 빈 창은 그대로 쓸 수 있어야 한다.
     /// </summary>
     private void OpenStartPath(string path)
@@ -405,16 +405,15 @@ public partial class MainWindow : Window
             else if (_savePort == null && File.Exists(path) &&
                 Path.GetFileName(path).Equals(KedProject.FileName, StringComparison.OrdinalIgnoreCase))
             {
-                OpenFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                OpenFolder(Path.GetDirectoryName(path)!);
             }
             else if (File.Exists(path))
             {
-                if (_savePort == null) _session.OpenKed(Path.GetFullPath(path));
+                if (_savePort == null) _session.OpenKed(path);
                 else
                 {
-                    var full = Path.GetFullPath(path);
-                    _session.OpenKed(full, hosted: true);
-                    _workspacePath = full;
+                    _session.OpenKed(path, hosted: true);
+                    _workspacePath = Path.GetFullPath(path);
                     RefreshShell();
                     _session.SetStatus("작업 공간 · Ctrl+S로 저장·합성 · F6로 미리보기");
                 }
@@ -769,7 +768,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>저장한다(Ctrl+S의 일 그대로) — 저장했으면 참. 못 했으면 상태줄 · 위 띠가 까닭을 말한다. 「재생」도 이것을 지난다.</summary>
-    private bool SaveNow(bool confirmRemoval = false)
+    private bool SaveNow(string? approvedRemoval = null)
     {
         try
         {
@@ -786,7 +785,7 @@ public partial class MainWindow : Window
                 return false;
             }
 
-            _session.Save(confirmRemoval: confirmRemoval);
+            _session.Save(approvedRemoval: approvedRemoval);
             RefreshShell();
 
             // 넣지 못해 저장에 빠진 글이 있으면 그 칸을 보이고 알린다 — 「저장했습니다」만 보면 빠진 줄 모른다(2026-12-04 소유자).
@@ -801,11 +800,11 @@ public partial class MainWindow : Window
 
             return true;
         }
-        catch (StagingRemovalException)
+        catch (StagingRemovalException removal)
         {
             var original = _session.ProjectPath;
             ConfirmFlyout.Show(PlayButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
-                () => { if (_session.ProjectPath == original) SaveNow(confirmRemoval: true); });
+                () => { if (_session.ProjectPath == original) SaveNow(removal.Fingerprint); });
             return false;
         }
         catch (ProjectChangedOutsideException refused)

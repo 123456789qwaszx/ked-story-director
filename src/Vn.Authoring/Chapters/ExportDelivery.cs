@@ -8,7 +8,10 @@ using static Vn.Authoring.Serialization.KedProject;
 
 namespace Vn.Authoring.Chapters;
 
-public sealed class StagingRemovalException() : IOException("연출 원본이 없습니다. 마지막 연출 삭제를 확인하세요.");
+public sealed class StagingRemovalException(string fingerprint) : IOException("연출 원본이 없습니다. 마지막 연출 삭제를 확인하세요.")
+{
+    public string Fingerprint { get; } = fingerprint;
+}
 
 public sealed record ExportDeliveryRun(string? Where, string? Problem);
 
@@ -34,6 +37,7 @@ public static class ExportDelivery
                 _ => false
             };
             string path = Path.Combine(story.GameFolder, name);
+            CheckPath(path);
             if (!valid || !Hex(hash, 64) || !owners.TryAdd(name, hash!) || !File.Exists(path) || Hash(path) != hash)
                 throw new InvalidDataException($"출력 기록 누락 또는 외부 변경 · {name}");
         }
@@ -49,6 +53,7 @@ public static class ExportDelivery
                     entry.GetProperty("format").GetString());
             }
         }
+        bool directorYarn = owners.Keys.Any(name => name.EndsWith(".yarn", StringComparison.Ordinal));
         staged = 0;
         if (File.Exists(composed))
         {
@@ -60,6 +65,8 @@ public static class ExportDelivery
                 staged++;
             }
         }
+        if (directorYarn && staged > 0)
+            throw new InvalidDataException("Director와 Tools의 최종 Yarn 소유 기록이 섞여 있습니다.");
         if (Directory.Exists(story.GameFolder))
             foreach (string file in Directory.GetFiles(story.GameFolder))
                 if ((file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) ||
@@ -67,6 +74,18 @@ public static class ExportDelivery
                      Path.GetFileName(file).Equals(Index, StringComparison.OrdinalIgnoreCase)) &&
                     !owners.ContainsKey(Path.GetFileName(file))) throw new InvalidDataException($"미등록 출력 · {file}");
         return owners;
+    }
+
+    // 승인 전에 기록과 현재 출력을 대조한다. 승인 후에는 작업 사본에서 다시 검사한다.
+    public static string? PendingRemoval(KedStory story)
+    {
+        CheckPath(story.CompositionRecord);
+        if (!File.Exists(story.CompositionRecord) || story.ActiveStaging().Length != 0) return null;
+        CheckPath(story.GameFolder);
+        string delivered = Path.Combine(story.Project, "story", "exported", RecordFileName);
+        CheckPath(delivered);
+        Owners(story, delivered, story.CompositionRecord, out int count);
+        return count == 0 ? null : Hash(story.CompositionRecord);
     }
 
     private static HashSet<string> YarnIds(IEnumerable<string> paths, string pattern)
@@ -85,12 +104,12 @@ public static class ExportDelivery
     {
         string exported = Path.Combine(story.Project, "story", "exported");
         string delivered = Path.Combine(exported, RecordFileName);
-        string composed = Path.Combine(story.StagingFolder, ".composed.json");
+        string composed = story.CompositionRecord;
         var before = Owners(story, delivered, composed, out int staged);
-        string[] sources = Directory.Exists(story.StagingFolder) ? Directory.GetFiles(story.StagingFolder, "*.yarn") : [];
+        string[] sources = story.ActiveStaging();
         bool tools = sources.Length != 0;
         if (!tools && staged > 0 && !confirmRemoval)
-            throw new StagingRemovalException();
+            throw new StagingRemovalException(Hash(composed));
         ProjectStore.Save(story.Manifest, project);
         ProjectStore.Load(story.Manifest);
         if (project.Chapters.Count == 0 && before.Count == 0 && !tools) return ChapterExportRun.Empty;
@@ -149,7 +168,7 @@ public static class ExportDelivery
                 outputs.Add(Path.GetFileName(path));
                 File.Copy(path, Path.Combine(story.GameFolder, Path.GetFileName(path)), true);
             }
-            if (staged > 0) File.Delete(composed);
+            if (File.Exists(composed)) File.Delete(composed);
         }
         foreach (var old in before.Keys.Except(outputs, StringComparer.OrdinalIgnoreCase))
             if (!tools || !old.EndsWith(".yarn", StringComparison.Ordinal) || staged == 0)
