@@ -49,6 +49,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Vn.Authoring의 파일 참조만으로는 실행 앱의 deps.json에 런타임 항목이 생성되지 않는다. -->
+    <Reference Include="Ked.AssetKeys" HintPath="../../lib/Ked.AssetKeys/Ked.AssetKeys.dll" Private="true" />
     <ProjectReference Include="..\Vn.Authoring\Vn.Authoring.csproj" />
   </ItemGroup>
 
