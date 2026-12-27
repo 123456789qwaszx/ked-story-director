@@ -120,6 +120,7 @@ public enum ChapterDiagnosticCode
     /// 않는다(<see cref="ChapterSpeakerKeys"/> · 2026-11-18 writer-comfort WC6).
     /// </summary>
     SpeakerCharacterKeyMissing,
+    SpeakerCharacterKeyInvalid,
 
     /// <summary>
     /// <b>나갈 길이 없는 고리</b> — 들어오면 어떤 선택지를 골라도 그 안만 돌아 챕터를 끝낼 수 없다(자동 길만으로 된 고리는 묻지도 않고 끝없이

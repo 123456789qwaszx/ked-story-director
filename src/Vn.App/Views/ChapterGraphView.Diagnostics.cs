@@ -33,7 +33,7 @@ public partial class ChapterGraphView
         Code.BranchCardBranches or Code.BranchCardNameTaken => Ui.Report_Branch,
         Code.OptionLabelBlank => Ui.Report_Option,
         Code.SceneNoteOrphaned => Ui.Report_SceneNote,
-        Code.SpeakerCharacterKeyMissing => Ui.Report_Speaker,
+        Code.SpeakerCharacterKeyMissing or Code.SpeakerCharacterKeyInvalid => Ui.Report_Speaker,
         Code.LoopWithoutExit => Ui.Report_Cycle,
         Code.EpisodeSceneEmpty => Ui.Report_Empty,
         Code.DialogueForbiddenText => Ui.Report_Text,
@@ -241,7 +241,7 @@ public partial class ChapterGraphView
             return () => OrphanNoteRequested?.Invoke(chapter, scene);
         }
 
-        if (issue.Code == Code.SpeakerCharacterKeyMissing)
+        if (issue.Code is Code.SpeakerCharacterKeyMissing or Code.SpeakerCharacterKeyInvalid)
         {
             return () =>
             {

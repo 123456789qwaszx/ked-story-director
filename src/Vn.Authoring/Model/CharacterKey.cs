@@ -1,3 +1,5 @@
+using Ked.AssetKeys;
+using Vn.Authoring.Strings;
 using Vn.Authoring.Text;
 
 namespace Vn.Authoring.Model;
@@ -13,6 +15,22 @@ namespace Vn.Authoring.Model;
 /// </summary>
 public static class CharacterKey
 {
+    // 규격 1 DLL에는 단일 조각 API가 없다. 종류별 추가 제약이 없는 일반 키
+    // 검사를 사용하되 구분자는 받지 않는다. 파일 경로나 의상·표정을 만들지 않는다.
+    internal static string Normalize(string speaker, string id)
+    {
+        if (id.Length == 0) return id;
+        try
+        {
+            if (id.Contains('/')) throw new FormatException();
+            return AssetKey.Parse(AssetKind.Background, id).Value;
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException)
+        {
+            throw new InvalidDataException(string.Format(Msg.Diag_InvalidCharacterId, speaker, id), e);
+        }
+    }
+
     /// <summary>임시 키의 앞머리.</summary>
     public const string TempPrefix = "temp_";
 

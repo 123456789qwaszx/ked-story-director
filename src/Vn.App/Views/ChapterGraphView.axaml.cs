@@ -884,14 +884,24 @@ public partial class ChapterGraphView : UserControl
                 return;
             }
 
-            if (!_session.Project.Speakers.Any(item => string.Equals(item.Name, speakerName, StringComparison.Ordinal)))
+            if (_session.Project.FindSpeaker(speakerName) is not { } current)
             {
                 return; // 그 사이 목록이 바뀌었다 — 다음 그리기가 정본이다.
             }
 
             string typed = (characterId.Text ?? string.Empty).Trim();
 
-            if (_session.SetSpeakerCharacterId(speakerName, typed))
+            bool changed;
+            try { changed = _session.SetSpeakerCharacterId(speakerName, typed); }
+            catch (System.IO.InvalidDataException error)
+            {
+                characterId.Text = current.CharacterId;
+                _session.SetStatus(error.Message);
+                return;
+            }
+            typed = _session.Project.FindSpeaker(speakerName)!.CharacterId;
+            characterId.Text = typed;
+            if (changed)
             {
                 _session.SetStatus(typed.Length == 0
                     ? string.Format(Ui.Structure_ClearedCharacterKeyOfSpeaker, speakerName)
@@ -900,7 +910,7 @@ public partial class ChapterGraphView : UserControl
         }
 
         characterId.LostFocus += (_, _) => UiGuard.Run(_session, Ui.Structure_CharacterKey, Commit);
-        characterId.KeyDown += (_, args) => CommitOnEnter(args, Commit);
+        characterId.KeyDown += (_, args) => CommitOnEnter(args, () => UiGuard.Run(_session, Ui.Structure_CharacterKey, Commit));
         EscToRevert.Wire(characterId, () =>
             _session?.Project.Speakers.FirstOrDefault(item => string.Equals(item.Name, speakerName, StringComparison.Ordinal))?.CharacterId);
 

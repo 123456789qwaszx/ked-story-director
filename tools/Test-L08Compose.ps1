@@ -4,6 +4,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $bin = "$PSScriptRoot/../src/Vn.Authoring/bin/Release/net10.0"
+Add-Type -Path "$bin/Ked.AssetKeys.dll"
 Add-Type -Path "$bin/Ked.Progression.dll"
 Add-Type -Path "$bin/Vn.Authoring.dll"
 $work = New-Item -ItemType Directory -Path "$PSScriptRoot/../artifacts/L08 합성 $([guid]::NewGuid().ToString('N'))"

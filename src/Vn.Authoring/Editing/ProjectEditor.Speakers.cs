@@ -87,7 +87,7 @@ public sealed partial class ProjectEditor
     /// <summary>화자의 캐릭터 키 — 초상화 · 표정이 이 키로 붙는다. 비우면 붙지 않는다. 없는 화자이거나 같은 값이면 false — 기록하지 않는다.</summary>
     public bool SetSpeakerCharacterId(string name, string? characterId)
     {
-        string typed = (characterId ?? string.Empty).Trim();
+        string typed = CharacterKey.Normalize(name, (characterId ?? string.Empty).Trim());
 
         if (Project.FindSpeaker(name) is not { } speaker ||
             string.Equals(speaker.CharacterId, typed, StringComparison.Ordinal))

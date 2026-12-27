@@ -528,13 +528,13 @@ public sealed class ChapterExportService
     }
 
     /// <summary>
-    /// 지문에 실을 <b>캐릭터 키가 없는 화자</b>(<see cref="ChapterSpeakerKeys.MissingOf"/>) — 화자의 키는 프로젝트의 화자 목록에 살아 챕터 모델 ·
-    /// 판 이름에 없다. 싣지 않으면 키를 적어도 옛 경고가 남고, 새 화자의 대사를 써도 경고가 안 선다(writer-comfort WC6).
+    /// 키 누락 경고와 잘못된 ID 오류가 화자 목록 수정 직후 갱신되도록 한다.
     /// </summary>
     private static string SpeakerKeys(StoryProject? project, ChapterGraphModel chapter) =>
         project is null
             ? string.Empty
-            : "화자키|" + string.Join('\u001f', ChapterSpeakerKeys.MissingOf(chapter, project)) + "\n";
+            : "화자키|" + string.Join('\u001f', ChapterSpeakerKeys.MissingOf(chapter, project)) + "\n" +
+              System.Text.Json.JsonSerializer.Serialize(project.Speakers.Select(s => new { s.Name, s.CharacterId }));
 
     /// <summary>
     /// 지문에 실을 <b>검열 문구가 든 대사</b>(<see cref="ChapterForbiddenText.HitsOf"/>) — 대사 글은 챕터 모델 · 판 이름에 없다. 싣지 않으면 그 글자를

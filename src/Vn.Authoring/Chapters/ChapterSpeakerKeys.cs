@@ -27,6 +27,17 @@ public static class ChapterSpeakerKeys
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
+        foreach (var speaker in project.Speakers)
+        {
+            try { CharacterKey.Normalize(speaker.Name, speaker.CharacterId); }
+            catch (InvalidDataException error)
+            {
+                diagnostics.Add(new ChapterDiagnostic(ChapterDiagnosticSeverity.Error,
+                    ChapterDiagnosticCode.SpeakerCharacterKeyInvalid, chapter.SourcePath,
+                    ChapterSheetNames.Speakers, null, error.Message));
+            }
+        }
+
         foreach (Missing missing in MissingOf(chapter, project))
         {
             string speaker = missing.Speaker;

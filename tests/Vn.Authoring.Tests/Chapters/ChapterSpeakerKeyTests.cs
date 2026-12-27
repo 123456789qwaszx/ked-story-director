@@ -11,6 +11,55 @@ namespace Vn.Authoring.Tests.Chapters;
 /// </summary>
 public sealed class ChapterSpeakerKeyTests
 {
+    [Theory]
+    [InlineData("mina/a")]
+    [InlineData("temp_bad/id")]
+    [InlineData(@"mina\a")]
+    [InlineData("assets")]
+    [InlineData("CON")]
+    [InlineData("mina.png")]
+    [InlineData("mi na")]
+    [InlineData("../mina")]
+    public void InvalidCharacterIdIsDiagnosedWithoutChangingTheSpeaker(string id)
+    {
+        var editor = Editor();
+        int index = editor.Project.Speakers.FindIndex(s => s.Name == "베니토");
+        var original = editor.Project.Speakers[index];
+        var revision = editor.Revision;
+        var error = Assert.Throws<InvalidDataException>(() => editor.SetSpeakerCharacterId(original.Name, id));
+        Assert.Contains(original.Name, error.Message);
+        Assert.Contains(id, error.Message);
+        Assert.Equal(revision, editor.Revision);
+        Assert.Equal(original, editor.Project.Speakers[index]);
+
+        var service = new ChapterExportService();
+        var entry = new ChapterEntry(Ch, editor.FindChapter(Ch)!.ToGraphModel(Ch));
+        var valid = service.ValidationFor(entry, editor.Project);
+        editor.Project.Speakers[index] = original with { CharacterId = id };
+        var invalid = service.ValidationFor(entry, editor.Project);
+        Assert.NotSame(valid, invalid);
+        Assert.Contains(invalid.Diagnostics, d => d.Code == ChapterDiagnosticCode.SpeakerCharacterKeyInvalid &&
+            d.Severity == ChapterDiagnosticSeverity.Error && d.Message.Contains(id));
+        Assert.Throws<InvalidDataException>(() => ProjectManifestJson.Write(editor.Project));
+        editor.Project.Speakers[index] = original;
+        Assert.DoesNotContain(service.ValidationFor(entry, editor.Project).Diagnostics,
+            d => d.Code == ChapterDiagnosticCode.SpeakerCharacterKeyInvalid);
+    }
+
+    [Fact]
+    public void DisplayNameIsIndependentOfCanonicalCharacterId()
+    {
+        var editor = Editor();
+        editor.SetSpeakerCharacterId("베니토", "한글-Mi.Na_2");
+        editor.RenameSpeaker("베니토", "늙은 상인");
+        string json = ProjectManifestJson.Write(editor.Project);
+        var speaker = ProjectManifestJson.Read(json).Speakers.Single(s => s.Name == "늙은 상인");
+        Assert.Equal("한글-mi.na_2", speaker.CharacterId);
+        Assert.Equal(speaker, ProjectSnapshotCodec.Decode(ProjectSnapshotCodec.Encode(editor.Project)).FindSpeaker(speaker.Name));
+        var bad = json.Replace("mi.na_2", "mi/na", StringComparison.Ordinal);
+        Assert.Throws<InvalidDataException>(() => ProjectManifestJson.Read(bad));
+    }
+
     private const string Ch = "ch01";
 
     /// <summary>에피소드 둘 — 첫째에 샤통(키 없음) 두 줄 · 지문 · 베니토(키 있음), 둘째에 샤통 한 줄과 목록에 없는 「???」.</summary>

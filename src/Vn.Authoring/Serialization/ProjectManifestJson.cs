@@ -155,7 +155,7 @@ public static class ProjectManifestJson
 
         foreach (Speaker speaker in speakers)
         {
-            var item = new JsonObject { ["name"] = speaker.Name, ["characterId"] = speaker.CharacterId };
+            var item = new JsonObject { ["name"] = speaker.Name, ["characterId"] = CharacterKey.Normalize(speaker.Name, speaker.CharacterId) };
 
             // 이름 색(작가용 · WF-D15) — 정했을 때만 적는다.
             if (speaker.Color is { } color)
@@ -181,12 +181,15 @@ public static class ProjectManifestJson
     /// </summary>
     internal static List<Speaker> ReadSpeakers(JsonNode? node) =>
         JsonSupport.Objects(node, "speakers")
-            .Select(item => new Speaker(
-                JsonSupport.RequiredString(item["name"], Msg.File_NameOfSpeaker),
-                JsonSupport.RequiredString(item["characterId"], Msg.File_CharacterIdOfSpeaker),
-                // 이름 색은 너그럽게 — 읽지 못하면 색 없이 선다(작가용 표시라 프로젝트를 막지 않는다).
-                item["color"] is JsonValue color && color.TryGetValue(out string? hex) ? WriterRgb.Parse(hex) : null,
-                item["fill"] is JsonValue fill && fill.TryGetValue(out string? fillHex) ? WriterRgb.Parse(fillHex) : null))
+            .Select(item =>
+            {
+                string name = JsonSupport.RequiredString(item["name"], Msg.File_NameOfSpeaker);
+                string id = JsonSupport.RequiredString(item["characterId"], Msg.File_CharacterIdOfSpeaker);
+                return new Speaker(name, CharacterKey.Normalize(name, id),
+                    // 이름 색은 너그럽게 — 읽지 못하면 색 없이 선다(작가용 표시라 프로젝트를 막지 않는다).
+                    item["color"] is JsonValue color && color.TryGetValue(out string? hex) ? WriterRgb.Parse(hex) : null,
+                    item["fill"] is JsonValue fill && fill.TryGetValue(out string? fillHex) ? WriterRgb.Parse(fillHex) : null);
+            })
             .ToList();
 
     /// <summary>

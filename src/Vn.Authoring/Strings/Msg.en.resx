@@ -1476,4 +1476,7 @@
   <data name="File_InvalidBoardItem" xml:space="preserve"><value>Invalid authoring item on board ‘{0}’. Check the ID, type, title and bounds.</value></data>
   <data name="File_InvalidBoardMembers" xml:space="preserve"><value>Invalid or duplicate members in ‘{0}’. Cards, headings and notes can belong to one group on the same board.</value></data>
   <data name="File_InvalidNotePin" xml:space="preserve"><value>Invalid note placement or missing note owner on board ‘{0}’.</value></data>
+  <data name="Diag_InvalidCharacterId" xml:space="preserve">
+    <value>Invalid character ID '{1}' for speaker '{0}'. In Speakers, enter one character key without paths or spaces.</value>
+  </data>
 </root>

@@ -64,6 +64,24 @@ public sealed class SpeakerTabTests : IDisposable
     });
 
     [Fact]
+    public void InvalidIdKeepsTheLastKeyAndShowsTheSpeaker() => HeadlessUi.Run(() =>
+    {
+        var (view, session) = Show();
+        session.SetSpeakers(("야간 열차 승객", "mina"));
+        Dispatcher.RunJobs();
+        TextBox key = Rows(view)[0].Children.OfType<TextBox>().Single();
+        key.Text = "mina/a";
+        Enter(key);
+        Assert.Equal("mina", key.Text);
+        Assert.Equal("mina", session.Project.FindSpeakerCharacterId("야간 열차 승객"));
+        Assert.Contains("야간 열차 승객", session.StatusMessage);
+        Assert.Contains("mina/a", session.StatusMessage);
+        key.Text = "MiNa_2";
+        Enter(key);
+        Assert.Equal("mina_2", session.Project.FindSpeakerCharacterId("야간 열차 승객"));
+    });
+
+    [Fact]
     public void 캐릭터_키를_적으면_프로젝트에_남고_이름은_그대로다() => HeadlessUi.Run(() =>
     {
         (ChapterGraphView view, AuthoringSession session) = Show();
