@@ -212,6 +212,7 @@ public partial class MainWindow : Window
         Control keys = hosted ? (Control)Content! : this;
         keys.AddHandler(KeyDownEvent, (_, args) =>
         {
+            if (_studioLock != null) return;
             // 글 칸에서는 글자만, 대본 판에서는 선택한 카드·그룹·장면 메모·에피소드 지시만 지운다.
             if (PlatformKeys.IsDelete(args.Key) && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
                 ReferenceEquals(MainTabs.SelectedItem, GraphTabItem) &&

@@ -94,6 +94,10 @@ public class StartPathTests
                 using (File.Open(Path.Combine(root,".ked","studio-edit.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 {
                     Assert.Equal("completed", Send("studioLock",token));
+                    var reader = Assert.IsType<StudioReader>(window.Content);
+                    Assert.True(reader.Document.IsReadOnly);
+                    Assert.Contains(lines[1], reader.Document.Text);
+                    Assert.True(reader.Document.IsEffectivelyVisible);
                     Assert.Equal("stale", Send("studioSync",token + ":wrong"));
                     Assert.Equal("completed", Send("studioSync",token + ":" + EditorVersion.Read(path,true)));
                     Assert.Equal("busy", Send("hello", token));

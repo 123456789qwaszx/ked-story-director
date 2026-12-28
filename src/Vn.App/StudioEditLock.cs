@@ -6,6 +6,7 @@ namespace Vn.App;
 
 public partial class MainWindow
 {
+    private StudioReader? _reader;
     private string? _loadedVersion;
     private string StudioVersion() => EditorVersion.Read(_workspacePath!, true);
     private string? _studioLock;
@@ -40,11 +41,17 @@ public partial class MainWindow
         if (_studioLock == key) return "completed";
         if (!IsEnabled || _studioLock != null || PendingWorkspace || _saving != null ||
             OwnedWindows.Any(w => w.IsVisible) || !StudioOwnsProject()) return "busy";
-        try { _loadedVersion = StudioVersion(); }
-        catch (Exception) { return "failed"; }
+        try
+        {
+            _loadedVersion = StudioVersion();
+            var project = _session.Project;
+            _reader!.ShowSnapshot(project.Chapters.SelectMany(chapter =>
+                Vn.Authoring.Chapters.ChapterYarnExporter.Export(chapter.ToGraphModel(chapter.ChapterId), project))
+                .Select(f => (f.FileName, f.Text)), WorkspaceLine);
+        }
+        catch (Exception) { _reader?.Restore(); return "failed"; }
         _studioLock = key;
         _previousTitle = Title;
-        IsEnabled = false;
         Title = "완본 편집 중 · 읽기 전용   |   " + Title;
         _ = WatchStudio(key);
         return "completed";
@@ -96,7 +103,7 @@ public partial class MainWindow
         _studioLock = null;
         _lastStudioLock = key;
         Title = _previousTitle;
-        IsEnabled = true;
+        _reader!.Restore();
         return "completed";
     }
 }

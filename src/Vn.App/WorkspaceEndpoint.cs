@@ -32,6 +32,7 @@ public partial class MainWindow
         if (session == null || string.IsNullOrWhiteSpace(path)) return;
         PrepareSave(session,path);
         _session.Changed += (_, _) => _workingRevision++;
+        _reader ??= new StudioReader(this);
         var wire = new WorkspaceWire(session, "writer", path);
         var stop = new CancellationTokenSource();
         Closed += (_, _) => stop.Cancel();
