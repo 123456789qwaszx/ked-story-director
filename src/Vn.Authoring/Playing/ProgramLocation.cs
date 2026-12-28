@@ -2,17 +2,10 @@ using Vn.Authoring.Strings;
 
 namespace Vn.Authoring.Playing;
 
-/// <summary>
-/// <b>프로그램의 자리</b>(런타임 docs/PLAN_player.md §5.5) — 플레이어와 Story Tools의 명령줄은 켜질 때마다 제 실행 파일의 절대 경로
-/// 한 줄을 PC의 한 곳(<c>%LOCALAPPDATA%\Ked\programs</c>)에 적는다. 프로그램마다 파일 하나다 — <c>player.txt</c> · <c>st.txt</c>.
-/// 이 툴은 읽기만 한다 — 툴마다 PC마다 "어디 깔렸는가"를 적지 않는다.
-/// </summary>
+/// <summary>독립 실행 시 연출 합성에 필요한 Story Tools 명령줄 도구의 위치를 읽는다.</summary>
 public static class ProgramLocation
 {
-    /// <summary>
-    /// 시험이 돌려세우는 자리 — 화면의 시험은 창을 띄우면 진짜 바깥(<see cref="PlayerOutside"/> · <c>StOutside</c>)이 서는데, 그것이 이 PC의
-    /// 진짜 자리를 읽어 진짜 플레이어 · 진짜 <c>st</c>를 켜면 안 된다(<c>TestProcessIsolation</c>).
-    /// </summary>
+    // 테스트에서는 설치된 명령줄 도구 대신 격리한 폴더를 사용한다.
     internal static string? FolderOverride { get; set; }
 
     /// <summary>프로그램마다 제 자리를 적는 곳 — <c>%LOCALAPPDATA%\Ked\programs</c>.</summary>

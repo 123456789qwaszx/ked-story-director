@@ -93,11 +93,7 @@ public partial class MainWindow : Window
 
     /// <param name="startPath">켤 때 받은 열 것 — 작품 루트 또는 고정 원고 목차의 절대 경로.</param>
     /// <param name="storyStart">런처가 명시적으로 요청한 경우에만 새 원고를 만든다.</param>
-    internal MainWindow(string? startPath, StoryStart storyStart = StoryStart.Open) : this(startPath, storyStart, false)
-    {
-    }
-
-    private MainWindow(string? startPath, StoryStart storyStart, bool hosted)
+    internal MainWindow(string? startPath, StoryStart storyStart = StoryStart.Open)
     {
         _storyStart = storyStart;
         _startPath = string.IsNullOrWhiteSpace(startPath) ? null : startPath;
@@ -112,14 +108,11 @@ public partial class MainWindow : Window
         // 마지막 안전망 (공통 불변식 4). 개별 핸들러의 포획을 놓친 예외가 여기까지 오면
         // 로그와 상태줄에 남기고 앱은 계속 산다 — 클릭 하나가 미저장 원고를 끝내지 않는다.
         // 개별 경로의 포획을 대신하는 장치가 아니라, 새 코드가 실수했을 때의 바닥이다.
-        if (!hosted)
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
-            Dispatcher.UIThread.UnhandledException += (_, e) =>
-            {
-                e.Handled = true;
-                UiGuard.Report(_session, Ui.Main_ScreenAction, e.Exception);
-            };
-        }
+            e.Handled = true;
+            UiGuard.Report(_session, Ui.Main_ScreenAction, e.Exception);
+        };
 
         // 곁기둥을 제 화면에 건다 — Attach보다 먼저여야 첫 그리기부터 자리가 서 있다.
         Graph.SetSidePanel(BuildSidePanel());
@@ -208,15 +201,13 @@ public partial class MainWindow : Window
             ? PlatformKeys.Gesture(Avalonia.Input.Key.Z, Avalonia.Input.KeyModifiers.Shift)
             : PlatformKeys.Gesture(Avalonia.Input.Key.Y);
 
-        // Studio에서는 이 내용만 탭에 들어간다. 단축키와 초점도 실제로 붙은 화면을 따른다.
-        Control keys = hosted ? (Control)Content! : this;
-        keys.AddHandler(KeyDownEvent, (_, args) =>
+        AddHandler(KeyDownEvent, (_, args) =>
         {
             if (_studioLock != null) return;
             // 글 칸에서는 글자만, 대본 판에서는 선택한 카드·그룹·장면 메모·에피소드 지시만 지운다.
             if (PlatformKeys.IsDelete(args.Key) && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
                 ReferenceEquals(MainTabs.SelectedItem, GraphTabItem) &&
-                GetTopLevel(keys)?.FocusManager?.GetFocusedElement() is not TextBox)
+                FocusManager?.GetFocusedElement() is not TextBox)
             {
                 UiGuard.Run(_session, Ui.Main_Delete, () => args.Handled = Graph.DeleteSelectedCard());
                 return;
@@ -225,7 +216,7 @@ public partial class MainWindow : Window
             // F = 고른 것에 화면 맞추기 — [대본] 탭(2026-11-18 소유자 · writer-comfort WC2)과 [구성] 탭(2026-11-23 소유자 — 「구성탭에서도 F를 눌러서」).
             //    글 칸 · 콤보에서는 그 칸의 것이다.
             if (args.Key == Avalonia.Input.Key.F && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
-                GetTopLevel(keys)?.FocusManager?.GetFocusedElement() is not (TextBox or ComboBox))
+                FocusManager?.GetFocusedElement() is not (TextBox or ComboBox))
             {
                 if (ReferenceEquals(MainTabs.SelectedItem, GraphTabItem))
                 {
@@ -270,7 +261,7 @@ public partial class MainWindow : Window
                 // 주의: 다른 글 입력칸에서는 <b>가로채지 않는다</b> — 거기서 Ctrl+Z는 <b>타이핑</b>을
                 //    되돌리는 것이고, 그것을 프로젝트 되돌리기로 바꾸면 쓰던 문장이 통째로
                 //    날아간다. TextBox가 제 되돌리기를 먼저 하도록 둔다.
-                case Avalonia.Input.Key.Z or Avalonia.Input.Key.Y when GetTopLevel(keys)?.FocusManager?.GetFocusedElement() is not TextBox:
+                case Avalonia.Input.Key.Z or Avalonia.Input.Key.Y when FocusManager?.GetFocusedElement() is not TextBox:
                     args.Handled = true;
                     UndoOrRedo(redo: PlatformKeys.IsRedo(args.Key, args.KeyModifiers));
                     break;
@@ -295,7 +286,8 @@ public partial class MainWindow : Window
                 _session.SetStatus(string.Format(Ui.Main_Autosaved, DateTime.Now));
             }
         });
-        if (!hosted) _autoSaveTimer.Start();
+        _autoSaveTimer.Start();
+        Closed += (_, _) => _autoSaveTimer.Stop();
 
         RebuildFileList();
         Graph.Rebuild();

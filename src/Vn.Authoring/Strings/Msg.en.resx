@@ -1034,30 +1034,6 @@
   <data name="Export_CouldnTWriteToOr" xml:space="preserve">
     <value>Couldn't write to or clean the mirror folder: {0} — check whether another program has the files open.</value>
   </data>
-  <data name="Play_NotInProject" xml:space="preserve">
-    <value>Open in Workbench to preview.</value>
-  </data>
-  <data name="Play_CouldNotSend" xml:space="preserve">
-    <value>Couldn't send to the player — {0}</value>
-  </data>
-  <data name="Play_Sent" xml:space="preserve">
-    <value>Sent to the player — {0}</value>
-  </data>
-  <data name="Play_Starting" xml:space="preserve">
-    <value>The player is starting — press again in a moment (if this keeps happening, check the notice in the player window).</value>
-  </data>
-  <data name="Play_NoPlayer" xml:space="preserve">
-    <value>Couldn't find the player — run the player (KedPlayer.exe) once so its location is known ({0}).</value>
-  </data>
-  <data name="Play_CouldNotStart" xml:space="preserve">
-    <value>Couldn't start the player — {0}: {1}</value>
-  </data>
-  <data name="Play_Started" xml:space="preserve">
-    <value>Started the player — {0}</value>
-  </data>
-  <data name="Play_StoryStart" xml:space="preserve">
-    <value>the start of story {0}</value>
-  </data>
   <data name="Play_NoLocationFile" xml:space="preserve">
     <value>{0} doesn't exist</value>
   </data>

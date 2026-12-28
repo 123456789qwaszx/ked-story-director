@@ -7,6 +7,7 @@ using Vn.App.Services;
 using Vn.App.Views;
 using Vn.Authoring.Chapters;
 using Vn.Authoring.Model;
+using Vn.Authoring.Serialization;
 
 namespace Vn.App.Tests;
 
@@ -192,10 +193,12 @@ public sealed class DirectorHierarchyTests : IDisposable
         var (window, session) = Show();
         try
         {
-            var file = session.ProjectPath!;
+            var file = StartPathTests.CreateRoot(_directory);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            ProjectStore.Save(file, session.Project);
             var files = Directory.GetFiles(_directory, "*", SearchOption.AllDirectories);
             var before = files.ToDictionary(path => path, File.ReadAllBytes);
-            session.OpenInStudio(file);
+            session.OpenKed(file, hosted: true);
             Dispatcher.UIThread.RunJobs();
             Assert.Null(session.ProjectPath);
             var tabs = window.FindControl<TabControl>("MainTabs")!;
@@ -218,7 +221,7 @@ public sealed class DirectorHierarchyTests : IDisposable
             Dispatcher.UIThread.RunJobs();
             Assert.True(session.IsDirty);
             Assert.Throws<InvalidOperationException>(() => session.Save());
-            session.DiscardStudioEdits();
+            session.OpenKed(file, hosted: true);
             Assert.False(session.IsDirty);
             Assert.DoesNotContain(session.Project.Chapters, c => c.ChapterId == "ch03");
             Assert.Equal(files.Order(), Directory.GetFiles(_directory, "*", SearchOption.AllDirectories).Order());

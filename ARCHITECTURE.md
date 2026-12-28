@@ -10,9 +10,9 @@
 
 | | |
 |---|---|
-| **읽는 것** | 프로젝트 하나(`*.vnproject.json` · `story/`). 옛 프로젝트에 남은 `game.definition.json`은 읽지도 쓰지도 않는다 |
-| **쓰는 것** | 같은 프로젝트(원고), 그리고 `exported/{챕터}.progression.json`(유니티 런타임 수입물 — 검증을 통과하면 저절로)과 함께 나가는 **대사만 있는 Yarn**(`exported/yarn/`) |
-| **읽어 가는 쪽** | 유니티 런타임(`ked-presentation-runtime`)이 진행 JSON을 먹는다. 대사 Yarn은 작가가 보는 것이라 게임 폴더로 보내지 않는다(보낼 곳을 따로 정할 수 있다). **ked 프로젝트(뿌리에 `ked-project.json`) 안의 이야기**는 보낼 곳을 적지 않아도 `game/story/<이야기>/`로 간다 — 플레이어(`KedPlayer`)가 읽는 곳이고, 연출 층이 없는 이야기는 대사 Yarn도 거기로 간다(이 툴의 대사 Yarn이 곧 게임 Yarn이다 · `KedProject` · `ExportDestinations.PlaceOf`) |
+| **읽는 것** | 작품 루트의 `ked-project.json`, 원고 목차 `story/project.vnproject.json`과 `story/chapters/` |
+| **쓰는 것** | 원고, 진행 JSON과 장면별 대사 Yarn. `story/staging/`의 연출은 Story Tools가 관리한다. |
+| **재생본** | `game/script/`의 목차, 진행 JSON과 최종 Yarn을 Player가 읽는다. Workbench가 원고와 연출을 줄 ID로 합치고 재생한다. |
 
 두 화면이 같은 프로젝트를 고친다.
 
@@ -28,17 +28,13 @@
 ## 2. 저장 구조와 형식 버전
 
 ```text
-MyStory/
-├─ project.vnproject.json      매니페스트(폴더 안에 하나 — 새 프로젝트는 이 이름, `ProjectFolder`) — 판 목록 · 챕터(chapters[]) · 화자(speakers — 없으면 없다) · [대본] 판 크기(board — 기본이면 없다)
-├─ story/*.vnstory.json        판 — 카드(대사 노드). 대사 카드는 제 대본(`script` 칸 — 줄 신원(LineId) · 개정 번호 ·
-│                              locale별 화자 · 글)과 그 위의 줄 논리 · 출구 · 선 모양을 든다
-│                              목차에서 빠진 판(지운 챕터의 판)은 저장할 때 지운다 — 툴이 지은 이름 `sf_` + ID 8자만, 폴더에 다른 목차가 없을 때만
-│                              (`ProjectStore.RemoveStaleStoryFiles`)
-└─ exported/{챕터}.progression.json  진행 JSON — 런타임 계약
-   exported/yarn/{챕터}_{장면}.yarn  대사만 있는 Yarn — 장면 = 파일, 에피소드 = 노드(타이틀 = DialogueEntryId), 장면 메모 · 에피소드
-                                     지시는 // 주석. 진행 JSON이 나갈 때 함께 나가고 게임 폴더로는 보내지 않는다
-runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exported/ 밖의 폴더(gameFolder = 진행 JSON,
-                                     dialogueYarnFolder = 대사 Yarn — 칸은 이 둘, 모르는 칸은 지킨다). 저장할 때만 exported/를 거기로 비춘다(ExportDelivery · 보낸 기록 exported/.delivered.json)
+작품/story/
+├─ project.vnproject.json      원고 목차, 챕터와 화자, 판 설정
+├─ chapters/*.vnstory.json     판과 카드. 대사 카드는 줄 ID와 개정 번호,
+│                              언어별 화자와 대사, 줄 논리와 연결 정보를 가진다.
+├─ exported/                   검증을 통과한 진행 JSON과 전달 기록 .delivered.json
+│  └─ yarn/                    장면마다 파일 하나, 에피소드마다 노드 하나. 지시와 메모는 주석으로 기록
+└─ staging/                    줄 ID에 연결하는 연출 원본
 ```
 
 챕터는 장면 항목(`sceneNotes[]` — 장면마다 이름(`name`)과 자유 글(`text`), 열쇠는 `SceneId`)을 든다. [대본] 탭은 이 이름 · 챕터 표시
@@ -156,10 +152,10 @@ runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exp
 |---|---|
 | `ProjectStore.cs` | 파일 배치 · 원자적 저장 · 목차에서 빠진 판 파일 걷기 |
 | `ProjectFolder.cs` | 프로젝트는 폴더다 — 폴더 안의 유일한 `*.vnproject.json`을 찾고, 새 프로젝트는 `project.vnproject.json`으로 깐다 |
-| `ExportDestinations.cs` | 보낼 곳(`runtime.target.json`) — 형식마다 폴더, 모르는 칸은 지킨다. 실제로 갈 곳은 `PlaceOf` — 「적혀 있으면 적힌 것, 비었으면 ked 프로젝트의 자리」 |
-| `KedProject.cs` · `AtomicFile.cs` | ked 프로젝트(뿌리에 `ked-project.json` — 그 안의 `stories/<이야기>`가 이 툴의 프로젝트 폴더다)와 그 이야기의 게임 폴더 · 연출 층의 자리 / 플레이어가 읽는 자리에 한 번에 바꿔 쓰기(`<이름>.tmp` → 이름 바꾸기) |
+| `ExportDestinations.cs` | 진행 JSON과 대사 Yarn의 형식 목록과 표시 이름 |
+| `KedProject.cs` · `AtomicFile.cs` | 작품 루트와 원고 목차를 검증하고 재생본과 연출 경로를 결정한다. 파일을 교체할 때 임시 파일을 사용한다. |
 | `Composing/StComposer.cs` · `StOutside.cs` | 저장한 뒤 합치기를 부른다 — ked 프로젝트 안의 연출 층이 있는 이야기는 `st compose <연출 층> --json --utf8`(ked-story-tools의 명령줄)을 돌려 종료 코드와 JSON의 `errors` · `files`를 읽는다. `st`의 자리는 `st.txt`(`Playing/ProgramLocation`)에서. 못 찾거나 · 거절되거나 · 15초를 넘기면 검증 보고가 알린다. 바깥 둘은 `IStOutside` 뒤(시험은 가짜) |
-| `Playing/PlayerLink.cs` · `PlayerOutside.cs` | 「재생」의 차례 — 잠금(`player.lock`)을 보고, 켜져 있으면 요청 파일(`player-request.json`), 꺼져 있으면 자리(`player.txt`)를 읽어 켠다. 바깥 셋은 `IPlayerOutside` 뒤(시험은 가짜). 약속은 런타임 `docs/PLAN_player.md` §5 — ked-story-tools에 같은 이름의 짝이 있다 |
+| `Playing/ProgramLocation.cs` | 독립 저장에서 합성 CLI의 위치를 찾는다. |
 | `ProjectManifestJson.cs` · `ChapterDocumentJson.cs` | 매니페스트 · 챕터 |
 | `StoryFileJson.cs` · `StoryNodeJson.cs` · `EdgeShapeJson.cs` · `DetourJson.cs` | 판 · **노드 직렬화는 여기 하나뿐** · 선 모양 · 분기 표식(`detour` — 하나면 글, 여럿이면 배열) |
 | `ScriptDocumentJson.cs` | 대본 |
@@ -182,7 +178,7 @@ runtime.target.json                  (있으면) 보낼 곳 — 형식마다 exp
 | `MainWindow.Conditions.cs` | [대본] 「조건 및 스탯」 탭의 조건 이름 — 더하기 · 고치기 · 지우기(식은 [구성]) |
 | `MainWindow.SceneNotes.cs` | [대본] 장면 메모 공간 — 장면 메모 · 에피소드 지시 카드, 챕터의 주인 없는 메모 |
 | `MainWindow.LineInspector.cs` | [대본] 인스펙터의 선 설명 — 선택지 문구(자동 길 ↔ 선택지)는 여기서, 조건 · 스탯변화는 [구성]으로 데려간다 |
-| `MainWindow.Play.cs` | 위 띠의 「▶ 재생」 · F6 — 저장하고 보낸 뒤 고른 줄(인스펙터의 줄 → 카드의 첫 줄 → 이야기의 처음)을 플레이어에 알린다. ked 프로젝트 밖에서는 꺼져 있다 |
+| `WorkspaceEndpoint.cs` · `WorkspaceSave.cs` | Workbench와 위치, 작업 상태, 저장 요청과 결과를 주고받는다. |
 | `Views/ChapterGraphView.axaml{,.cs}` | [구성] — 챕터 그래프 판 · 툴바(챕터 콤보 · [자동 정렬] · [화면 맞춤] · 「빈 선택지 숨기기」 · 「ID로 보기」) · 오른쪽 탭 셋(인스펙터의 ID 칸 · 간선 조건/스탯변화, 「화자」의 캐릭터 키, 「조건 및 스탯」의 식 · 스탯) · 검증 보고 |
 | `Views/GraphEditorView.axaml{,.cs}` | [대본] — 연출 그래프 판(카드 · 글 칸 · 포트 · 선택지 줄 · 선 고치기 · 판 우클릭 · 챕터 · 장면 이름표 · 미니맵) · 툴바(챕터 콤보 · [＋ 에피소드] · [삭제]) · 챕터가 없을 때의 [＋ 첫 챕터 만들기] |
 | `Views/DialogueNodeEditor.axaml{,.cs}` | [대본] 인스펙터의 대사 편집기(줄 표 · 조건 · 분기) |
@@ -389,7 +385,7 @@ EpisodeId는 챕터 안에서만 유일하다. 그래서 에피소드의 카드 
     뒷길이 생긴다. 키는 정규화하지 않는다(진행 JSON이 원본 그대로 낸다).
 15. **챕터의 것은 그 챕터의 판에서만 찾는다**(§4.6).
 16. **프로젝트 폴더의 남의 파일은 건드리지 않는다** — 옛 프로젝트에 남은 `game.definition.json` · `presentation-original/`은 읽지도 지우지도
-    않는다. `story/`의 판 파일은 툴이 지은 이름(`sf_` + 8자)이고 목차에서 빠진 것만 저장할 때 지운다.
+    않는다. `chapters/`에서는 목차에서 빠진 도구 소유 판 파일만 저장 시 정리한다.
 17. **`src/Ked.Progression`은 고치지 않는다.** 런타임 원본에서 옮겨 올 때만 바뀌고, 그때 지문(`runtime-sync.txt`)을 함께 갱신한다.
 18. **골든 파일은 언제나 UTF-8로 읽는다.** PowerShell 5.1은 BOM이 없으면 ANSI로 읽는다 — 한국어를 담은 `.ps1`은 UTF-8 BOM으로.
 
@@ -462,26 +458,11 @@ powershell -ExecutionPolicy Bypass -File .\publish-windows.ps1
 | `Vn.App.Tests/ThemeTests` | 테마 — 이름표와 테마 폴더가 맞는다 · 테마마다 입히면 화면이 선다 · 걷으면 기본 모양 · 설정 창의 테마 칸 |
 | `Vn.App.Tests/ThirdPartyNoticesTests` | 꾸러미의 제3자 고지문(`THIRD-PARTY-NOTICES.txt`)이 싣는 패키지의 지금 판을 말한다 |
 
-## K05-2 이야기 트리 결합 실험
+## 10. Workbench와 연결된 창
 
-Vn.App의 StudioModule은 별도 `-p:K05Module=true` 빌드에서만 사용한다. 빌드 입력은 `artifacts/k05/`의 Ked.Studio.Contract.dll과 Module.targets이다. 선택한 이야기의 원고 한 편을 ProjectStore로 읽어 기존 StoryHierarchy에 표시한다. 줄 ID가 한 에피소드를 가리킬 때 그 에피소드를 선택한다. 이 트리는 읽기 전용이며 독립판의 초기화, 원고 저장과 내보내기를 실행하지 않는다. 테마 토큰은 호스트의 전역 테마를 바꾸지 않고 준비한다.
+Director는 별도 프로세스에서 대본과 구성 화면을 연다. 독립 실행과 같은 `MainWindow`를 사용한다. 연결할 때 `AuthoringSession.OpenKed(path, hosted: true)`로 원고를 읽고 Workbench가 소유한 작품으로 경로를 고정한다.
 
-## K06-1 Studio의 이야기 재생
-
-화면 계약 2의 PlayerPort를 통해 현재 작품과 이야기의 처음부터 재생한다. 호스트에서 선택과 호환성을 확인한다. 일반 재생은 이어하기를 변경할 수 있어 버튼 옆에 안내한다. 독립 앱은 기존 PlayerLink를 사용한다.
-
-## K06-3 Studio에서 대사 한 줄 저장
-
-화면 계약 3에서 이야기 트리 위에 기준 언어의 대사 편집기를 연다. 선택은 줄 ID로 맞춘다. 입력 중에는 쓰지 않는다. 조합 중에는 저장을 막고, 미저장 입력은 줄을 바꾸거나 창을 닫기 전에 저장하거나 취소하도록 한다. 저장 결과를 표시할 때 입력 상자를 새로 만들지 않는다.
-
-저장과 저장 후 미리보기 모두 호스트가 준비한 임시 작품에서 ProjectEditor로 본문을 수정하고 ProjectStore와 ChapterExportService를 거친다. 전송 대상은 작품 안의 exported로 한정한다. 원본 교체와 Player 요청은 Studio가, 합성은 Tools가 맡는다. 외부 변경이 있으면 입력을 따로 보관한 뒤 원본을 다시 연다. 독립판의 저장 과정은 유지한다. 계약 2로 되돌릴 때는 이전 호스트와 모듈을 함께 사용한다.
-
-## K07-3 Studio 대사 위치 복원
-
-Studio 전용 빌드는 화면 계약 4의 ILinePosition으로 선택한 대사 ID를 제공한다. 탭을 잠시 떠나도 입력란의 선택 영역을 유지한다. 원본을 다시 열면 호스트가 보관한 ID를 대조한다. 같은 ID가 여럿이거나 현재 입력을 잃게 되는 이동은 거부한다. 호스트는 원고를 별도로 보관하지 않는다. 독립 편집기의 그래프와 저장 동작은 유지한다.
-
-## K09-1 Studio와 독립판의 공통 편집 화면
-
-Studio에서는 K06-3의 별도 줄 목록과 한 줄 입력란을 없앴다. Director가 MainWindow의 내용만 탭에 제공한다. 창은 띄우지 않는다. 대본·구성 판, 두 계층, 그래프, 인스펙터·화자·조건 및 스탯은 독립 실행과 같은 컨트롤이다. 선택은 AuthoringSession과 기존 계층 연결을 따르고 ILinePosition은 선택한 카드의 인스펙터 줄을 읽는다. 탭 전환은 편집 화면을 새로 만들지 않는다.
-
-호스트에서는 편집 세션에 원본 쓰기 경로를 주지 않는다. 독립판용 자동 저장과 직접 내보내기를 막고, 저장과 미리보기는 계약 4의 동기 콜백 동안에만 호스트가 검사한 임시 작품에 반영한다. 합성과 원본 교체는 기존 Tools와 Launcher가 맡는다. 구조나 파일 구성이 달라져 호스트가 저장을 거부하면 편집은 남는다. 취소를 확인하면 마지막 저장 스냅샷을 복원한다. 독립판의 저장 경로와 실행 방식은 그대로다.
+1. `WorkingText`가 작성 중인 원고를 전달한다. Workbench의 임시 완본은 다른 도구의 조정 중인 연출과 함께 볼 수 있다. 이 상태는 재생본에 저장되지 않는다.
+2. Ctrl+S는 `WorkspaceSave`를 거친다. 저장이 끝나기 전에 창을 닫거나 미확정 입력을 잃지 않도록 확인한다. 독립 실행에서 필요한 외부 합성기는 `StOutside`가 찾는다.
+3. Workbench가 직접 편집을 시작하면 `StudioEditLock`과 `StudioReader`가 읽기 전용 상태와 표시를 담당한다. 편집 완료 요청에서 `EditorVersion`으로 원본 변경을 확인한다. 변경이 있으면 다시 읽고 성공을 응답한 뒤 편집을 재개한다. 실패 시 Workbench에서 반영을 재시도한다.
+4. 게임의 줄 위치 전달과 재생은 별개다. F6과 Player 실행은 Workbench에서 처리한다.
