@@ -56,7 +56,7 @@ public partial class MainWindow
 
     private async void SaveWorkspace(string? approvedRemoval = null)
     {
-        if (_saving != null || _savePort == null || _workspacePath == null) return;
+        if (_studioLock != null || _saving != null || _savePort == null || _workspacePath == null) return;
         if (InComposition) { _session.SetStatus("입력을 확정한 뒤 저장하세요."); return; }
         Graph.HierarchyView.CommitOpenRename();
         ChapterGraph.HierarchyView.CommitOpenRename();

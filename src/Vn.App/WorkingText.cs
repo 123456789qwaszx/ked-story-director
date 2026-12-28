@@ -10,6 +10,7 @@ public partial class MainWindow
     private string WorkingText(WorkspaceCall call)
     {
         if (InComposition || _saving != null) return "busy";
+        if (DialogueEditor.HasPendingText || Graph.HasPendingWriting) return "invalid";
         string? line = IsActive ? WorkspaceLine : null;
         if (call.Revision == _workingRevision && call.Value == line) return "same";
         try

@@ -408,7 +408,7 @@ public partial class MainWindow : Window
                     _session.OpenKed(path, hosted: true);
                     _workspacePath = Path.GetFullPath(path);
                     RefreshShell();
-                    _session.SetStatus("작업 공간 · Ctrl+S로 저장·합성 · F6로 미리보기");
+                    _session.SetStatus("작업 공간 · Ctrl+S로 원고 저장 · Workbench 완본에서 줄 재생");
                 }
             }
             else
