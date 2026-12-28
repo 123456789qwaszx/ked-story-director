@@ -88,6 +88,19 @@ public class StartPathTests
                 Assert.Equal("completed", Send("follow", lines[1]));
                 Assert.Equal(lines[1], window.DialogueEditorProbe.SelectedLineId);
                 Assert.False(window.IsActive);
+                var model = window.SessionProbe.Project;
+                string token = WorkspaceWire.NewId();
+                Directory.CreateDirectory(Path.Combine(root,".ked"));
+                using (File.Open(Path.Combine(root,".ked","studio-edit.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                {
+                    Assert.Equal("completed", Send("studioLock",token));
+                    Assert.Equal("stale", Send("studioSync",token + ":wrong"));
+                    Assert.Equal("completed", Send("studioSync",token + ":" + EditorVersion.Read(path,true)));
+                    Assert.Equal("busy", Send("hello", token));
+                    Assert.Equal("rejected", Send("studioUnlock",token));
+                }
+                Assert.Equal("completed", Send("studioUnlock",token));
+                Assert.Same(model,window.SessionProbe.Project);
                 Assert.Equal("completed", Send("locate", lines[0]));
                 Assert.Equal("busy", Send("follow", lines[1]));
                 Assert.Equal(lines[0], window.DialogueEditorProbe.SelectedLineId);

@@ -6,6 +6,8 @@ namespace Vn.App;
 
 public partial class MainWindow
 {
+    private string? _loadedVersion;
+    private string StudioVersion() => EditorVersion.Read(_workspacePath!, true);
     private string? _studioLock;
     private string? _lastStudioLock;
     private string? _previousTitle;
@@ -23,16 +25,23 @@ public partial class MainWindow
 
     private string ChangeStudioLock(WorkspaceCall call)
     {
+        if (call.Command == "studioSync")
+        {
+            if (call.Value?.Split(':') is not [var token, var expected] || token != _studioLock || !StudioOwnsProject()) return "rejected";
+            return ReadStudio(expected);
+        }
         if (call.Value is not { } key || !Guid.TryParseExact(key, "N", out _)) return "rejected";
         if (call.Command == "studioUnlock")
         {
             if (_studioLock == null && _lastStudioLock == key) return "completed";
             if (_studioLock != key || StudioOwnsProject()) return "rejected";
-            return ReloadStudio(key);
+            return ResumeStudio(key);
         }
         if (_studioLock == key) return "completed";
         if (!IsEnabled || _studioLock != null || PendingWorkspace || _saving != null ||
             OwnedWindows.Any(w => w.IsVisible) || !StudioOwnsProject()) return "busy";
+        try { _loadedVersion = StudioVersion(); }
+        catch (Exception) { return "failed"; }
         _studioLock = key;
         _previousTitle = Title;
         IsEnabled = false;
@@ -49,32 +58,45 @@ public partial class MainWindow
             await Task.Delay(1500);
             if (_studioLock == key && IsVisible && !StudioOwnsProject())
             {
-                ReloadStudio(key);
+                ResumeStudio(key);
                 return;
             }
         }
     }
 
-    private string ReloadStudio(string key)
+    // Read only, while Workbench still holds the exclusive project handle.
+    private string ReadStudio(string? expected)
     {
         try
         {
-            using var permit = DirectorSave.WritePermit(KedProject.Require(_workspacePath!));
-            string? line = WorkspaceLine;
-            _session.OpenKed(_workspacePath!, hosted: true);
-            RefreshShell();
-            if (line != null) LocateWorkspaceLine(line);
-            _session.SetStatus("완본에서 저장한 원고를 다시 읽었습니다.");
-            _studioLock = null;
-            _lastStudioLock = key;
-            Title = _previousTitle;
-            IsEnabled = true;
+            string current = StudioVersion();
+            if (expected != null && current != expected) return "stale";
+            if (_loadedVersion != current)
+            {
+                string? line = WorkspaceLine;
+                _session.OpenKed(_workspacePath!, hosted: true);
+                RefreshShell();
+                if (line != null) LocateWorkspaceLine(line);
+                if (StudioVersion() != current) return "stale";
+                _loadedVersion = current;
+            }
             return "completed";
         }
         catch (Exception e)
         {
-            Title = "다시 열어 주세요 · 읽기 전용   |   " + e.Message;
+            Title = "반영 보류 · 읽기 전용   |   " + e.Message;
             return "failed";
         }
+    }
+
+    private string ResumeStudio(string key)
+    {
+        // Also handles a dead host. Never enable an editor with unverified data.
+        if (ReadStudio(null) != "completed" || StudioOwnsProject()) return "failed";
+        _studioLock = null;
+        _lastStudioLock = key;
+        Title = _previousTitle;
+        IsEnabled = true;
+        return "completed";
     }
 }
