@@ -60,7 +60,7 @@ Launcher가 만든 작품 폴더를 선택하거나 `story/project.vnproject.jso
 
 열기와 편집 중에는 출력을 바꾸지 않습니다. Ctrl+S로 저장할 때 연출 원본이 있으면 Tools가 모든 최종 Yarn을 작성합니다. 연출이 없으면 Director가 대사 Yarn을 확정합니다. 외부 변경이나 합성 실패가 감지되면 직전 재생본을 보존합니다.
 
-Workbench 안에서는 Ctrl+S로 저장과 합성을 요청하고 F6으로 선택한 줄을 미리 봅니다. [L08 검증 및 인계](docs/L08-REPORT.ko.md)에 저장 요청과 사본 위치를 정리했습니다.
+Workbench 안에서는 Ctrl+S로 저장과 합성을 요청하고 재생은 Workbench에서 합니다. [L08 검증 및 인계](docs/L08-REPORT.ko.md)에 저장 요청과 사본 위치를 정리했습니다.
 
 ## 실행
 

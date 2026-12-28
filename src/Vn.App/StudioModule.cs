@@ -69,7 +69,7 @@ public partial class MainWindow
         private readonly StudioModule _module;
         private readonly Button _retry = new() { Content = "백업 후 다시 합성", IsVisible = false };
         private Func<LineEdit, SaveReply>? _save;
-        private (string Code, string Snapshot, bool Preview)? _offer;
+        private (string Code, string Snapshot)? _offer;
         private AuthoringSession Session => _window._session;
         public bool ReadOnly => false;
         public Control Body { get; }
@@ -89,13 +89,10 @@ public partial class MainWindow
             window.ProjectPathText.IsVisible = false;
             window.Graph.ProjectNewCenterButton.IsEnabled = window.Graph.ProjectOpenCenterButton.IsEnabled = false;
             window.ChapterGraph.ProjectNewCenterButton.IsEnabled = false;
-            window.StudioSave = preview => Apply(preview);
-            window.PlayButton.Content = "저장 후 이 줄 미리보기";
-            window.PlayButton.IsEnabled = true;
-            ToolTip.SetTip(window.PlayButton, "선택한 대사를 저장하고 미리 봅니다 (F6)");
+            window.StudioSave = () => Apply();
             var save = new Button { Content = "저장·합성" };
-            save.Click += (_, _) => Apply(false);
-            _retry.Click += (_, _) => { if (_offer is { } retry) Apply(retry.Preview, retry.Code); };
+            save.Click += (_, _) => Apply();
+            _retry.Click += (_, _) => { if (_offer is { } retry) Apply(retry.Code); };
             var cancel = new Button { Content = "입력 취소" };
             var discard = new Button { Content = "미저장 편집 모두 취소", IsVisible = false };
             cancel.Click += (_, _) => discard.IsVisible = Pending && !Composing() && !discard.IsVisible;
@@ -146,7 +143,7 @@ public partial class MainWindow
 
         public void Bind(Func<LineEdit, SaveReply> save) => _save = save;
 
-        private void Apply(bool preview, string? confirmation = null)
+        private void Apply(string? confirmation = null)
         {
             if (_save == null || Composing()) { Session.SetStatus("입력을 확정한 뒤 저장하세요."); return; }
             _window.Graph.HierarchyView.CommitOpenRename();
@@ -173,13 +170,13 @@ public partial class MainWindow
             string text = node.Script.Text(id).Text;
             var saved = Session.LastSavedProject().FindDialogue(node.Id);
             string previous = saved?.Script.FindLine(id) != null ? saved.Script.Text(id).Text : string.Empty;
-            var reply = _module.Save(Session.Project, new LineEdit(id, previous, text, preview, confirmation), _save);
+            var reply = _module.Save(Session.Project, new LineEdit(id, previous, text, false, confirmation), _save);
             if (reply.Saved)
             {
                 Session.AcceptStudioSave();
                 _window._displayDirty = null;
             }
-            _offer = reply.Confirmation is { } code ? (code, snapshot, preview) : null;
+            _offer = reply.Confirmation is { } code ? (code, snapshot) : null;
             _retry.IsVisible = _offer != null;
             Session.SetStatus(reply.Message);
         }

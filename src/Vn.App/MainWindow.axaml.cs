@@ -193,7 +193,6 @@ public partial class MainWindow : Window
         SettingsButton.Click += (_, _) => UiGuard.Run(_session, Ui.Main_Settings, () => OpenSettings());
         WorkFolderButton.Click += (_, _) =>
             UiGuard.Run(_session, Ui.Main_OpenWorkFolder, OpenWorkFolder);
-        PlayButton.Click += (_, _) => UiGuard.Run(_session, Ui.Main_PlayAction, Play);
 
         Opened += OnOpened;
 
@@ -213,14 +212,6 @@ public partial class MainWindow : Window
         Control keys = hosted ? (Control)Content! : this;
         keys.AddHandler(KeyDownEvent, (_, args) =>
         {
-            // F6 = 「재생」 — 어디에 초점이 있어도(글 칸에서 쓰는 중이어도) 저장하고 고른 줄을 플레이어에서 튼다(MainWindow.Play.cs).
-            if (args.Key == Avalonia.Input.Key.F6 && args.KeyModifiers == Avalonia.Input.KeyModifiers.None)
-            {
-                args.Handled = true;
-                UiGuard.Run(_session, Ui.Main_PlayAction, Play);
-                return;
-            }
-
             // 글 칸에서는 글자만, 대본 판에서는 선택한 카드·그룹·장면 메모·에피소드 지시만 지운다.
             if (PlatformKeys.IsDelete(args.Key) && args.KeyModifiers == Avalonia.Input.KeyModifiers.None &&
                 ReferenceEquals(MainTabs.SelectedItem, GraphTabItem) &&
@@ -760,11 +751,12 @@ public partial class MainWindow : Window
         return folders.Count == 0 ? null : folders[0].Path.LocalPath;
     }
 
-    private Action<bool>? StudioSave { get; set; }
+    internal DialogueNodeEditor DialogueEditorProbe => DialogueEditor;
+    private Action? StudioSave { get; set; }
 
     private void OnSaveClick(object? sender, RoutedEventArgs e)
     {
-        if (StudioSave != null) StudioSave(false);
+        if (StudioSave != null) StudioSave();
         else SaveNow();
     }
 
@@ -804,7 +796,7 @@ public partial class MainWindow : Window
         catch (StagingRemovalException removal)
         {
             var original = _session.ProjectPath;
-            ConfirmFlyout.Show(PlayButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
+            ConfirmFlyout.Show(SettingsButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
                 () => { if (_session.ProjectPath == original) SaveNow(removal.Fingerprint); });
             return false;
         }
@@ -1004,7 +996,6 @@ public partial class MainWindow : Window
         // 저장된 프로젝트가 생기거나(새 프로젝트 · 열기) 없어지면 [대본] 빈 판의 첫걸음이 바뀐다(usability UX35).
         Graph.RefreshEmptyBoard();
 
-        RefreshPlayButton();   // ked 프로젝트 안의 이야기일 때만 켜진다
     }
 
     private static string ProjectDisplayName(string path)

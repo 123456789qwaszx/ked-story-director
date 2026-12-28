@@ -206,22 +206,7 @@
   <data name="Main_Settings2" xml:space="preserve">
     <value>⚙ Settings</value>
   </data>
-  <data name="Main_Play" xml:space="preserve">
-    <value>▶ Play</value>
-  </data>
-  <data name="Main_PlayAction" xml:space="preserve">
-    <value>Play</value>
-  </data>
 
-  <data name="Main_PlayOutsideTip" xml:space="preserve">
-    <value>Open this manuscript in Workbench to preview it.</value>
-  </data>
-  <data name="Main_PlayOldGameNote" xml:space="preserve">
-    <value> · Something wasn't exported — the player shows the old version (see the validation report in the [Structure] tab).</value>
-  </data>
-  <data name="Keys_PlaySaveAndShowInPlayer" xml:space="preserve">
-    <value>Save and play the selected line in the player (“▶ Play” in the top bar — only inside a ked project)</value>
-  </data>
   <data name="Main_SettingsScriptBoardSizeMirror" xml:space="preserve">
     <value>Settings · Board size · Exported files · Shortcuts · Minimap · Guides</value>
   </data>

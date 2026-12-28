@@ -24,15 +24,12 @@ public partial class MainWindow
     private void PrepareSave(string key, string path)
     {
         _savePort = new WorkspaceWire(key + "-save", "save", path);
-        StudioSave = preview => SaveWorkspace(preview);
+        StudioSave = () => SaveWorkspace();
         MainMenu.IsVisible = WorkFolderButton.IsVisible = false;
         Graph.ProjectNewCenterButton.IsEnabled = Graph.ProjectOpenCenterButton.IsEnabled = false;
         ChapterGraph.ProjectNewCenterButton.IsEnabled = false;
-        PlayButton.Content = "저장 후 미리보기";
-        PlayButton.IsEnabled = true;
-        ToolTip.SetTip(PlayButton, "선택한 대사를 저장하고 미리 봅니다 (F6)");
-        var save = new Button { Content = "저장·합성" };
-        save.Click += (_, _) => SaveWorkspace(false);
+        var save = new Button { Content = "저장" };
+        save.Click += (_, _) => SaveWorkspace();
         Grid.SetColumn(save,4);
         TopBar.Children.Add(save);
         Closing += (_, e) =>
@@ -57,7 +54,7 @@ public partial class MainWindow
         if (await dialog.ShowDialog<bool>(this)) { _discardConfirmed = true; Close(); }
     }
 
-    private async void SaveWorkspace(bool preview, string? approvedRemoval = null)
+    private async void SaveWorkspace(string? approvedRemoval = null)
     {
         if (_saving != null || _savePort == null || _workspacePath == null) return;
         if (InComposition) { _session.SetStatus("입력을 확정한 뒤 저장하세요."); return; }
@@ -75,8 +72,8 @@ public partial class MainWindow
             if (story.ProjectHash != _session.ProjectHash) throw new InvalidDataException(KedProject.FileName);
             if (ExportDelivery.PendingRemoval(story) is { } pending && pending != approvedRemoval)
             {
-                ConfirmFlyout.Show(PlayButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
-                    () => SaveWorkspace(preview, pending));
+                ConfirmFlyout.Show(SettingsButton, _session, "마지막 연출을 삭제하고 대사만 저장할까요?", "대사만 저장",
+                    () => SaveWorkspace(pending));
                 return;
             }
         }
@@ -87,11 +84,11 @@ public partial class MainWindow
         _session.SetStatus("저장 요청 중");
         try
         {
-            var request = _savePort.Create(preview ? "preview" : "save", line, ++_saveRevision, 50000);
+            var request = _savePort.Create("save", line, ++_saveRevision, 50000);
             _saveDeadline = request.Deadline;
             var reply = await _savePort.Send(request);
             string result = reply?.Result ?? "unknown";
-            if (result is "saved" or "sent" or "shown" or "review" or "previewFailed")
+            if (result is "saved" or "review")
             {
                 if (!_exported) { _session.SetStatus("내보내기 결과 미확인"); return; }
                 if (_saving != ProjectSnapshotCodec.Encode(_session.Project))
@@ -102,9 +99,6 @@ public partial class MainWindow
             {
                 "saved" => "저장·합성 완료",
                 "review" => "저장·합성 완료 · 연출 도구에서 대사 기준 문구를 검토하세요.",
-                "sent" => "저장·합성 완료 · 게임 표시 미확인",
-                "shown" => "저장·합성 완료 · 게임 표시 확인",
-                "previewFailed" => "저장·합성 완료 · 미리보기 요청 실패",
                 "busy" => "연출 편집을 마친 뒤 다시 저장하세요.",
                 "conflict" => "외부 변경 · 입력을 보관하고 원본과 비교하세요.",
                 "tools" => "연출 도구와 합성 명령 설치를 확인하세요.",
