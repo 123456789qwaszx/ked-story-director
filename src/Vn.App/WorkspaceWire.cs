@@ -11,6 +11,13 @@ internal sealed record WorkspaceCall(int Version, string Session, string Request
     string Command, string? Value, long Revision, long Deadline);
 internal sealed record WorkspaceReply(WorkspaceCall Call, string Instance, string Result, string[] Features);
 
+// Only an explicit working-copy reply may carry script text. Commands and other
+// replies keep their small original bounds. The pipe is scoped to the current user.
+internal sealed record WorkingCopy(long Revision, string? Line, Dictionary<string,string>? Files, string? Detail)
+{
+    internal string Encode() => JsonSerializer.Serialize(this);
+}
+
 internal sealed class WorkspaceWire(string session, string role, string target)
 {
     internal const string Variable = "KED_WORKSPACE_SESSION";
@@ -40,22 +47,26 @@ internal sealed class WorkspaceWire(string session, string role, string target)
     private string? _peer;
     private static long Now => Environment.TickCount64;
 
+    private const int WorkingLimit = 16 * 1024 * 1024;
+
     private static async Task Write<T>(Stream stream, T data, CancellationToken token)
     {
         byte[] payload = JsonSerializer.SerializeToUtf8Bytes(data);
-        if (payload.Length > 4096) throw new InvalidDataException();
+        if (payload.Length > 4096 && data is not WorkspaceReply { Call.Command: "working" }) throw new InvalidDataException();
+        if (payload.Length > WorkingLimit && data is WorkspaceReply response)
+            payload = JsonSerializer.SerializeToUtf8Bytes(response with { Result = "tooLarge" });
         var frame = new byte[4 + payload.Length];
         BinaryPrimitives.WriteInt32LittleEndian(frame, payload.Length);
         payload.CopyTo(frame, 4);
         await stream.WriteAsync(frame, token);
     }
 
-    private static async Task<T> Read<T>(Stream stream, CancellationToken token)
+    private static async Task<T> Read<T>(Stream stream, CancellationToken token, int max = 4096)
     {
         byte[] head = new byte[4];
         await stream.ReadExactlyAsync(head, token);
         int size = BinaryPrimitives.ReadInt32LittleEndian(head);
-        if (size is < 1 or > 4096) throw new InvalidDataException();
+        if (size < 1 || size > max) throw new InvalidDataException();
         byte[] payload = new byte[size];
         await stream.ReadExactlyAsync(payload, token);
         return JsonSerializer.Deserialize<T>(payload) ?? throw new InvalidDataException();
@@ -74,7 +85,7 @@ internal sealed class WorkspaceWire(string session, string role, string target)
                 PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
             await pipe.ConnectAsync(limit.Token);
             await Write(pipe, call, limit.Token);
-            var reply = await Read<WorkspaceReply>(pipe, limit.Token);
+            var reply = await Read<WorkspaceReply>(pipe, limit.Token, call.Command == "working" ? WorkingLimit : 4096);
             if (reply.Call != call || Now >= call.Deadline || !ValidId(reply.Instance) ||
                 reply.Features == null || (_peer != null && _peer != reply.Instance)) return null;
             _peer = reply.Instance;

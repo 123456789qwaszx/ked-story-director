@@ -94,6 +94,7 @@ public partial class MainWindow
                 if (_saving != ProjectSnapshotCodec.Encode(_session.Project))
                 { _session.SetStatus("요청한 내용 저장 완료 · 이어서 편집한 내용은 미저장"); return; }
                 _session.AcceptStudioSave();
+                _workingRevision++;
             }
             _session.SetStatus(result switch
             {

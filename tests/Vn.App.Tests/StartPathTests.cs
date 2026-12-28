@@ -153,6 +153,11 @@ public class StartPathTests
             Assert.True(window.LocateWorkspaceLine(line));
             window.SessionProbe.Editor.ApplyScenarioText(node, "변경");
             Dispatcher.UIThread.RunJobs();
+            var view = writer.Send(writer.Create("working"));
+            while (!view.IsCompleted) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+            var working = System.Text.Json.JsonSerializer.Deserialize<WorkingCopy>(view.GetAwaiter().GetResult()!.Result)!;
+            Assert.Contains(working.Files!.Values, body => body.Contains("변경"));
+            Assert.Equal("원문",ProjectStore.Load(path).Project.FindDialogue(node)!.Script.Text(line).Text);
             window.FindControl<MenuItem>("SaveMenuItem")!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             while (window.SessionProbe.IsDirty && !stop.IsCancellationRequested)
             {
