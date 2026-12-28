@@ -53,11 +53,26 @@ public static class DirectorSave
         return ExportDelivery.Prepare(copy, project, null, confirmRemoval);
     }
 
+    public static FileStream WritePermit(KedStory story, bool temporary = false)
+    {
+        KedProject.CheckPath(Path.Combine(story.Project, ".ked"));
+        string local = Directory.CreateDirectory(Path.Combine(story.Project, ".ked")).FullName;
+        string gate = Path.Combine(local, "studio-edit.lock");
+        KedProject.CheckPath(gate);
+        // Only a newly-created, short-lived save guard owns cleanup. Standalone
+        // editors and the inner composer may hold compatible handles concurrently.
+        if (temporary && !File.Exists(gate))
+            return new FileStream(gate, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete,
+                1, FileOptions.DeleteOnClose);
+        return new FileStream(gate, FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    }
+
     public static ChapterExportRun Save(string manifest, StoryProject project, string projectHash,
         bool create = false, bool confirmRemoval = false, StComposer? composer = null, string? approvedRemoval = null)
     {
         var story = KedProject.Require(manifest);
-        string local = Directory.CreateDirectory(Path.Combine(story.Project, ".ked")).FullName;
+        using var studio = WritePermit(story, temporary: true);
+        string local = Path.Combine(story.Project, ".ked");
         string claim = Path.Combine(local, "director.lock");
         using var handle = new FileStream(claim, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         if (story.ProjectHash != projectHash) throw new InvalidDataException(KedProject.FileName);

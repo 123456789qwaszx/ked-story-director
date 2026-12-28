@@ -102,6 +102,7 @@ public partial class MainWindow : Window
         _storyStart = storyStart;
         _startPath = string.IsNullOrWhiteSpace(startPath) ? null : startPath;
         InitializeComponent();
+        Closed += (_, _) => _independentEditor?.Dispose();
 
         // 탭 줄은 머리만 — 고른 탭의 판만 보인다. 두 판은 늘 화면 나무에 붙어 있다(usability UX14).
         MainTabs.SelectionChanged += (_, _) => ShowTab();
@@ -379,7 +380,7 @@ public partial class MainWindow : Window
         {
             if (AppSettingsService.LoadRecentProject() is { } recent)
             {
-                _session.OpenKed(recent);
+                OpenStandalone(recent);
             }
         }
         catch (Exception exception)
@@ -409,7 +410,7 @@ public partial class MainWindow : Window
             }
             else if (File.Exists(path))
             {
-                if (_savePort == null) _session.OpenKed(path);
+                if (_savePort == null) OpenStandalone(path);
                 else
                 {
                     _session.OpenKed(path, hosted: true);

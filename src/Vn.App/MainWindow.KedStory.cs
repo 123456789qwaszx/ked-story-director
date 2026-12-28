@@ -5,6 +5,17 @@ namespace Vn.App;
 
 public partial class MainWindow
 {
+    private FileStream? _independentEditor;
+
+    private void OpenStandalone(string path)
+    {
+        var permit = DirectorSave.WritePermit(KedProject.Require(path));
+        try { _session.OpenKed(path); }
+        catch { permit.Dispose(); throw; }
+        _independentEditor?.Dispose();
+        _independentEditor = permit;
+    }
+
     private void OpenFolder(string root)
     {
         if (_savePort != null || PendingWorkspace)
@@ -14,7 +25,7 @@ public partial class MainWindow
         }
         string path = new KedStory(root).Manifest;
         if (!File.Exists(path)) throw new FileNotFoundException($"{Ui.Main_NoStoryInProject} · {path}");
-        _session.OpenKed(path);
+        OpenStandalone(path);
         RefreshShell();
     }
 
@@ -34,6 +45,8 @@ public partial class MainWindow
             CreateChapterNow(null);
             if (_session.Project.Chapters.Count != 1) throw new InvalidDataException(Ui.Main_CouldnTCreateChapter);
         } : null);
+        _independentEditor?.Dispose();
+        _independentEditor = DirectorSave.WritePermit(story);
         _session.SetStatus(firstChapter ? Ui.Main_StoryReady : Ui.Main_CreatedNewProjectPressCreate);
         RefreshShell();
         RebuildFileList();

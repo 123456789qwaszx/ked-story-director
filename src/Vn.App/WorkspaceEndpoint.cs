@@ -34,11 +34,13 @@ public partial class MainWindow
         var wire = new WorkspaceWire(session, "writer", path);
         var stop = new CancellationTokenSource();
         Closed += (_, _) => stop.Cancel();
-        _ = wire.Serve(["hello", "focus", "locate", "follow", "export"], async call =>
+        _ = wire.Serve(["hello", "focus", "locate", "follow", "export", "studioLock", "studioUnlock"], async call =>
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (stop.IsCancellationRequested || !IsVisible || !IsEnabled || Environment.TickCount64 >= call.Deadline ||
+                if (stop.IsCancellationRequested || !IsVisible || Environment.TickCount64 >= call.Deadline ||
                     !wire.Matches(_workspacePath) || _session.ProjectPath != null) return "rejected";
+                if (call.Command is "studioLock" or "studioUnlock") return ChangeStudioLock(call);
+                if (!IsEnabled || _studioLock != null) return "busy";
                 if (call.Command == "export") return ExportWorkspace(call) ? "completed" : "rejected";
                 if (call.Command is "locate" or "follow")
                 {
