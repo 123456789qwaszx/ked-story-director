@@ -24,6 +24,9 @@
          판정하게 하려고 있는 것이다 — 조건 평가·전이·도달성 증명이 양쪽에 각자 있으면
          갈린다(계약서 §G7). 여기서는 진행 JSON을 낸 뒤 코어 로더에 다시 실어
          거부 사유를 챕터 자리로 옮기는 데 쓴다(ChapterProgressionExporter.CoreRefusals). -->
+    <Reference Include="Ked.Presentation.Core" HintPath="../../lib/Composition/Ked.Presentation.Core.dll" Private="true" />
+    <Reference Include="St.Spec" HintPath="../../lib/Composition/St.Spec.dll" Private="true" />
+    <Reference Include="St.Authoring" HintPath="../../lib/Composition/St.Authoring.dll" Private="true" />
     <Reference Include="Ked.AssetKeys" HintPath="../../lib/Ked.AssetKeys/Ked.AssetKeys.dll" Private="true" />
     <ProjectReference Include="..\Ked.Progression\Ked.Progression.csproj" />
   </ItemGroup>

@@ -1,5 +1,4 @@
 using Vn.Authoring.Chapters;
-using Vn.Authoring.Composing;
 using Vn.Authoring.Editing;
 using Vn.Authoring.Serialization;
 
@@ -85,6 +84,22 @@ public sealed class KedProjectTests : IDisposable
             File.WriteAllLines(Path.Combine(folder, name + ".txt"), Snapshot());
     }
 
+    [FixtureFact]
+    public void IndependentSaveComposesExistingStagingWithoutExternalPrograms()
+    {
+        var story = Copy("classic");
+        var project = ProjectStore.Load(story.Manifest).Project;
+        var stage = Assert.Single(story.ActiveStaging());
+        var before = KedProject.Hash(stage);
+        new ProjectEditor(project).ApplyScenarioText(project.StartNodeId!, "새 문장");
+        var run = DirectorSave.Save(story.Manifest, project, story.ProjectHash);
+        Assert.NotNull(run.Composed);
+        Assert.Equal(before, KedProject.Hash(stage));
+        string final = File.ReadAllText(Path.Combine(story.GameFolder, "z_depart_room.yarn"));
+        Assert.Contains("새 문장", final);
+        Assert.Contains("shot_zoom", final);
+    }
+
     [FixtureTheory]
     [InlineData("external")]
     [InlineData("record")]
@@ -101,9 +116,13 @@ public sealed class KedProjectTests : IDisposable
         if (problem == "missing") File.Delete(path);
         if (problem == "record") File.WriteAllText(Path.Combine(_root, "story/exported/.delivered.json"), """{"files":[],"files":[]}""");
         if (problem == "staging") File.Delete(Directory.GetFiles(story.StagingFolder, "*.yarn").Single());
+        if (problem == "compose")
+        {
+            string stage = Assert.Single(story.ActiveStaging());
+            File.WriteAllText(stage, File.ReadAllText(stage).Replace("demo_001","missing_001"));
+        }
         string[] before = Snapshot();
-        Assert.ThrowsAny<Exception>(() => DirectorSave.Save(story.Manifest, project, story.ProjectHash,
-            composer: new StComposer(new StOutside(_root))));
+        Assert.ThrowsAny<Exception>(() => DirectorSave.Save(story.Manifest, project, story.ProjectHash));
         Assert.Equal(before, Snapshot());
     }
 

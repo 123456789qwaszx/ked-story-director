@@ -19,7 +19,6 @@ namespace Vn.App.Tests;
 ///   최근 프로젝트가 이미 지워진 임시 폴더라 복원이 조용히 실패했다). 복원을 시험하고
 ///   싶은 테스트는 <see cref="MainWindow.RestoreRecentProjectOnOpen"/>을 제 스코프에서
 ///   켜고 끝에 되돌린다.
-/// - <b>프로그램의 자리</b> — 독립 저장 시 실제 합성 도구를 실행하지 않는다.
 /// - <b>화면 언어</b> — 시험은 한국어로 돈다(english-ui E1). 이 PC의 언어가 영어여도 같은 답이 나오게 「한국어 PC · 한국어 화면」으로 고정한다.
 ///   영어 문구는 표에서 언어를 밝혀 꺼내 본다(<c>UiLanguageTests</c>) — 화면 언어를 바꾸는 것은 프로세스 전체라 다른 시험과 겹쳐 돌면 흔들린다.
 /// - <b>이 OS의 손</b> — 맥에서는 ⌘가 단축키이고 휠이 처음부터 판을 옮긴다(<see cref="Views.PlatformKeys.IsMac"/>). 시험을 맥에서
@@ -56,7 +55,6 @@ internal static class TestProcessIsolation
 
         AppSettingsService.SettingsPathOverride = path;
 
-        Vn.Authoring.Playing.ProgramLocation.FolderOverride = Path.Combine(Path.GetTempPath(), "vntool-tests", "programs-none");
         MainWindow.RestoreRecentProjectOnOpen = false;
         Views.PlatformKeys.IsMac = false;
     }

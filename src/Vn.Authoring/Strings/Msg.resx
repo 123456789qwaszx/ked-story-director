@@ -1373,57 +1373,29 @@
     <value>복제할 폴더에 쓰거나 걷지 못했습니다: {0} — 파일이 다른 프로그램에 잡혀 있는지 확인하세요.</value>
     <comment>ExportDelivery.cs</comment>
   </data>
-  <data name="Play_NoLocationFile" xml:space="preserve">
-    <value>{0} 파일이 없습니다</value>
-    <comment>ProgramLocation.cs — {0} = st.txt의 경로</comment>
-  </data>
-  <data name="Play_CouldNotReadLocation" xml:space="preserve">
-    <value>{0} 파일을 읽지 못했습니다: {1}</value>
-    <comment>ProgramLocation.cs</comment>
-  </data>
-  <data name="Play_EmptyLocation" xml:space="preserve">
-    <value>{0} 파일이 비어 있습니다</value>
-    <comment>ProgramLocation.cs</comment>
-  </data>
-  <data name="Play_NoExecutable" xml:space="preserve">
-    <value>적힌 자리에 실행 파일이 없습니다: {0}</value>
-    <comment>ProgramLocation.cs</comment>
-  </data>
   <data name="Play_ProcessDidNotStart" xml:space="preserve">
     <value>프로세스가 시작되지 않았습니다</value>
     <comment>StOutside.cs</comment>
   </data>
-  <data name="Compose_NoSt" xml:space="preserve">
-    <value>연출 층과 합치지 못했습니다 — Story Tools를 찾지 못했습니다. Story Tools를 한 번 켜면 자리를 압니다({0}). 플레이어는 옛 대사를 틉니다.</value>
-    <comment>StComposer.cs — {0} = 찾지 못한 까닭</comment>
-  </data>
-  <data name="Compose_CouldNotRun" xml:space="preserve">
-    <value>연출 층과 합치지 못했습니다 — Story Tools의 명령줄을 켜지 못했습니다({0}: {1}). 플레이어는 옛 대사를 틉니다.</value>
-    <comment>StComposer.cs — {0} = st 실행 파일 · {1} = 까닭</comment>
-  </data>
-  <data name="Compose_TimedOut" xml:space="preserve">
-    <value>연출 층과 합치지 못했습니다 — 합치기가 {0}초 안에 끝나지 않아 멈췄습니다. 플레이어는 옛 대사를 틉니다.</value>
-    <comment>StComposer.cs</comment>
-  </data>
   <data name="Compose_Refused" xml:space="preserve">
-    <value>연출 층과 합치지 못했습니다 — {0}. 플레이어는 옛 대사를 틉니다(Story Tools에서 그 이야기를 열어 보세요).</value>
-    <comment>StComposer.cs — {0} = 합치기가 말한 까닭</comment>
+    <value>연출 합성 실패 · {0}</value>
   </data>
   <data name="Compose_Held" xml:space="preserve">
-    <value>게임 Yarn에 쓰지 않은 것이 있습니다 — {0}. 그 장면은 플레이어가 옛 대사를 틉니다(Story Tools에서 「덮어쓰기」를 정하세요).</value>
-    <comment>StComposer.cs — {0} = 멈춘 파일과 까닭</comment>
+    <value>직접 수정된 재생 파일을 보존했습니다 · {0}</value>
+  </data>
+  <data name="Compose_MovedBeat" xml:space="preserve">
+    <value>{0} · {1}의 단어 앵커 위치를 확인하세요.</value>
+  </data>
+  <data name="Compose_Review" xml:space="preserve">
+    <value>연출 기준 문구 재검토 {0}줄</value>
   </data>
   <data name="Compose_Composed" xml:space="preserve">
     <value>연출 층과 합쳤습니다 — 게임 Yarn {0}개를 다시 썼습니다</value>
-    <comment>StComposer.cs</comment>
+    <comment>StandaloneComposition.cs</comment>
   </data>
   <data name="Compose_NothingChanged" xml:space="preserve">
     <value>연출 층과 합쳤습니다 — 바뀐 것이 없습니다</value>
-    <comment>StComposer.cs</comment>
-  </data>
-  <data name="Compose_ExitCode" xml:space="preserve">
-    <value>종료 코드 {0}</value>
-    <comment>StComposer.cs</comment>
+    <comment>StandaloneComposition.cs</comment>
   </data>
   <data name="Export_HeldForStaging" xml:space="preserve">
     <value>{0} — 연출 층이 있어 게임 폴더로 보내지 않았습니다(게임 Yarn은 합치기가 씁니다)</value>

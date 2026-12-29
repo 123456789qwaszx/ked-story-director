@@ -20,7 +20,7 @@ namespace Vn.Authoring.Chapters;
 /// 결론(「아래 오류를 고치면」)의 그 오류가 아래에 서도록 이것을 더해 그린다(2026-11-18 소유자 — 「진행 JSON 미출력인데 보고할 것이 없다」).
 /// </param>
 /// <param name="Composed">
-/// 저장 때 부른 합치기의 결과(<see cref="Vn.Authoring.Composing.StComposer"/>) — ked 프로젝트 안의 연출 층이 있는 이야기를 저장했을 때만 있다.
+/// 독립 저장 중 내장 합성기가 반환한 안내 문구.
 /// </param>
 public sealed record ChapterExportRun(
     IReadOnlyList<string> Refused,
@@ -34,7 +34,7 @@ public sealed record ChapterExportRun(
     IReadOnlyList<string>? YarnWritten = null,
     IReadOnlyList<string>? YarnProblems = null,
     IReadOnlyList<ChapterDiagnostic>? RefusalErrors = null,
-    Vn.Authoring.Composing.ComposeCall? Composed = null)
+    string? Composed = null)
 {
     public static ChapterExportRun Empty { get; } = new([], [], [], new Dictionary<string, string>());
 
@@ -51,9 +51,7 @@ public sealed record ChapterExportRun(
                   string.Join(", ", gone.Select(id => id + ChapterExportService.ExportFileSuffix))
                 : null;
 
-            // 연출 층이 있는 이야기 — 보낸 뒤 부른 합치기가 잘 됐으면 나간 자리에 잇는다(못 됐으면 Notice가 말한다).
-            string? composed = Composed is { Ok: true } call ? call.Message : null;
-            string? delivered = string.Join(" · ", new[] { Delivery?.Where, composed }.Where(part => part is not null)) is { Length: > 0 } sent
+            string? delivered = string.Join(" · ", new[] { Delivery?.Where, Composed }.Where(part => part is not null)) is { Length: > 0 } sent
                 ? sent
                 : null;
 
@@ -82,7 +80,7 @@ public sealed record ChapterExportRun(
     /// 검증 보고 맨 위에 세울 결론 — <b>못 나갔거나 옛 파일을 못 걷었을 때만 있다.</b> 잘 나간 것은 말하지 않는다.
     /// </summary>
     public string? Notice => AllExported && RemoveFailed is not { Count: > 0 } &&
-                             YarnProblems is not { Count: > 0 } && Delivery?.Problem is null && Composed is not { Ok: false }
+                             YarnProblems is not { Count: > 0 } && Delivery?.Problem is null
         ? null
         : string.Join("\n", new[]
         {
@@ -102,8 +100,7 @@ public sealed record ChapterExportRun(
                 ? null
                 : Msg.Export_SomeScenesYarnDialogueWasn +
                   string.Join("\n", yarn.Select(problem => "• " + problem)),
-            Delivery?.Problem,
-            Composed is { Ok: false } failed ? failed.Message : null
+            Delivery?.Problem
         }.Where(part => part is not null));
 }
 

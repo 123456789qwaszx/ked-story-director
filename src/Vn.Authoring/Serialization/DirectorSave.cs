@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Vn.Authoring.Chapters;
-using Vn.Authoring.Composing;
 using Vn.Authoring.Model;
 
 namespace Vn.Authoring.Serialization;
@@ -50,7 +49,7 @@ public static class DirectorSave
         if (copy.ProjectHash != projectHash) throw new InvalidDataException(manifest);
         Snapshot(copy);
         ProjectStore.Load(manifest);
-        return ExportDelivery.Prepare(copy, project, null, confirmRemoval);
+        return ExportDelivery.Prepare(copy, project, compose: false, confirmRemoval);
     }
 
     public static FileStream WritePermit(KedStory story, bool temporary = false)
@@ -68,7 +67,7 @@ public static class DirectorSave
     }
 
     public static ChapterExportRun Save(string manifest, StoryProject project, string projectHash,
-        bool create = false, bool confirmRemoval = false, StComposer? composer = null, string? approvedRemoval = null)
+        bool create = false, bool confirmRemoval = false, string? approvedRemoval = null)
     {
         var story = KedProject.Require(manifest);
         using var studio = WritePermit(story, temporary: true);
@@ -101,7 +100,7 @@ public static class DirectorSave
             // 대화창이 열린 뒤 합성 기록이 바뀌었으면 새 사본에는 이전 승인을 쓰지 않는다.
             if (approvedRemoval != null)
                 confirmRemoval = approvedRemoval == ExportDelivery.PendingRemoval(copy);
-            var run = ExportDelivery.Prepare(copy, project, composer ?? new StComposer(new StOutside()), confirmRemoval);
+            var run = ExportDelivery.Prepare(copy, project, compose: true, confirmRemoval);
             run = run with
             {
                 Written = run.Written?.Select(p => Path.Combine(story.Project, Path.GetRelativePath(copy.Project, p))).ToArray(),

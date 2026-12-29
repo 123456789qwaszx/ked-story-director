@@ -3,7 +3,7 @@
 **이야기의 뼈대와 대사를 쓰는 툴.** 비주얼 노벨 저작 도구 — C#/.NET 10 + Avalonia, 한국어 코드베이스. 화면은 한국어 · 영어 두 벌이다.
 작가에게 보이는 이름은 **「스토리 디렉터」**(실행 파일 `StoryDirector`)이고, 솔루션 · 프로젝트 · 네임스페이스(`VnTool.sln` · `Vn.App`)는 안의 이름이다.
 
-원고와 진행 그래프를 편집하고 재생 목차, 진행 JSON, 장면별 대사 Yarn을 출력합니다. Story Tools는 연출을 관리합니다. Workbench는 두 원본을 줄 ID로 합쳐 완본을 보여 주고 게임을 재생합니다.
+원고와 진행 그래프를 편집하고 재생 목차, 진행 JSON, 장면별 대사 Yarn을 출력합니다. Workbench는 원고와 연출을 줄 ID로 합쳐 완본을 보여 주고 편집 무대에서 미리 봅니다.
 
 ## 두 그래프
 
@@ -21,7 +21,7 @@
 
 ## 원고와 연출
 
-대사와 구조의 원본은 Director 프로젝트입니다. 연출은 Story Tools의 별도 파일에 저장합니다.
+대사와 구조의 원본은 Director 프로젝트입니다. Workbench에서 편집한 연출은 `story/staging`에 저장합니다.
 
 - **대사 본문·화자** → [대본]의 **대사 카드**(카드마다 대본 하나). 카드 안의 글 칸에서 직접 씁니다.
 - **에피소드 구조·간선·조건·스탯** → 챕터(`ChapterDocument`). 에피소드를 세우고 간선을 긋는 곳은 [대본]입니다 — 카드 아래 칸에
@@ -54,13 +54,13 @@ Launcher가 만든 작품 폴더를 선택하거나 `story/project.vnproject.jso
 │  │  ├─ .delivered.json
 │  │  ├─ <ChapterId>.progression.json
 │  │  └─ yarn/<장면 파일>.yarn
-│  └─ staging/                         연출 원본과 Tools의 .composed.json
+│  └─ staging/                         연출 원본과 합성 기록 .composed.json
 └─ game/script/                        index.json, 진행 JSON과 최종 Yarn
 ```
 
-열기와 편집 중에는 출력을 바꾸지 않습니다. Ctrl+S로 저장할 때 연출 원본이 있으면 Tools가 모든 최종 Yarn을 작성합니다. 연출이 없으면 Director가 대사 Yarn을 확정합니다. 외부 변경이나 합성 실패가 감지되면 직전 재생본을 보존합니다.
+열기와 편집 중에는 출력을 바꾸지 않습니다. Workbench에서 열면 Ctrl+S로 사본에 대사를 내보내고 Workbench가 합성과 최종 반영을 맡습니다. 독립 실행 시에는 연출이 있는 작품을 같은 내장 라이브러리로 합성합니다. 별도 실행 파일과 프로그램 위치 등록이 필요 없습니다. 연출이 없으면 Director가 대사 Yarn을 확정합니다. 외부 변경이나 합성 실패가 감지되면 직전 재생본을 보존합니다.
 
-Workbench의 **스토리**로 열면 별도 창에서 편집합니다. 작성 중인 원고는 완본에 임시로 표시됩니다. Ctrl+S로 저장과 합성을 요청하고 Workbench에서 F6으로 줄을 재생합니다. 완본을 직접 편집하는 동안 Director는 읽기 전용입니다. **편집 완료** 시 변경된 원고를 읽은 뒤 편집을 재개합니다.
+Workbench의 **스토리**로 열면 별도 창에서 편집합니다. 작성 중인 원고는 완본에 임시로 표시됩니다. Ctrl+S로 저장과 합성을 요청하고 Workbench의 무대에서 해당 줄을 확인합니다. 완본을 직접 편집하는 동안 Director는 읽기 전용입니다. **편집 완료** 시 변경된 원고를 읽은 뒤 편집을 재개합니다.
 
 [작가 가이드](docs/writer-guide.md) · [연결과 저장 구조](ARCHITECTURE.md#10-workbench와-연결된-창) · [L08 당시 검증 기록](docs/L08-REPORT.ko.md)
 

@@ -1034,44 +1034,26 @@
   <data name="Export_CouldnTWriteToOr" xml:space="preserve">
     <value>Couldn't write to or clean the mirror folder: {0} — check whether another program has the files open.</value>
   </data>
-  <data name="Play_NoLocationFile" xml:space="preserve">
-    <value>{0} doesn't exist</value>
-  </data>
-  <data name="Play_CouldNotReadLocation" xml:space="preserve">
-    <value>couldn't read {0}: {1}</value>
-  </data>
-  <data name="Play_EmptyLocation" xml:space="preserve">
-    <value>{0} is empty</value>
-  </data>
-  <data name="Play_NoExecutable" xml:space="preserve">
-    <value>no executable at the written location: {0}</value>
-  </data>
   <data name="Play_ProcessDidNotStart" xml:space="preserve">
     <value>The process didn't start</value>
   </data>
-  <data name="Compose_NoSt" xml:space="preserve">
-    <value>Couldn't compose with the staging layer — Story Tools wasn't found. Run Story Tools once so its location is known ({0}). The player shows the old dialogue.</value>
-  </data>
-  <data name="Compose_CouldNotRun" xml:space="preserve">
-    <value>Couldn't compose with the staging layer — the Story Tools command line couldn't be started ({0}: {1}). The player shows the old dialogue.</value>
-  </data>
-  <data name="Compose_TimedOut" xml:space="preserve">
-    <value>Couldn't compose with the staging layer — composing didn't finish within {0} seconds and was stopped. The player shows the old dialogue.</value>
-  </data>
   <data name="Compose_Refused" xml:space="preserve">
-    <value>Couldn't compose with the staging layer — {0}. The player shows the old dialogue (open the story in Story Tools).</value>
+    <value>Composition failed. {0}</value>
   </data>
   <data name="Compose_Held" xml:space="preserve">
-    <value>Some game Yarn wasn't written — {0}. The player shows the old dialogue for that scene (decide “Overwrite” in Story Tools).</value>
+    <value>Modified game files were preserved. {0}</value>
+  </data>
+  <data name="Compose_MovedBeat" xml:space="preserve">
+    <value>Check the word anchor in {0} · {1}.</value>
+  </data>
+  <data name="Compose_Review" xml:space="preserve">
+    <value>Review {0} staged lines.</value>
   </data>
   <data name="Compose_Composed" xml:space="preserve">
     <value>Composed with the staging layer — rewrote {0} game Yarn file(s)</value>
   </data>
   <data name="Compose_NothingChanged" xml:space="preserve">
     <value>Composed with the staging layer — nothing changed</value>
-  </data>
-  <data name="Compose_ExitCode" xml:space="preserve">
-    <value>exit code {0}</value>
   </data>
   <data name="Export_HeldForStaging" xml:space="preserve">
     <value>{0} — not sent to the game folder because this story has a staging layer (composing writes the game Yarn)</value>

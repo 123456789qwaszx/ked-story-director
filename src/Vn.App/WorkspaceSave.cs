@@ -99,10 +99,9 @@ public partial class MainWindow
             _session.SetStatus(result switch
             {
                 "saved" => "저장·합성 완료",
-                "review" => "저장·합성 완료 · 연출 도구에서 대사 기준 문구를 검토하세요.",
-                "busy" => "연출 편집을 마친 뒤 다시 저장하세요.",
+                "review" => "저장·합성 완료 · Workbench 완본에서 변경한 대사의 연출을 확인하세요.",
+                "busy" => "Workbench의 편집을 마친 뒤 다시 저장하세요.",
                 "conflict" => "외부 변경 · 입력을 보관하고 원본과 비교하세요.",
-                "tools" => "연출 도구와 합성 명령 설치를 확인하세요.",
                 "failed" => "저장 보류 · 도구 모음에서 원인을 확인하세요.",
                 _ => "저장 결과 미확인 · 입력을 보관하고 원본을 확인하세요."
             });

@@ -100,7 +100,7 @@ public static class ExportDelivery
         return ids;
     }
 
-    internal static ChapterExportRun Prepare(KedStory story, StoryProject project, StComposer? composer, bool confirmRemoval)
+    internal static ChapterExportRun Prepare(KedStory story, StoryProject project, bool compose, bool confirmRemoval)
     {
         string exported = Path.Combine(story.Project, "story", "exported");
         string delivered = Path.Combine(exported, RecordFileName);
@@ -180,10 +180,9 @@ public static class ExportDelivery
             folder = Folder, name, sha256 = Hash(Path.Combine(story.GameFolder, name))
         });
         File.WriteAllBytes(delivered, JsonSerializer.SerializeToUtf8Bytes(new { files }));
-        if (tools && composer != null)
+        if (tools && compose)
         {
-            var result = composer.Compose(story);
-            if (!result.Ok) throw new IOException(result.Message);
+            var result = StandaloneComposition.Run(story.Project);
             Owners(story, delivered, composed, out int count);
             var final = Directory.GetFiles(story.GameFolder, "*.yarn");
             if (count != yarn.Count || !YarnIds(final, title).SetEquals(titles) || !YarnIds(final, line).SetEquals(lines))
