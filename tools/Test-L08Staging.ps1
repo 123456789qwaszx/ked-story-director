@@ -1,17 +1,16 @@
-# Release Director, Workbench의 실제 사본 저장 및 Tools CLI를 한글 경로에서 비교한다.
+# Release Director, Workbench의 실제 사본 저장 및 내장 합성 결과를 한글 경로에서 비교한다.
 param(
-    [string]$St = "$PSScriptRoot/../../ked-story-tools/src/St.Cli/bin/Debug/net10.0/st.exe",
     [string]$Workbench = "$PSScriptRoot/../../ked-workbench/src/Kwb.Core/bin/Release/net10.0",
     [string]$Fixture = "$PSScriptRoot/../../ked-launcher/docs/L08/fixtures/classic"
 )
 $ErrorActionPreference = 'Stop'
 $bin = "$PSScriptRoot/../src/Vn.Authoring/bin/Release/net10.0"
+foreach ($name in "Ked.Presentation.Core","St.Spec","St.Authoring") {
+    [void][Reflection.Assembly]::LoadFrom("$bin/$name.dll")
+}
 Add-Type -Path "$bin/Ked.AssetKeys.dll"
 Add-Type -Path "$bin/Ked.Progression.dll","$bin/Vn.Authoring.dll","$Workbench/Kwb.Protocol.dll","$Workbench/Kwb.Core.dll"
-$cli = (Resolve-Path -LiteralPath $St).Path
 $work = New-Item -ItemType Directory -Path "$PSScriptRoot/../artifacts/L08 연출 $([guid]::NewGuid().ToString('N'))" -Force
-Set-Content -LiteralPath "$work/st.txt" -Value $cli -Encoding utf8
-$composer = [Vn.Authoring.Composing.StComposer]::new([Vn.Authoring.Composing.StOutside]::new($work.FullName))
 $composeMethod = [Kwb.Core.WorkbenchSession].GetMethod('ComposeWorkspace',[Reflection.BindingFlags]'Static,NonPublic')
 $roots = @("$work/단독","$work/작업 공간")
 $cycle = (Get-Content -Raw -LiteralPath "$Fixture/ked-project.json" | ConvertFrom-Json).template.id -eq 'ked-template-cycle'
@@ -38,12 +37,12 @@ foreach ($root in $roots) {
     Copy-Item -LiteralPath "$Fixture/story/project.vnproject.json","$Fixture/story/chapters" -Destination "$root/story" -Recurse
 }
 
-function Get-ProjectHashes([string]$root) {
+function Get-ProjectHashes([string]$root, [switch]$ContentOnly) {
     foreach ($dir in 'game','story') {
         if (!(Test-Path -LiteralPath "$root/$dir")) { continue }
         Get-ChildItem -LiteralPath "$root/$dir" -Recurse -Force -File | Sort-Object FullName | ForEach-Object {
             $name = [IO.Path]::GetRelativePath($root,$_.FullName).Replace('\','/')
-            if ($name -ne 'story/.ked-sync.json') { "$name $((Get-FileHash -LiteralPath $_.FullName).Hash)" }
+            if (!$ContentOnly -or $name -notin 'story/.ked-sync.json','story/.ked-stage-basis.json') { "$name $((Get-FileHash -LiteralPath $_.FullName).Hash)" }
         }
     }
 }
@@ -63,11 +62,11 @@ function Test-StageSave([string]$step, [bool]$active, [bool]$approved = $false, 
         $compose = [Func[string,Kwb.Core.StageCheck]]{
             param($copy)
             $flags.composed++
-            return $composeMethod.Invoke($null,@($cli,$copy))
+            return $composeMethod.Invoke($null,@($copy))
         }
         try {
             if ($root -eq $roots[0]) {
-                $run = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash,$false,$approved,$composer)
+                $run = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash,$false,$approved)
                 if (($null -ne $run.Composed) -ne $active) { throw "단독 합성 횟수 · $step" }
             } else {
                 $result = $sync.Save('demo_001',$export,$compose,$null)
@@ -102,11 +101,17 @@ function Test-StageSave([string]$step, [bool]$active, [bool]$approved = $false, 
         if ($text.Contains('shot_zoom') -ne $active -or ($step -eq '수정' -and !$text.Contains('shot_zoom 3 '))) { throw $step }
         if ((Get-FileHash "$root/game/script/$unchanged").Hash -ne (Get-FileHash "$Fixture/game/script/$unchanged").Hash) { throw $unchanged }
     }
-    $diff = Compare-Object (Get-ProjectHashes $roots[0]) (Get-ProjectHashes $roots[1])
+    $diff = Compare-Object (Get-ProjectHashes $roots[0] -ContentOnly) (Get-ProjectHashes $roots[1] -ContentOnly)
     if ($diff) { throw ($diff | Out-String) }
-    "PASS $step · Tools=$active · 승인=$approved · 거부=$reject"
+    "PASS $step · 연출=$active · 승인=$approved · 거부=$reject"
 }
 
+# 이미 내보낸 작품을 비교한다. 새 장면의 첫 저장은 Workbench가 기본 슬롯을 추가한다.
+foreach ($root in $roots) {
+    $story = [Vn.Authoring.Serialization.KedProject]::Require("$root/story/project.vnproject.json")
+    $model = [Vn.Authoring.Serialization.ProjectStore]::Load($story.Manifest).Project
+    $null = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash)
+}
 $sync = [Kwb.Core.StorySync]::new($roots[1])
 Test-StageSave '연출 없음' $false
 foreach ($root in $roots) { [IO.File]::WriteAllText("$root/story/staging/$scene",$source) }
@@ -145,7 +150,7 @@ $stamp = (Get-FileHash $receipt).Hash
 $story = [Vn.Authoring.Serialization.KedProject]::Require("$hostRoot/story/project.vnproject.json")
 $model = [Vn.Authoring.Serialization.ProjectStore]::Load($story.Manifest).Project
 $model.Title = '단독 수정'
-$null = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash,$false,$false,$composer)
+$null = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash)
 if ((Get-FileHash $receipt).Hash -ne $stamp) { throw '호스트 기록 변경' }
 try {
     $current.Invoke($null,@($hostRoot))

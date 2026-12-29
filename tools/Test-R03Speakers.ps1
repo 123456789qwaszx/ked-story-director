@@ -1,17 +1,17 @@
 param(
-    [string]$St = "$PSScriptRoot/../../ked-story-tools/src/St.Cli/bin/Release/net10.0/st.exe",
     [string]$Docs = "$PSScriptRoot/../../ked-launcher/docs"
 )
 $ErrorActionPreference = 'Stop'
 $bin = "$PSScriptRoot/../src/Vn.Authoring/bin/Release/net10.0"
+foreach ($name in "Ked.Presentation.Core","St.Spec","St.Authoring") {
+    [void][Reflection.Assembly]::LoadFrom("$bin/$name.dll")
+}
 Add-Type -Path "$bin/Ked.AssetKeys.dll","$bin/Ked.Progression.dll","$bin/Vn.Authoring.dll"
 $keys = Get-Content "$Docs/R03/fixtures/keys.json" -Raw | ConvertFrom-Json
 $portrait = $keys.valid | Where-Object { $_[0] -eq 'Portrait' } | Select-Object -First 1
 $id = $portrait[1].Split('/')[2]
 $expected = $portrait[2].Split('/')[0]
 $work = New-Item -ItemType Directory -Path "$PSScriptRoot/../artifacts/R03 화자 $([guid]::NewGuid().ToString('N'))" -Force
-Set-Content "$work/st.txt" (Resolve-Path $St).Path -Encoding utf8
-$composer = [Vn.Authoring.Composing.StComposer]::new([Vn.Authoring.Composing.StOutside]::new($work.FullName))
 foreach ($template in 'classic','cycle') {
     $root = "$work/$template"
     Copy-Item -LiteralPath "$Docs/L08/fixtures/$template" -Destination $root -Recurse -Force
@@ -35,8 +35,8 @@ foreach ($template in 'classic','cycle') {
     $null = $editor.SetSpeakerCharacterId($name,$id)
     foreach ($line in '첫 문장','다시 쓴 문장') {
         $null = $editor.SetScriptLineText($model.StartNodeId,'demo_001',$name,$line,$model.FindDialogue($model.StartNodeId).Script.PrimaryLocale)
-        $run = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash,$false,$false,$composer)
-        if (!$run.Composed.Ok -or (Get-FileHash $source).Hash -ne $hash) { throw "$template 연출 손상" }
+        $run = [Vn.Authoring.Serialization.DirectorSave]::Save($story.Manifest,$model,$story.ProjectHash)
+        if (!$run.Composed -or (Get-FileHash $source).Hash -ne $hash) { throw "$template 연출 손상" }
         $model = [Vn.Authoring.Serialization.ProjectStore]::Load($story.Manifest).Project
         if ($model.FindSpeakerCharacterId($name) -cne $expected) { throw "$template ID 불일치" }
         $editor = [Vn.Authoring.Editing.ProjectEditor]::new($model)
@@ -45,10 +45,7 @@ foreach ($template in 'classic','cycle') {
             if (!$final.Contains($part)) { throw "$template 누락 $part" }
         }
     }
-    $json = & $St assets $root --json 2> "$work/$template.stderr"
-    if ($LASTEXITCODE -ne 0) { throw "$template st assets 실패" }
-    $usage = $json | ConvertFrom-Json
-    $json | Set-Content "$work/$template.json" -Encoding utf8
+    $usage = [St.Authoring.Reading.ScriptAssets]::Read($root, [Ked.Presentation.Core.StageCommandSpecTable]::Default)
     $marker = Get-Content "$root/ked-project.json" -Raw | ConvertFrom-Json
     $index = Get-Content "$root/game/script/index.json" -Raw | ConvertFrom-Json
     $scripts = @(Get-ChildItem "$root/game/script" -Filter '*.yarn' -File)
@@ -60,8 +57,8 @@ foreach ($template in 'classic','cycle') {
     $digest = [Convert]::ToHexStringLower([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($rows -join ''))))
     if ($usage.project -cne [IO.Path]::GetFullPath($root) -or $usage.projectId -cne $marker.projectId -or
         $usage.scripts -ne $scripts.Count -or $usage.fingerprint -cne $digest) { throw "다른 작품 또는 출력 기록 $work" }
-    $casts = @($usage.uses | Where-Object { $_.line -ceq 'demo_001' -and $_.command -ceq 'cast' -and $_.resolved.kind -ceq 'Portrait' -and $_.resolved.key -ceq $portrait[2] })
-    if ($usage.format -cne 'st-assets/3' -or $usage.problems.Count -or $casts.Count -ne 1) { throw "$template 판독 실패 $work" }
+    $casts = @($usage.uses | Where-Object { $_.line -ceq 'demo_001' -and $_.command -ceq 'cast' -and $_.resolved.kind -ceq 'Portrait' -and $_.resolved.Value -ceq $portrait[2] })
+    if ($usage.problems.Count -or $casts.Count -ne 1) { throw "$template 판독 실패 $work" }
     "PASS $template $name $expected staging=$hash final=$((Get-FileHash "$root/game/script/$scene").Hash)"
 }
 $work.FullName
