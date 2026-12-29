@@ -32,7 +32,7 @@ internal sealed class WorkspaceWire(string session, string role, string target)
     private static bool ValidId(string? value) =>
         Guid.TryParseExact(value, "N", out var id) && id != Guid.Empty && id.ToString("N") == value;
 
-    // 경로 자체는 전송하지 않는다. writer는 원고, stager는 staging 폴더, assets는 작품이 기준이다.
+    // Workbench와 Director는 원고 경로에서 대상을 계산한다. 경로 자체는 전송하지 않는다.
     private static string Identity(string path)
     {
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));

@@ -36,7 +36,7 @@ public partial class MainWindow
         var wire = new WorkspaceWire(session, "writer", path);
         var stop = new CancellationTokenSource();
         Closed += (_, _) => stop.Cancel();
-        _ = wire.Serve(["hello", "working", "focus", "locate", "follow", "export", "studioLock", "studioSync", "studioUnlock"], async call =>
+        _ = wire.Serve(["hello", "working", "focus", "follow", "export", "studioLock", "studioSync", "studioUnlock"], async call =>
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (stop.IsCancellationRequested || !IsVisible || Environment.TickCount64 >= call.Deadline ||
@@ -45,15 +45,14 @@ public partial class MainWindow
                 if (!IsEnabled || _studioLock != null) return "busy";
                 if (call.Command == "export") return ExportWorkspace(call) ? "completed" : "rejected";
                 if (call.Command == "working") return WorkingText(call);
-                if (call.Command is "locate" or "follow")
+                if (call.Command == "follow")
                 {
                     if (call.Revision <= 0 || call.Value is not { Length: > 0 } id) return "rejected";
                     // Player가 진행되어도 작업 중인 창을 활성화하거나 입력을 버리지 않는다.
-                    if (_saving != null || PendingWorkspace || OwnedWindows.Any(w => w.IsVisible) ||
-                        (call.Command == "follow" && IsActive)) return "busy";
+                    if (_saving != null || PendingWorkspace || OwnedWindows.Any(w => w.IsVisible) || IsActive) return "busy";
                     if (!LocateWorkspaceLine(id)) return "rejected";
                 }
-                if (call.Command is "focus" or "locate")
+                if (call.Command == "focus")
                 {
                     if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
                     Activate();

@@ -105,7 +105,9 @@ public class StartPathTests
                 }
                 Assert.Equal("completed", Send("studioUnlock",token));
                 Assert.Same(model,window.SessionProbe.Project);
-                Assert.Equal("completed", Send("locate", lines[0]));
+                Assert.Equal("unsupported", Send("locate", lines[0]));
+                Assert.Equal("completed", Send("follow", lines[0]));
+                Assert.Equal("completed", Send("focus", ""));
                 Assert.Equal("busy", Send("follow", lines[1]));
                 Assert.Equal(lines[0], window.DialogueEditorProbe.SelectedLineId);
             }
