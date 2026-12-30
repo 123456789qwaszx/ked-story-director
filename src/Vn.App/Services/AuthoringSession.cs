@@ -221,10 +221,11 @@ internal sealed class AuthoringSession
 
     public void Open(string path) => OpenProject(path, hosted: false);
 
-    internal void AcceptStudioSave()
-    {
-        _savedSnapshot = ProjectSnapshotCodec.Encode(Project);
-    }
+    internal string SavedSnapshot => _savedSnapshot;
+    internal void AcceptStudioSave(string? saved = null) => _savedSnapshot = saved ?? ProjectSnapshotCodec.Encode(Project);
+
+    // Keep the disk baseline. A recovered project is still unsaved.
+    internal void RecoverStudioDraft(string text) => ShowLoadedProject(ProjectSnapshotCodec.Decode(text));
 
     private void OpenProject(string path, bool hosted, string? hash = null)
     {

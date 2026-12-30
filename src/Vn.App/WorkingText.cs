@@ -24,7 +24,7 @@ public partial class MainWindow
                 if (file.HasBlockingProblems || !files.TryAdd(file.FileName, file.Text))
                     return "invalid";
             }
-            return new WorkingCopy(_workingRevision, line, files, "Director · 미저장 원고").Encode();
+            return new WorkingCopy(_workingRevision, line, files, "미저장 미리보기 · Director에서 Ctrl+S로 저장").Encode();
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException or KeyNotFoundException)
         {

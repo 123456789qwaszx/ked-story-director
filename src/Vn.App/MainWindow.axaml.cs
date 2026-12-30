@@ -401,6 +401,7 @@ public partial class MainWindow : Window
                     _workspacePath = Path.GetFullPath(path);
                     RefreshShell();
                     _session.SetStatus("작업 공간 · Ctrl+S로 원고 저장 · Workbench 완본에서 줄 재생");
+                    OfferWorkspaceDraft();
                 }
             }
             else
