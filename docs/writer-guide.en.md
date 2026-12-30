@@ -1,6 +1,6 @@
 # Story Director — Writer's Guide
 
-> **L08** uses one manuscript per Launcher project. Open `story/project.vnproject.json`. Saving writes to `game/script/`. The earlier instructions below for project setup, output folders and playback are obsolete. See [current layout](../README.md#저장-구조).
+> Each Launcher project has one manuscript in `story/project.vnproject.json`. Save to update the game script in `game/script/`. See the [project layout](../README.md#저장-구조).
 
 A tool for writing a visual novel's dialogue, choices and branches. No programming knowledge is needed.
 This one document takes you from getting started to handing over your work.
@@ -22,12 +22,8 @@ This one document takes you from getting started to handing over your work.
    - **Mac**: move the `StoryDirector` app you unzipped into Applications and open it. The first time, a "can't be opened" window appears — close it,
      then **System Settings → Privacy & Security → [Open Anyway]** (only once). In this document, press `Ctrl+…` as `⌘` on a Mac (Ctrl works too · redo is `⌘⇧Z`),
      and `Delete` is the Mac's delete (⌫).
-4. When the tool opens, "No project yet" and **[Open…] · [New project…]** appear in the middle of the board (the **File** menu at the far left of the
-   top bar has the same). **A project is one folder.**
-   - First time? **New project…** → choose an empty folder to put the project in. `project.vnproject.json` and `story\` are created inside it.
-   - Have a project you received? **Open…** → choose that **project folder** (choose the folder, not a file).
-   - **In the launcher**, choose Create first story and enter a name. Story Director opens with your first dialogue card ready. Use Write to continue or + New story to add another story to this project.
-5. From then on, starting the tool automatically reopens the project you had open last.
+4. Create your project in KED Launcher and choose **Story** in Workbench to open the connected editor.
+5. If you start Director separately, choose **Open…** and select the folder containing `ked-project.json`. Use **New project…** only to create the first manuscript in a Launcher project that has none yet.
 
 ## 2. The order of writing (the basic loop)
 
@@ -161,22 +157,12 @@ This one document takes you from getting started to handing over your work.
 4. **Branches — visiting and returning** — to briefly visit other dialogue in the middle of dialogue, in the Inspector's line table click `＋` at the right of that line → "＋ Add branch".
    For details, see "Branch cards" below.
 5. **Save** — Press **Ctrl+S** (**⌘S** on macOS) while editing dialogue on a card or in the Inspector to commit and save the current text, including the character being composed.
-   You can keep typing in the same place without adding a line. You can also use **File → Save**. Changes are saved automatically every 10 minutes.
+   You can keep typing in the same place without adding a line. You can also use **File → Save**.
    If you make a mistake, **Ctrl+Z** (undo); to redo, **Ctrl+Y** — both are in the **File** menu too (they're grayed out when there's nothing to undo).
    Inside a card's writing box, Ctrl+Z · Ctrl+Y are also project undo · redo (text not yet applied is discarded first).
-6. **Play — see what you wrote right away** — **"▶ Play"** in the top bar, or **F6** (it works while you're typing in a field too). It saves, then
-   plays the selected line in the player (KedPlayer). If the player is off it starts at that line; if it's on it jumps to that line.
-   - The line played is the **dialogue line picked in the Inspector**. With no line picked it's the first line of the selected card; with no card
-     selected, the story from the start.
-   - If the button is grayed out, this project isn't inside a ked project (the folder your admin gave you — `stories\story name\` in a folder that
-     has `ked-project.json`). Hover over the button to see why.
-   - If you see "Couldn't find the player", run the player (KedPlayer.exe) yourself once — after that its location is remembered.
-   - Jumping to a line is a **preview** — the story wasn't played from the start, so stats are at their initial values. A line inside a branch card
-     with a condition is still shown, but later conditions and locked choices may differ from a real playthrough.
-   - If the status bar adds "the player shows the old version", something wasn't exported — the reason is at the top of the validation report in the
-     [Structure] tab. If it says "Story Tools wasn't found", the story has staging, so dialogue must be composed with it, and that tool isn't on this
-     PC (tell your admin — running Story Tools once is enough).
-   If the cursor is in another text box (a name box · the Inspector's line table, etc.), Ctrl+Z undoes that box's typing.
+6. **Preview and play** — Workbench shows your unsaved dialogue alongside the staging. Save in Director, then start the game in Launcher. Director can also save staging on its own using its built-in composer.
+7. **Edit in Workbench** — You can read, search and copy text in Director while editing the full script in Workbench. Save and finish editing in Workbench to resume writing in Director.
+8. **Recover a draft** — If you close the connected editor and keep a draft, open **Story** in Workbench again. You can recover the draft if the saved manuscript is unchanged. Save the recovered manuscript to update the game.
 
 > **You can change names later.** Renaming a speaker in the "Speakers" tab updates the speaker of lines already written, and renaming a condition
 > in the "Conditions & stats" tab updates the places that use it — **they follow along**. One undo (Ctrl+Z) undoes the rename and everything that followed.
@@ -200,10 +186,7 @@ Click a **scene row** in the [Script] tab's explorer and a note area appears on 
 
 ### Dialogue-only Yarn — check that the dialogue runs on its own
 
-Once validation passes, **one `.yarn` file per scene** is written automatically to the work folder's `yarn/` (`{chapter}_{scene}.yarn`). Each episode is one
-node, with dialogue · conditions · branches and no staging. It isn't copied to the game folder (you can choose another folder in [⚙ Settings] → "Export (choose mirror folders)"
-— it's copied when you save). Stories inside a ked project are the exception — while a story has no staging layer yet, saving also copies this Yarn to
-the folder the player reads (`game\story\story name\`), so "▶ Play" shows the dialogue right away.
+After validation, Director writes **one `.yarn` file per scene** to `story/exported/yarn/`. Each episode is one node. The game reads the combined dialogue and staging from `game/script/`.
 
 - **Some characters can't be used in dialogue** — `{` `}` · `\` · `#` · `<<` · `>>` · `//`. The game can't read them yet, so the whole
   episode would be dropped. The card writing box and the inspector line table (translation fields too) refuse a line containing them and say why;
@@ -303,9 +286,8 @@ opens the "Inspector", selecting a chapter opens "Conditions & stats", and click
 ## 4. Don'ts (important)
 
 - **Don't open or edit files in the project folder directly from File Explorer.**
-  `project.vnproject.json` and `story\` are managed by the tool. Do all editing inside the tool.
-- `exported\` (the work folder) is rewritten by the tool automatically — anything edited there by hand is overwritten on the next export.
-- `runtime.target.json` (if present) is written by "Export (choose mirror folders)" in [⚙ Settings]. Don't edit it by hand.
+  Use Director for the manuscript and Workbench for staging.
+- Saving rewrites `story/exported/` and `game/script/`. Manual edits in these folders will be lost.
 - Don't delete or rename files in the folder. If you put a second project file (`….vnproject.json`) in the same folder, the tool can't tell which to open
   and won't open either. Moving the **whole** project folder is fine.
 
