@@ -48,8 +48,17 @@ public static class KedProject
         {
             try
             {
-                if (File.GetAttributes(part).HasFlag(FileAttributes.ReparsePoint))
-                    throw new InvalidDataException(part);
+                if (!File.GetAttributes(part).HasFlag(FileAttributes.ReparsePoint)) continue;
+
+                // macOS의 임시 폴더는 /var 또는 /tmp로 시작한다. 시스템 별칭의
+                // 바로 다음 대상까지 확인하고 작품 안의 링크는 계속 거부한다.
+                if (OperatingSystem.IsMacOS() && part is "/var" or "/tmp" &&
+                    Directory.ResolveLinkTarget(part, returnFinalTarget: false)?.FullName == "/private" + part)
+                {
+                    CheckPath("/private" + part);
+                    continue;
+                }
+                throw new InvalidDataException(part);
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }

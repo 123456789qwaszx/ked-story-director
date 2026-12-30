@@ -15,6 +15,23 @@ public sealed class KedProjectTests : IDisposable
     private static readonly string Fixtures = Environment.GetEnvironmentVariable("L08_FIXTURES") ??
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../ked-launcher/docs/L08/fixtures"));
 
+    [Fact]
+    public void TemporaryProjectAllowsSystemPathsButRejectsNestedLinks()
+    {
+        Directory.CreateDirectory(_root);
+        KedProject.CheckPath(Path.Combine(_root, "story", "project.vnproject.json"));
+        if (OperatingSystem.IsWindows()) return; // Windows에서 링크 생성은 별도 권한이 필요하다.
+        if (OperatingSystem.IsMacOS())
+        {
+            KedProject.CheckPath("/var/folders");
+            KedProject.CheckPath("/tmp");
+        }
+        string target = Directory.CreateDirectory(Path.Combine(_root, "original")).FullName;
+        string link = Path.Combine(_root, "story");
+        Directory.CreateSymbolicLink(link, target);
+        Assert.Throws<InvalidDataException>(() => KedProject.CheckPath(Path.Combine(link, "project.vnproject.json")));
+    }
+
     private sealed class FixtureFactAttribute : FactAttribute
     {
         public FixtureFactAttribute(bool windowsOnly = false)

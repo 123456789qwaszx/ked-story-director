@@ -189,7 +189,9 @@ public class StartPathTests
         Assert.Null(App.StartPath(null));
         Assert.Null(App.StartPath([]));
         Assert.Null(App.StartPath(["", "  "]));
-        Assert.Equal(@"C:\작품\story\project.vnproject.json", App.StartPath([@"C:\작품\story\project.vnproject.json"]));
+        string manifest = Path.Combine(Path.GetTempPath(), "작품", "story", "project.vnproject.json");
+        Assert.Equal(manifest, App.StartPath([manifest]));
+        Assert.Null(App.StartPath([Path.Combine("story", "project.vnproject.json")]));
         Assert.Null(App.StartPath(["--어떤-옵션", "이야기", "둘째"]));
     }
 
